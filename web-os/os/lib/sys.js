@@ -416,6 +416,48 @@ export function createSys(ctx) {
       return { ns, ops: ops.length };
     },
 
+    /* ---- which models can read a picture --------------------------------
+       The one fact the desktop cannot get any other way.
+
+       `llm.models` over the wire returns {id, name, description, reasoning} and
+       nothing else — the schema in dsh-host-apiproxy drops `inputModalities`
+       before it leaves the process. So the model picker, which badges every
+       model with where it runs, has no way to badge whether it can see. The
+       consequence is not cosmetic: the default pick is a local coder model that
+       is text-only, so the first time anyone drops a screenshot the harness
+       answers MODEL_DOES_NOT_SUPPORT_IMAGES and the feature reads as broken.
+
+       `resolveModelInfo` has it in-process. Note what the harness means by
+       absence, from its own docstring: "absent means unknown, while an explicit
+       omission is negative capability" — so `undefined` is NOT "no". A model
+       whose adapter declares nothing is unknown, and a UI that renders unknown
+       as "cannot see" would hide working models. Three states, kept as three. */
+    async modalities(pairs) {
+      const svc = need("llm");
+      const want = rows(Array.isArray(pairs) ? pairs : []);
+      const out = [];
+      for (const p of want) {
+        const provider = String((p && p.provider) || "");
+        const model = String((p && p.model) || "");
+        if (!provider || !model) continue;
+        try {
+          const info = await svc.resolveModelInfo(provider, model);
+          const modes = info && info.inputModalities;
+          out.push({
+            provider, model,
+            /* true / false / null — and null is honest rather than pessimistic. */
+            image: modes === undefined || modes === null ? null : modes.includes("image"),
+            contextWindow: (info && info.contextWindow) || null,
+          });
+        } catch (e) {
+          /* A route with no credential throws here. That is not "cannot see" —
+             it is "cannot ask", and the difference matters to the caller. */
+          out.push({ provider, model, image: null, unknown: e.message });
+        }
+      }
+      return { models: out };
+    },
+
     /* ---- what a session is allowed to do -------------------------------
        Asked of the seam rather than hardcoded. The three presets in this
        deployment come from a table in the profile patch, and a fourth added

@@ -213,9 +213,39 @@
           .then(function () { return { id: id, ref: ref, models: models.length }; });
       },
 
-      /** Update only the key for a provider that already exists. */
-      setKey: function (id, ref, apiKey) {
-        return rpc("credentials.set", { ref: ref, value: String(apiKey) });
+      /**
+       * Update only the key for a provider that already exists.
+       *
+       * `ref` is the credential's NAME and `value` is the secret. They are easy
+       * to transpose — doing so stores the key itself as a reference, under
+       * which nothing then resolves, and the provider fails as if unconfigured.
+       * This took the long way round once already; hence the guard.
+       */
+      setKey: function (ref, apiKey) {
+        ref = String(ref || "").trim();
+        var value = String(apiKey || "");
+        if (!ref) return Promise.reject(new Error("This provider has no credential reference to write to."));
+        if (/^sk-|^sk-or-/.test(ref)) {
+          return Promise.reject(new Error("That looks like the key itself, not the reference to store it under."));
+        }
+        if (!value) return Promise.reject(new Error("The key is empty."));
+        return rpc("credentials.set", { ref: ref, value: value });
+      },
+
+      /**
+       * Whether each ref has a value, and whether we are allowed to change it.
+       *
+       * Never returns a key — the harness redacts secrets on every RPC, which is
+       * the correct behaviour and the reason this reports a state rather than a
+       * value. `writable:false` means the value comes from the environment, so
+       * a Change-key button would fail; the UI disables it instead of trying.
+       */
+      keyStatus: function (refs) {
+        var want = (refs || []).filter(Boolean);
+        if (!want.length) return Promise.resolve({});
+        return rpc("credentials.describe", { refs: want })
+          .then(function (v) { return (v && v.credentials) || {}; })
+          .catch(function () { return {}; });
       },
 
       remove: function (id) {
@@ -673,7 +703,10 @@
           '<div class="tabs" role="tablist">' +
             '<button role="tab" data-tab="cloud" aria-selected="' + (tab === "cloud") + '">A provider</button>' +
             '<button role="tab" data-tab="local" aria-selected="' + (tab === "local") + '">On this machine</button>' +
-            '<button role="tab" data-tab="mine"  aria-selected="' + (tab === "mine")  + '">Already added</button>' +
+            /* Was "Already added", back when it listed only providers you had
+               added. It now lists every provider and is where you change a key,
+               which is the job people actually come here to do. */
+            '<button role="tab" data-tab="mine"  aria-selected="' + (tab === "mine")  + '">Keys</button>' +
           '</div>' +
           '<div class="body"></div>' +
           '<div class="ft"><span class="msg"></span>' +
@@ -741,27 +774,82 @@
       });
     }
 
+    /**
+     * Every provider, with the two things you actually come here to do.
+     *
+     * This used to list ONLY providers you had added, on the reasoning that
+     * removing a built-in is a different act from removing one you made. That
+     * reasoning still holds for REMOVING — and it produced a tab that could not
+     * do the most common job there is: change an expired key on a provider that
+     * already exists. Re-keying OpenRouter meant either a terminal or adding a
+     * duplicate provider that pinned the model list to whatever you typed.
+     *
+     * So: every provider is listed and every one can be re-keyed. Only the ones
+     * you added can be removed.
+     */
     function drawMine() {
       var body = sheet.querySelector(".body");
       body.innerHTML = '<p class="empty">Reading&hellip;</p>';
       sheet.querySelector("[data-go]").hidden = true;
       MVDsh.providers.list().then(function (list) {
-        var added = list.filter(function (p) { return !p.builtIn; });
-        if (!added.length) {
-          body.innerHTML = '<p class="empty">Nothing added yet. The three the harness ships with &mdash; ' +
-            'OpenAI, OpenRouter and Ollama &mdash; are not shown here, because removing one of those is a ' +
-            'different act from removing one you added.</p>';
+        if (!list.length) {
+          body.innerHTML = '<p class="empty">No providers configured.</p>';
           return;
         }
-        body.innerHTML = '<div class="list">' + added.map(function (p) {
-          return '<div class="item"><div class="t"><b>' + esc(p.displayName) + '</b>' +
-                 '<span>' + p.models.length + ' model' + (p.models.length === 1 ? "" : "s") +
-                 (p.baseURL ? " &middot; " + esc(p.baseURL.replace(/^https?:\/\//, "")) : "") + '</span></div>' +
-                 '<button data-remove="' + esc(p.id) + '">Remove</button></div>';
-        }).join("") + '</div>';
+        return MVDsh.providers.keyStatus(list.map(function (p) { return p.apiKeyRef; }))
+          .then(function (creds) {
+            body.innerHTML =
+              '<p class="empty" style="padding:0 0 14px">A key is stored under a reference and never ' +
+              'written into settings, so nothing that reads settings can leak one. That also means no key ' +
+              'can be shown back to you &mdash; only whether one is set. Changing one applies to your next ' +
+              'message, with no restart.</p>' +
+              '<div class="list">' + list.map(function (p) {
+                var c = creds[p.apiKeyRef] || {};
+                var models = p.models.length
+                  ? p.models.length + " model" + (p.models.length === 1 ? "" : "s")
+                  /* An empty list is not "no models" — it means the adapter
+                     discovers them from the provider, which is why OpenRouter
+                     offers hundreds. "0 models" would be actively wrong. */
+                  : "all models the provider offers";
+                var key = !p.apiKeyRef ? "no key needed"
+                  : c.configured ? "key set"
+                  : "no key set";
+                var canWrite = p.apiKeyRef && c.writable !== false;
+                return '<div class="item"><div class="t"><b>' + esc(p.displayName) +
+                       (p.builtIn ? ' <span class="hint" style="font-size:10px">built in</span>' : "") + '</b>' +
+                       '<span>' + models + ' &middot; ' + key +
+                       (p.apiKeyRef ? " (" + esc(p.apiKeyRef) + ")" : "") + '</span></div>' +
+                       (canWrite
+                         ? '<button data-rekey="' + esc(p.id) + '" data-ref="' + esc(p.apiKeyRef) + '">' +
+                           (c.configured ? "Change key" : "Set key") + '</button>'
+                         /* Set in the environment: writing here would be
+                            accepted and then overridden. Say so instead. */
+                         : '<button disabled title="This key comes from the environment, not from here">' +
+                           'From the environment</button>') +
+                       (p.builtIn ? "" : '<button data-remove="' + esc(p.id) + '">Remove</button>') +
+                       '</div>';
+              }).join("") + '</div>';
+          });
       }).catch(function (e) {
         body.innerHTML = '<p class="empty">' + esc(e.message) + '</p>';
       });
+    }
+
+    /** Swap one provider's key in place, leaving its model list alone. */
+    function rekey(id, ref) {
+      var row = sheet.querySelector('[data-rekey="' + id + '"]');
+      if (!row || row.dataset.editing) return;
+      row.dataset.editing = "1";
+      var item = row.closest(".item");
+      var field = document.createElement("div");
+      field.style.cssText = "flex-basis:100%;display:flex;gap:7px;margin-top:9px";
+      field.innerHTML =
+        '<input type="password" autocomplete="off" spellcheck="false" placeholder="paste the new key" ' +
+        'style="flex:1" data-newkey>' +
+        '<button data-savekey="' + esc(id) + '" data-ref="' + esc(ref) + '">Save</button>';
+      item.style.flexWrap = "wrap";
+      item.appendChild(field);
+      field.querySelector("input").focus();
     }
 
     function draw() {
@@ -834,6 +922,24 @@
           setTimeout(close, 700);
         });
       }
+      if ((t = e.target.closest("[data-rekey]"))) {
+        return rekey(t.getAttribute("data-rekey"), t.getAttribute("data-ref"));
+      }
+      if ((t = e.target.closest("[data-savekey]"))) {
+        var kref = t.getAttribute("data-ref");
+        var kin = t.parentNode.querySelector("[data-newkey]");
+        var kval = (kin && kin.value || "").trim();
+        if (!kval) { say("Paste a key first.", "err"); return; }
+        t.disabled = true;
+        return MVDsh.providers.setKey(kref, kval).then(function () {
+          /* Clear it from the DOM the moment it is stored. The sheet stays
+             open, and a password field still holds the value in memory. */
+          kin.value = "";
+          say("Key updated for " + kref + ". It applies to the next message.", "ok");
+          if (onDone) onDone();
+          setTimeout(drawMine, 900);
+        }).catch(function (err) { t.disabled = false; say(err.message, "err"); });
+      }
       if ((t = e.target.closest("[data-remove]"))) {
         var pid = t.getAttribute("data-remove");
         t.disabled = true;
@@ -842,6 +948,14 @@
           drawMine();
         }).catch(function (err) { t.disabled = false; say(err.message, "err"); });
       }
+    });
+
+    /* Enter in the re-key field saves, so the flow does not require a mouse. */
+    sheet.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || !e.target.matches("[data-newkey]")) return;
+      e.preventDefault();
+      var b = e.target.parentNode.querySelector("[data-savekey]");
+      if (b) b.click();
     });
 
     shell();
