@@ -5215,15 +5215,25 @@ document.addEventListener("click", function(e){
 });
 
 /* ---- Widget editor (per-desktop, drag to reorder) ---- */
+/* Four widgets, not nine.
+ *
+ * The other five reported numbers nothing measures. "C2 exposure · SAR 5.32M
+ * at 45 days" was a commercial position for a package that does not exist;
+ * "Brain activity · 8,412 documents · 1.94M vectors" counted an index that was
+ * never built; "Dev servers" listed vite on :5173 and spring boot on :8080 on
+ * a machine running neither; "Next automation · 09:00 · in 41 min" counted
+ * down to nothing; "Waiting on you · 5" invented an approval queue.
+ *
+ * A widget is a number you glance at and act on. A widget that is always 5,
+ * always SAR 5.32M and always 41 minutes away teaches you not to glance — and
+ * it takes the real ones down with it. These four have a live source and are
+ * wired to it; the five that had none are gone rather than faked, and come
+ * back when there is something to read. Dev servers in particular is waiting
+ * on the jobs seam, which is a known, tracked piece of work. */
 var WG_CATALOG = [
-  ["sovereignty","Sovereignty","Where work runs"],
-  ["exposure","C2 exposure","Live commercial"],
-  ["approvals","Waiting on you","Pending count"],
-  ["agents","Agents","Who is running"],
-  ["automation","Next automation","Schedule"],
-  ["servers","Dev servers","Ports up"],
-  ["brain","Brain activity","Index health"],
-  ["usage","AI usage","Tokens & budget"],
+  ["sovereignty","Where this runs","Model residency"],
+  ["agents","Sessions","Live agent turns"],
+  ["usage","Tokens today","Measured usage"],
   ["feed","Agent feed","Live events"]
 ];
 function widgetSet(spaceId){
@@ -5796,10 +5806,10 @@ function renameSpace(id){
    Each space shows the widgets that match what that space is for, so the
    desktop reports the state of your work instead of just holding icons. */
 var WIDGETS = {
-  0: ["sovereignty","exposure","feed"],
-  1: ["servers","sovereignty","usage"],
-  2: ["brain","sovereignty","usage"],
-  3: ["agents","automation","feed"]
+  0: ["sovereignty","agents","feed"],
+  1: ["sovereignty","usage","feed"],
+  2: ["sovereignty","usage","agents"],
+  3: ["agents","usage","feed"]
 };
 /* mute toggle on the feed widget */
 document.addEventListener("click", function(e){
@@ -5820,58 +5830,142 @@ function widgetHTML(kind){
             '<span><b>'+esc(e.t)+'</b> — '+e.h+'<span class="ft">'+esc(e.at||"")+'</span></span></div>';
         }).join("") : '<span style="font-size:11px;color:var(--tx-4)">Listening… agents post here when something moves.</span>')+
       '</div></div>';
+  /* The remaining three render a skeleton, then `refreshWidgets()` fills them
+     from a real read. Skeletons say "reading…" rather than a plausible number,
+     because a placeholder that looks like data is the thing being removed. */
   if(kind === "sovereignty")
-    return '<div class="wg pv" data-wg="sov"><div class="wh">'+ico("i-shield")+'Sovereignty<span class="sp"></span>'+
-      '<span class="live" style="width:6px;height:6px;border-radius:99px;background:var(--private);display:block"></span></div>'+
-      '<div class="big">Private</div><div class="sm">magna-riyadh-dc1 · 8×H200<br>Egress today: <b style="color:var(--tx)">0 bytes</b></div></div>';
-  if(kind === "exposure")
-    return '<div class="wg pb" data-wg="chat"><div class="wh">'+ico("i-warn")+'Package C2 exposure</div>'+
-      '<div class="big">SAR 5.32M</div><div class="sm">at 45 days · LD cap binds past day 67<br>Board pack due Thursday 09:00</div>'+
-      '<div class="meter"><i style="width:67%;background:var(--public)"></i></div></div>';
-  if(kind === "approvals")
-    return '<div class="wg sg" data-wg="approvals"><div class="wh">'+ico("i-approve")+'Waiting on you</div>'+
-      '<div class="big">5</div><div class="sm">approvals pending — one production deploy, one database delete</div></div>';
+    return '<div class="wg pv" data-wg="sov"><div class="wh">'+ico("i-shield")+'Where this runs<span class="sp"></span>'+
+      '<span class="live" data-sov-dot style="width:6px;height:6px;border-radius:99px;background:var(--tx-4);display:block"></span></div>'+
+      '<div class="big" data-sov-big>—</div><div class="sm" data-sov-sm>reading the selected model…</div></div>';
   if(kind === "agents")
-    return '<div class="wg" data-wg="agents"><div class="wh">'+ico("i-agent")+'Agents<span class="sp"></span>'+
-      '<span style="font-family:var(--mono);font-size:10px;color:var(--private)">2 running</span></div>'+
-      '<div class="row"><span class="d live" style="background:var(--private)"></span>'+
-      '<span class="nm">PO Slippage Watch</span><span class="v">2h cycle</span></div>'+
-      '<div class="row"><span class="d live" style="background:var(--private)"></span>'+
-      '<span class="nm">Risk Research Agent</span><span class="v">GC-8 8.4</span></div>'+
-      '<div class="row"><span class="d" style="background:var(--tx-4)"></span>'+
-      '<span class="nm">Board Pack Drafter</span><span class="v">idle</span></div></div>';
-  if(kind === "automation")
-    return '<div class="wg pb" data-wg="autos"><div class="wh">'+ico("i-bolt")+'Next automation</div>'+
-      '<div class="big">09:00</div><div class="sm">Board pack scheduler · in 41 min<br>Runs Board Pack Drafter, saves to drafts</div></div>';
-  if(kind === "servers")
-    return '<div class="wg" data-wg="tasks"><div class="wh">'+ico("i-term")+'Dev servers</div>'+
-      '<div class="row"><span class="d live" style="background:var(--private)"></span>'+
-      '<span class="nm">frontend · vite</span><span class="v">:5173</span></div>'+
-      '<div class="row"><span class="d live" style="background:var(--private)"></span>'+
-      '<span class="nm">api · spring boot</span><span class="v">:8080</span></div>'+
-      '<div class="row"><span class="d" style="background:var(--public)"></span>'+
-      '<span class="nm">postgres</span><span class="v">:5432</span></div></div>';
-  if(kind === "brain")
-    return '<div class="wg pv" data-wg="brain"><div class="wh">'+ico("i-brain")+'Brain activity<span class="sp"></span>'+
-      '<span class="live" style="width:6px;height:6px;border-radius:99px;background:var(--cyan);display:block"></span></div>'+
-      '<div class="big">8,412</div><div class="sm">documents · 1.94M vectors · 1,024-dim</div>'+
-      '<div class="meter" style="margin-top:6px"><i style="width:94%;background:var(--cyan)"></i></div>'+
-      '<div class="sm" style="margin-top:6px;color:var(--tx-3)">'+
-        '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="width:5px;height:5px;border-radius:99px;background:var(--private);display:inline-block"></span>9/10 sources connected</span>'+
-        '<span style="display:block;margin-top:3px">Last ingest: 4 min ago · 12 new chunks</span></div></div>';
-  return '<div class="wg" data-wg="usage"><div class="wh">'+ico("i-chart")+'AI usage today</div>'+
-    '<div class="big">184k</div><div class="sm">tokens · SAR 12.40 of a SAR 200 daily budget</div>'+
-    '<div class="meter"><i style="width:6%;background:var(--signal)"></i></div></div>';
+    return '<div class="wg" data-wg="agents"><div class="wh">'+ico("i-agent")+'Sessions<span class="sp"></span>'+
+      '<span data-ag-count style="font-family:var(--mono);font-size:10px;color:var(--tx-4)">…</span></div>'+
+      '<div data-ag-rows><div class="sm">reading…</div></div></div>';
+  return '<div class="wg" data-wg="usage"><div class="wh">'+ico("i-chart")+'Tokens today</div>'+
+    '<div class="big" data-us-big>—</div><div class="sm" data-us-sm>reading measured usage…</div>'+
+    '<div class="meter"><i data-us-bar style="width:0%;background:var(--signal)"></i></div></div>';
+}
+
+/**
+ * Fill every rendered widget from a live read.
+ *
+ * Each one degrades to a stated reason rather than a number. "Not signed in"
+ * and "nothing running" are different facts and are shown as different text —
+ * the version this replaces showed the same confident figures either way.
+ */
+function refreshWidgets(){
+  if(!document.body.matches('[data-stage="os"]')) return;
+
+  /* --- where this runs: the residency of the model actually selected ------ */
+  var sov = document.querySelectorAll("[data-sov-big]");
+  if(sov.length){
+    var m = (window.MVDsh && MVDsh.model) || {};
+    var LOCAL = ["ollama"];
+    var known = !!m.provider;
+    var here = known && LOCAL.indexOf(m.provider) >= 0;
+    document.querySelectorAll("[data-sov-big]").forEach(function(el){
+      el.textContent = !known ? "—" : (here ? "Private" : "Leaves this machine");
+    });
+    document.querySelectorAll("[data-sov-sm]").forEach(function(el){
+      el.textContent = !known
+        ? "No model selected yet."
+        : (m.label || m.model) + (here ? " runs on this machine." : " runs at " + m.provider + ".");
+    });
+    document.querySelectorAll("[data-sov-dot]").forEach(function(el){
+      el.style.background = !known ? "var(--tx-4)" : (here ? "var(--private)" : "var(--public)");
+    });
+    document.querySelectorAll('[data-wg="sov"]').forEach(function(el){
+      el.classList.toggle("pv", here); el.classList.toggle("pb", known && !here);
+    });
+  }
+
+  var wantAgents = document.querySelector("[data-ag-rows]");
+  var wantUsage  = document.querySelector("[data-us-big]");
+  if(!wantAgents && !wantUsage) return;
+
+  osInvoke("ledger", "sessions", {}).then(function(r){
+    var ss = (r && r.sessions) || [];
+    if(wantAgents){
+      document.querySelectorAll("[data-ag-count]").forEach(function(el){
+        el.textContent = ss.length ? ss.length + " total" : "none yet";
+        el.style.color = ss.length ? "var(--private)" : "var(--tx-4)";
+      });
+      /* Newest first, and only what the log actually knows: a label if the
+         session earned one, and how many events it has. No invented cadence
+         ("2h cycle") and no invented subject ("GC-8 8.4"). */
+      var rows = ss.slice().sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); }).slice(0,4);
+      document.querySelectorAll("[data-ag-rows]").forEach(function(host){
+        host.innerHTML = rows.length ? rows.map(function(s){
+          return '<div class="row"><span class="d" style="background:var(--tx-4)"></span>'+
+            '<span class="nm">'+esc(s.label || "Untitled session")+'</span>'+
+            '<span class="v">'+(s.events||0)+' events</span></div>';
+        }).join("") : '<div class="sm">No agent sessions yet. Start one from Chat or Code.</div>';
+      });
+    }
+
+    if(!wantUsage) return;
+    if(!ss.length){
+      document.querySelectorAll("[data-us-big]").forEach(function(e){ e.textContent = "0"; });
+      document.querySelectorAll("[data-us-sm]").forEach(function(e){ e.textContent = "No sessions yet — nothing has been spent."; });
+      return;
+    }
+    /* Summed from the meter, per session. `measured:false` means the harness
+       could not measure that one, and it is excluded rather than estimated. */
+    Promise.all(ss.slice(0, 12).map(function(s){
+      return osInvoke("ledger", "tokens", { sessionId: s.id }).catch(function(){ return null; });
+    })).then(function(all){
+      var got = all.filter(function(t){ return t && t.measured; });
+      var total = got.reduce(function(n,t){ return n + (t.total || 0); }, 0);
+      var win = got.reduce(function(n,t){ return Math.max(n, t.contextWindow || 0); }, 0);
+      var used = got.reduce(function(n,t){ return Math.max(n, t.contextUsed || 0); }, 0);
+      document.querySelectorAll("[data-us-big]").forEach(function(e){
+        e.textContent = total >= 1000 ? (total/1000).toFixed(1) + "k" : String(total);
+      });
+      document.querySelectorAll("[data-us-sm]").forEach(function(e){
+        /* No money. The harness reports tokens; it does not report a price,
+           and the widget this replaces invented "SAR 12.40 of a SAR 200 daily
+           budget" — a spend, a budget and a currency, none of them real. */
+        e.textContent = "tokens across " + got.length + " session" + (got.length === 1 ? "" : "s") +
+          (win ? " · largest context " + used.toLocaleString() + " of " + win.toLocaleString() : "");
+      });
+      document.querySelectorAll("[data-us-bar]").forEach(function(e){
+        e.style.width = (win ? Math.min(100, Math.round(used / win * 100)) : 0) + "%";
+      });
+    });
+  }).catch(function(){
+    document.querySelectorAll("[data-ag-rows]").forEach(function(h){
+      h.innerHTML = '<div class="sm">Not connected — sign in to read sessions.</div>'; });
+    document.querySelectorAll("[data-us-sm]").forEach(function(e){
+      e.textContent = "Not connected."; });
+  });
+}
+
+/** The desktop's own path into an installed app's command. */
+function osInvoke(appId, command, args){
+  return fetch("/desktop/__os/invoke", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ appId: appId, command: command, args: args || {} }),
+  }).then(function(r){ return r.json(); }).then(function(b){
+    if(!b.ok) throw new Error(b.error || "invoke failed");
+    return b.result;
+  });
 }
 function renderWidgets(){
   SPACES.forEach(function(s){
     var host = $('[data-widgets="'+s.id+'"]'); if(!host) return;
     host.innerHTML = widgetSet(s.id).map(widgetHTML).join("");
   });
+  refreshWidgets();
 }
+/* Slow on purpose. These are glanceable numbers, not a monitor, and every tick
+   is a session list plus a token read per session. */
+setInterval(refreshWidgets, 30000);
+document.addEventListener("mv:model", refreshWidgets);
 /* a widget is a shortcut into whichever app owns the number it shows */
-var WG_TARGET = { sov:"settings", chat:"chat", approvals:"approvals", agents:"agents",
-                  autos:"autos", tasks:"tasks", brain:"brain", usage:"tasks" };
+/* Only the four that still exist. The removed kinds are left out rather than
+   left mapped: a click target for a widget nobody can add is dead weight that
+   the next reader has to prove is dead. */
+var WG_TARGET = { sov:"settings", agents:"agents", usage:"ledger", feed:"agents" };
 document.addEventListener("click", function(e){
   var g = e.target.closest("[data-wg]"); if(!g) return;
   var t = WG_TARGET[g.getAttribute("data-wg")];
@@ -10468,12 +10562,12 @@ document.addEventListener("click", function(e){
    a seeded VFS folder for that purpose. */
 var DESK_TEMPLATES = [
   { id:"delivery", icon:"i-gantt", name:"Delivery", desc:"Package tracking, exposure, schedule",
-    apps:["chat","files","gantt","sheets"], widgets:["sovereignty","exposure","feed"],
+    apps:["chat","files","gantt","sheets"], widgets:["sovereignty","agents","feed"],
     folder:{ name:"C2 Delivery", files:[
       {n:"Exposure Summary.docx", c:"<h1>Package C2 — Exposure</h1><p>At 45 days: SAR 5.32M. LD cap binds past day 67.</p>"},
       {n:"Budget.xlsx", c:""}, {n:"Baseline r7.pptx", c:""} ] } },
   { id:"bid", icon:"i-slides", name:"Bidding", desc:"Proposals, pricing, board packs",
-    apps:["docs","sheets","slides","mail"], widgets:["exposure","feed"],
+    apps:["docs","sheets","slides","mail"], widgets:["usage","feed"],
     folder:{ name:"Bid — Package D", files:[
       {n:"Bid Summary.docx", c:"<h1>Package D Bid</h1><p>Dual-source strategy, +1.8% unit rate.</p>"},
       {n:"Pricing Model.xlsx", c:""}, {n:"Board Pack.pptx", c:""} ] } },
@@ -10482,7 +10576,7 @@ var DESK_TEMPLATES = [
     folder:{ name:"Research Notes", files:[
       {n:"Findings.docx", c:"<h1>Findings</h1><p>Baseline r7 similarity, GC-8 clauses.</p>"} ] } },
   { id:"ops", icon:"i-agent", name:"Operations", desc:"Agents, automations, approvals",
-    apps:["agents","autos","approvals","mail"], widgets:["agents","automation","feed"],
+    apps:["agents","autos","approvals","mail"], widgets:["agents","usage","feed"],
     folder:{ name:"Ops Reports", files:[
       {n:"Weekly Report.docx", c:"<h1>Weekly Ops</h1><p>Agents: 2 running. Approvals: 5 pending.</p>"} ] } },
   { id:"blank", icon:"i-grid", name:"Blank", desc:"Just an empty desktop",
