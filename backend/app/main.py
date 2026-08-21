@@ -78,6 +78,26 @@ class SessionGuard(BaseHTTPMiddleware):
         st = request.app.state.magna
         mount = st.settings.mount
         path = request.url.path
+
+        # The agent plane, guarded too.
+        #
+        # This is not where it started. `/api` was forwarded unguarded, which
+        # left `settings.describe` and — much worse — `credentials.set`
+        # answering with no credential at all: anyone who could reach this port
+        # could write an API key into the harness. Under dsh alone that surface
+        # was loopback-only and stated as a known reduction; putting a front
+        # door in front of it and then not closing it is a different thing, and
+        # the docstring in proxy.py claimed a check that was not being made.
+        #
+        # Safe to close because the client already expects it: a signed-out boot
+        # logs "MVDsh.init deferred" and rebuilds the picker on MVDsh.refresh()
+        # after sign-in. A sign-in screen has no business listing models anyway.
+        if st.identity is not None and path.startswith("/api"):
+            if st.identity.get(request.cookies.get(COOKIE)) is None:
+                peer = request.client.host if request.client else None
+                if forwarded_caller(peer, request.headers) is None:
+                    return JSONResponse({"ok": False, "error": "not signed in"}, status_code=401)
+
         if st.identity is not None and path.startswith(mount):
             rel = path[len(mount) :].lstrip("/")
             if needs_session(rel) and st.identity.get(request.cookies.get(COOKIE)) is None:

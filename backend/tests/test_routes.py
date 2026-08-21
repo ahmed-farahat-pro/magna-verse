@@ -439,3 +439,38 @@ def test_a_bad_credential_reads_the_same_way_on_every_route(client: TestClient):
         r = client.get(path)
         assert r.status_code == 401, path
         assert r.json()["error"] == "Your session has expired. Sign in again.", path
+
+
+# ---- the agent plane -------------------------------------------------------
+
+
+def test_the_agent_plane_is_guarded(client: TestClient):
+    """`/api` was forwarded unguarded at first, which left `credentials.set`
+    answering with no credential at all — anyone who could reach this port could
+    write an API key into the harness. The proxy's own docstring claimed a check
+    that was not being made."""
+    for method in ("llm.models", "settings.describe", "credentials.set"):
+        r = client.post(f"/api/{method}", json={})
+        assert r.status_code == 401, method
+        assert r.json()["error"] == "not signed in", method
+
+
+def test_the_agent_plane_opens_once_signed_in(client: TestClient):
+    """503 rather than 401 proves the guard passed and the proxy tried to reach
+    a harness that is not there — which is the whole distinction."""
+    sign_in(client)
+    r = client.post("/api/llm.models", json={})
+    assert r.status_code == 503
+
+
+def test_the_event_socket_is_guarded_too(client: TestClient):
+    """BaseHTTPMiddleware never sees a websocket scope, so without its own check
+    the socket is the one unguarded way in — and it is the way that carries
+    every streamed token."""
+    import pytest as _pytest
+    from starlette.websockets import WebSocketDisconnect
+
+    with _pytest.raises(WebSocketDisconnect) as caught:
+        with client.websocket_connect("/api/events.mux"):
+            pass
+    assert caught.value.code == 1008

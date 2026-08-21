@@ -330,6 +330,63 @@ body:not([data-stage="os"]) #os{display:none}
 .tp-opt.active{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
 .tp-opt .tp-preview{height:100px;position:relative;overflow:hidden}
 .tp-opt .tp-name{padding:10px 12px;font-size:12px;font-weight:600;text-align:center}
+/* A theme you made carries its own controls. Edit lives on the card rather
+   than behind a right-click, because a theme is something you tune over
+   several passes, not something you set once. */
+.tp-opt{position:relative}
+.tp-own{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:opacity .14s}
+.tp-opt:hover .tp-own,.tp-opt:focus-within .tp-own{opacity:1}
+.tp-own button{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;cursor:pointer;
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.2));background:var(--chrome,rgba(0,0,0,.7));
+  color:var(--tx-2,#c6cad2);font-size:11px;line-height:1;padding:0}
+.tp-own button:hover{color:var(--tx,#fff);border-color:var(--accent,#0EA5B7)}
+.tp-new{border:2px dashed var(--glass-line-2,rgba(255,255,255,.18));border-radius:12px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:143px;
+  background:transparent;color:var(--tx-3,#8b93a1);font:inherit;font-size:12px;transition:all .15s}
+.tp-new:hover{border-style:solid;border-color:var(--accent,#0EA5B7);color:var(--tx,#fff);
+  background:var(--glass-2,rgba(255,255,255,.04))}
+.tp-new .big{font-size:22px;line-height:1;font-weight:300}
+
+/* ---- the theme maker ---- */
+.tm-box{width:min(880px,94vw)}
+.tm-body{display:grid;grid-template-columns:minmax(0,1.15fr) 300px;gap:0;
+  max-height:min(70vh,560px);overflow:hidden}
+.tm-preview{position:relative;overflow:hidden;border-right:1px solid var(--glass-line,rgba(255,255,255,.1));
+  min-height:340px}
+.tm-controls{padding:16px 18px;overflow-y:auto}
+.tm-f{margin-bottom:14px}
+.tm-f label{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-3,#8b93a1);margin:0 0 6px}
+.tm-v{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;letter-spacing:0;
+  text-transform:none;color:var(--tx-4,#6d7480)}
+.tm-f input[type=text],.tm-f input:not([type]),.tm-f select,#tmName{width:100%;font:inherit;font-size:12.5px;
+  padding:7px 10px;border-radius:8px;background:var(--glass,rgba(0,0,0,.2));color:var(--tx,#fff);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.17))}
+.tm-f select{width:100%;font:inherit;font-size:12.5px;padding:7px 10px;border-radius:8px;
+  background:var(--glass,rgba(0,0,0,.2));color:var(--tx,#fff);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.17))}
+.tm-f input[type=color]{width:100%;height:30px;padding:2px;border-radius:8px;cursor:pointer;
+  background:var(--glass,rgba(0,0,0,.2));border:1px solid var(--glass-line-2,rgba(255,255,255,.17))}
+.tm-f input[type=range]{width:100%;accent-color:var(--accent,#0EA5B7)}
+.tm-hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+  height:8px;border-radius:99px;-webkit-appearance:none;appearance:none;outline:0}
+.tm-hue::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:99px;
+  background:#fff;border:2px solid rgba(0,0,0,.45);cursor:pointer}
+.tm-swatches{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
+.tm-swatches button{width:22px;height:22px;border-radius:6px;cursor:pointer;padding:0;
+  border:2px solid transparent}
+.tm-swatches button[aria-pressed=true]{border-color:var(--tx,#fff)}
+.tm-seg{display:flex;gap:4px}
+.tm-seg button{flex:1;padding:6px 8px;border-radius:7px;font:inherit;font-size:11.5px;cursor:pointer;
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.17));background:transparent;color:var(--tx-3,#8b93a1)}
+.tm-seg button[aria-pressed=true]{color:var(--tx,#fff);border-color:var(--accent,#0EA5B7);
+  background:var(--accent-dim,rgba(14,165,183,.15))}
+.tm-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;
+  border-top:1px solid var(--glass-line,rgba(255,255,255,.1))}
+.tm-msg{flex:1;font-size:11.5px;color:var(--fail,#FF5A52);min-width:0}
+.tm-foot .primary{background:var(--accent,#0EA5B7);border-color:transparent;color:#fff}
+@media (max-width:760px){ .tm-body{grid-template-columns:1fr} .tm-preview{min-height:190px;
+  border-right:0;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.1))} }
 
 /* =============== PROPERTIES =============== */
 .props-box{width:420px}
@@ -3361,6 +3418,78 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
     <div class="modal-box tp-box">
       <div class="wp-head"><h4>Change Theme</h4><button class="btn sm" data-tpclose>✕</button></div>
       <div class="tp-grid" id="tpGrid"></div>
+    </div>
+  </div>
+
+  <!-- ===== THEME MAKER =====
+       Six decisions, not 102 colours. The live preview is the point: every
+       control repaints it, so the choice is made by looking rather than by
+       imagining what a hex value will do. -->
+  <div id="themeMaker" class="modal-overlay" style="display:none">
+    <div class="modal-box tm-box">
+      <div class="wp-head"><h4 data-tm-title>Make a theme</h4><button class="btn sm" data-tmclose>✕</button></div>
+      <div class="tm-body">
+        <div class="tm-preview" id="tmPreview"></div>
+        <div class="tm-controls">
+          <div class="tm-f">
+            <label for="tmName">Name</label>
+            <input id="tmName" maxlength="24" placeholder="Late shift">
+          </div>
+          <div class="tm-f">
+            <label for="tmAccent">Accent <span class="tm-v" data-v="accent"></span></label>
+            <div class="tm-swatches" id="tmSwatches"></div>
+            <input id="tmAccent" type="color" value="#4C86FF">
+          </div>
+          <div class="tm-f">
+            <label for="tmHue">Ground tint <span class="tm-v" data-v="hue"></span></label>
+            <input id="tmHue" type="range" min="0" max="359" value="220" class="tm-hue">
+          </div>
+          <div class="tm-f">
+            <label for="tmSat">Tint strength <span class="tm-v" data-v="sat"></span></label>
+            <input id="tmSat" type="range" min="0" max="18" value="8">
+          </div>
+          <div class="tm-f">
+            <label for="tmRadius">Corners <span class="tm-v" data-v="radius"></span></label>
+            <input id="tmRadius" type="range" min="0" max="26" value="12">
+          </div>
+          <div class="tm-f">
+            <label>Motion</label>
+            <div class="tm-seg" id="tmMotion">
+              <button type="button" data-motion="brisk">Brisk</button>
+              <button type="button" data-motion="normal" aria-pressed="true">Normal</button>
+              <button type="button" data-motion="calm">Calm</button>
+            </div>
+          </div>
+          <div class="tm-f">
+            <label>Depth</label>
+            <div class="tm-seg" id="tmBlur">
+              <button type="button" data-blur="1" aria-pressed="true">Blurred glass</button>
+              <button type="button" data-blur="0">Flat</button>
+            </div>
+          </div>
+          <div class="tm-f">
+            <label for="tmLayout">Icon layout</label>
+            <select id="tmLayout">
+              <option value="grid">Grid — columns first</option>
+              <option value="rows">Rows — left to right</option>
+              <option value="columns">Columns</option>
+              <option value="floating">Floating</option>
+              <option value="masonry">Masonry</option>
+              <option value="diagonal">Diagonal</option>
+              <option value="circular">Circular</option>
+              <option value="wave">Wave</option>
+              <option value="spiral">Spiral</option>
+              <option value="stacked">Stacked</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="tm-foot">
+        <span class="tm-msg" data-tm-msg></span>
+        <button class="btn sm" data-tm-delete hidden>Delete</button>
+        <button class="btn sm" data-tmclose>Cancel</button>
+        <button class="btn sm primary" data-tm-save>Save &amp; use</button>
+      </div>
     </div>
   </div>
 
@@ -8396,8 +8525,315 @@ mkTheme({
     "#dock{box-shadow:0 -2px 0 0 var(--accent),var(--shadow-pop)}" +
     ".win.focused{box-shadow:var(--shadow-win),0 0 0 1px color-mix(in srgb,var(--accent) 50%,transparent)}" +
     "#wallMark{opacity:.10}:focus-visible{outline-color:var(--accent)}"
+}),
+
+/* ── Nafud ───────────────────────────────────────────────────────────────────
+   The red sands. Terracotta ground, sand as the accent, and the warmest text
+   in the set — the one theme built for a bright room rather than a dark one,
+   which is why its light mode is the primary and its dark mode is the echo. */
+mkTheme({
+  id:"nafud", name:"Nafud", layout:"rows",
+  desc:"The red sands — built for a bright room",
+  shape:{ "r":"7px","r-lg":"11px","r-xl":"15px","icon-r":"5px","dock-h":"76px",
+          "blur":"saturate(1.15) blur(10px)" },
+  dark:{
+    "wall-1":"#3A1B10","wall-2":"#140805","wall-glow":"rgba(214,122,58,.16)","bg":"#170C08",
+    "glass":"#22120C","glass-2":"#2C1912","glass-3":"#3A231A",
+    "glass-line":"rgba(255,224,196,.12)","glass-line-2":"rgba(255,224,196,.25)",
+    "chrome":"rgba(23,12,8,.90)",
+    "tx":"#F7E9DC","tx-2":"#C9AF9C","tx-3":"#9E8677","tx-4":"#67554B",
+    "accent":"#D67A3A","accent-2":"#EE9A5C","accent-dim":"rgba(214,122,58,.16)",
+    "signal":"#D67A3A","signal-dim":"rgba(214,122,58,.16)",
+    "private":"#89B04E","private-dim":"rgba(137,176,78,.14)",
+    "public":"#E0B24A","public-dim":"rgba(224,178,74,.15)",
+    "fail":"#E85A45","fail-dim":"rgba(232,90,69,.15)","brand-red":"#DC3232",
+    "cyan":"#D67A3A","blue":"#B5763C","violet":"#B06A55",
+    "glow-cyan":"rgba(214,122,58,.20)","glow-violet":"rgba(224,178,74,.14)",
+    "shadow-win":"0 24px 56px rgba(0,0,0,.60), 0 0 0 1px rgba(255,224,196,.09)",
+    "shadow-sm":"0 2px 8px rgba(0,0,0,.46)","shadow-pop":"0 18px 42px rgba(0,0,0,.52)"
+  },
+  light:{
+    "wall-1":"#FDF2E6","wall-2":"#EBD3B8","wall-glow":"rgba(166,74,20,.13)","bg":"#F8EFE4",
+    "glass":"#FFFAF3","glass-2":"#FDF5EA","glass-3":"#F4E7D6",
+    "glass-line":"rgba(70,38,20,.14)","glass-line-2":"rgba(70,38,20,.27)",
+    "chrome":"rgba(255,250,243,.92)",
+    "tx":"#241208","tx-2":"#57392A","tx-3":"#7C5B47","tx-4":"#A78871",
+    "accent":"#A64A14","accent-2":"#83380D","accent-dim":"rgba(166,74,20,.12)",
+    "signal":"#A64A14","signal-dim":"rgba(166,74,20,.12)",
+    "private":"#4C6B18","private-dim":"rgba(76,107,24,.12)",
+    "public":"#8A6208","public-dim":"rgba(138,98,8,.12)",
+    "fail":"#A82D1C","fail-dim":"rgba(168,45,28,.11)","brand-red":"#A3241A",
+    "cyan":"#A64A14","blue":"#8A5518","violet":"#8A4030",
+    "glow-cyan":"rgba(166,74,20,.14)","glow-violet":"rgba(138,98,8,.10)",
+    "shadow-win":"0 22px 46px rgba(80,42,18,.16), 0 0 0 1px rgba(70,38,20,.10)",
+    "shadow-sm":"0 1px 4px rgba(80,42,18,.11)","shadow-pop":"0 16px 36px rgba(80,42,18,.17)"
+  },
+  extra:
+    "#wallpaper .glow{animation-duration:48s}" +
+    ".dicon .tile,.dk{background-image:linear-gradient(165deg,rgba(255,255,255,.13),transparent 60%)}" +
+    "#wallMark{opacity:.09}:focus-visible{outline-color:var(--accent)}"
+}),
+
+/* ── Bahr ────────────────────────────────────────────────────────────────────
+   Deep water. The heaviest blur and the slowest motion in the set, on a navy
+   that goes almost black at depth. A theme for a long session rather than a
+   quick one — nothing here snaps. */
+mkTheme({
+  id:"bahr", name:"Bahr", layout:"wave",
+  desc:"Deep water — heavy blur, nothing snaps",
+  shape:{
+    "r":"14px","r-lg":"22px","r-xl":"30px","r-pill":"99px","dock-h":"88px","icon-r":"8px",
+    "blur":"saturate(1.5) blur(30px)","menubar-h":"36px","row-h":"34px",
+    "e-out":"cubic-bezier(.18,1,.28,1)","t-1":"200ms","t-2":"320ms","t-3":"460ms","t-4":"680ms"
+  },
+  dark:{
+    "wall-1":"#0B2A3E","wall-2":"#02080F","wall-glow":"rgba(58,168,196,.16)","bg":"#050C14",
+    "glass":"rgba(12,26,40,.72)","glass-2":"rgba(18,36,54,.82)","glass-3":"rgba(26,48,70,.88)",
+    "glass-line":"rgba(180,226,244,.11)","glass-line-2":"rgba(180,226,244,.22)",
+    "chrome":"rgba(5,12,20,.70)",
+    "tx":"#E4F2F8","tx-2":"#9FBCCC","tx-3":"#7794A6","tx-4":"#4A6070",
+    "accent":"#3AA8C4","accent-2":"#5FC9E2","accent-dim":"rgba(58,168,196,.17)",
+    "signal":"#3AA8C4","signal-dim":"rgba(58,168,196,.17)",
+    "private":"#3FCFA0","private-dim":"rgba(63,207,160,.14)",
+    "public":"#E0B24A","public-dim":"rgba(224,178,74,.15)",
+    "fail":"#F0605A","fail-dim":"rgba(240,96,90,.15)","brand-red":"#DC3232",
+    "cyan":"#3AA8C4","blue":"#4A88E0","violet":"#8A7BE0",
+    "glow-cyan":"rgba(58,168,196,.26)","glow-violet":"rgba(138,123,224,.18)",
+    "shadow-win":"0 36px 82px rgba(0,0,0,.60), 0 0 0 1px rgba(180,226,244,.07)",
+    "shadow-sm":"0 2px 12px rgba(0,0,0,.46)","shadow-pop":"0 26px 60px rgba(0,0,0,.54)"
+  },
+  light:{
+    "wall-1":"#EAF6FB","wall-2":"#C6DEEB","wall-glow":"rgba(15,106,134,.13)","bg":"#E4F0F6",
+    "glass":"rgba(255,255,255,.80)","glass-2":"rgba(250,253,255,.90)","glass-3":"#EEF6FA",
+    "glass-line":"rgba(12,44,62,.13)","glass-line-2":"rgba(12,44,62,.25)",
+    "chrome":"rgba(255,255,255,.74)",
+    "tx":"#062230","tx-2":"#33555F","tx-3":"#557783","tx-4":"#89A5B0",
+    "accent":"#0F6A86","accent-2":"#0A5066","accent-dim":"rgba(15,106,134,.12)",
+    "signal":"#0F6A86","signal-dim":"rgba(15,106,134,.12)",
+    "private":"#0C7A58","private-dim":"rgba(12,122,88,.12)",
+    "public":"#8A6208","public-dim":"rgba(138,98,8,.12)",
+    "fail":"#B22F26","fail-dim":"rgba(178,47,38,.11)","brand-red":"#A3241A",
+    "cyan":"#0F6A86","blue":"#1E5AA8","violet":"#5647A8",
+    "glow-cyan":"rgba(15,106,134,.15)","glow-violet":"rgba(86,71,168,.11)",
+    "shadow-win":"0 30px 66px rgba(10,50,70,.15), 0 0 0 1px rgba(12,44,62,.09)",
+    "shadow-sm":"0 2px 10px rgba(10,50,70,.10)","shadow-pop":"0 22px 50px rgba(10,50,70,.16)"
+  },
+  extra:
+    "#wallpaper .glow{animation-duration:60s}#wallpaper .glow.b{animation-duration:74s}" +
+    ".dicon .tile,.dk{background-image:radial-gradient(130% 120% at 30% 10%,rgba(255,255,255,.16),transparent 62%)}" +
+    ".win.focused{box-shadow:var(--shadow-win),0 0 40px color-mix(in srgb,var(--accent) 18%,transparent)}" +
+    "#wallMark{opacity:.07}:focus-visible{outline-color:var(--accent)}"
+}),
+
+/* ── Qamar ───────────────────────────────────────────────────────────────────
+   Moonlight. Cool silver on near-white, and the only theme whose LIGHT mode is
+   the one it was designed around — high key, very low contrast furniture,
+   text doing all the work. Circular icon layout, because at this weight the
+   grid was the loudest thing on screen. */
+mkTheme({
+  id:"qamar", name:"Qamar", layout:"circular",
+  desc:"Moonlight — high key, text doing the work",
+  shape:{ "r":"12px","r-lg":"18px","r-xl":"26px","icon-r":"7px","menubar-h":"34px",
+          "blur":"saturate(1.1) blur(18px)","t-1":"110ms","t-2":"180ms","t-3":"260ms","t-4":"380ms" },
+  dark:{
+    "wall-1":"#1B2030","wall-2":"#080A11","wall-glow":"rgba(150,170,220,.12)","bg":"#0A0D15",
+    "glass":"rgba(20,25,38,.76)","glass-2":"rgba(28,34,50,.86)","glass-3":"rgba(38,45,64,.9)",
+    "glass-line":"rgba(200,214,246,.10)","glass-line-2":"rgba(200,214,246,.20)",
+    "chrome":"rgba(10,13,21,.78)",
+    "tx":"#EDF0F8","tx-2":"#AEB6CB","tx-3":"#828BA3","tx-4":"#535B70",
+    "accent":"#8FA6DC","accent-2":"#B0C2F0","accent-dim":"rgba(143,166,220,.16)",
+    "signal":"#8FA6DC","signal-dim":"rgba(143,166,220,.16)",
+    "private":"#79C79E","private-dim":"rgba(121,199,158,.13)",
+    "public":"#DCBE72","public-dim":"rgba(220,190,114,.14)",
+    "fail":"#E3766E","fail-dim":"rgba(227,118,110,.14)","brand-red":"#DC3232",
+    "cyan":"#8FA6DC","blue":"#8FA6DC","violet":"#A99AD8",
+    "glow-cyan":"rgba(143,166,220,.18)","glow-violet":"rgba(169,154,216,.14)",
+    "shadow-win":"0 28px 62px rgba(0,0,0,.56), 0 0 0 1px rgba(200,214,246,.07)",
+    "shadow-sm":"0 2px 9px rgba(0,0,0,.40)","shadow-pop":"0 20px 46px rgba(0,0,0,.48)"
+  },
+  light:{
+    "wall-1":"#FBFCFE","wall-2":"#E3E8F2","wall-glow":"rgba(78,102,160,.09)","bg":"#F3F5FA",
+    "glass":"rgba(255,255,255,.88)","glass-2":"#FDFDFF","glass-3":"#F1F3F9",
+    "glass-line":"rgba(30,40,66,.10)","glass-line-2":"rgba(30,40,66,.20)",
+    "chrome":"rgba(255,255,255,.84)",
+    "tx":"#141A28","tx-2":"#454E64","tx-3":"#6A7388","tx-4":"#9AA2B4",
+    "accent":"#4E66A0","accent-2":"#374C80","accent-dim":"rgba(78,102,160,.11)",
+    "signal":"#4E66A0","signal-dim":"rgba(78,102,160,.11)",
+    "private":"#2E7A55","private-dim":"rgba(46,122,85,.11)",
+    "public":"#87661A","public-dim":"rgba(135,102,26,.11)",
+    "fail":"#AE3A32","fail-dim":"rgba(174,58,50,.10)","brand-red":"#A3241A",
+    "cyan":"#4E66A0","blue":"#4E66A0","violet":"#6A5AA0",
+    "glow-cyan":"rgba(78,102,160,.12)","glow-violet":"rgba(106,90,160,.10)",
+    "shadow-win":"0 24px 52px rgba(30,40,66,.11), 0 0 0 1px rgba(30,40,66,.07)",
+    "shadow-sm":"0 1px 4px rgba(30,40,66,.08)","shadow-pop":"0 18px 40px rgba(30,40,66,.12)"
+  },
+  extra:
+    ".dicon .tile,.dk{background-image:linear-gradient(170deg,rgba(255,255,255,.20),transparent 58%)}" +
+    "#wallMark{opacity:.055}#neural{opacity:.18}:focus-visible{outline-color:var(--accent)}"
 })
 ];
+
+/* ---- THEMES YOU MAKE YOURSELF ---------------------------------------------
+
+   A theme is 51 tokens per mode. Asking anyone to choose 102 colours produces
+   either a mess or an abandoned dialog, so the creator asks for SIX decisions
+   and derives the rest:
+
+       accent   ground hue   ground saturation   corner radius   motion   layout
+
+   Everything else follows by rule, and the rules are where the taste lives:
+   surfaces step in even lightness increments off the ground so panels stack
+   legibly; text steps DOWN in four fixed contrast ratios so a dim theme cannot
+   accidentally produce unreadable secondary text; and the three semantic
+   colours keep their own hues rather than being tinted to match, because a
+   green that has drifted towards the accent stops reading as "safe".
+
+   The recipe is what gets stored, not the generated CSS. That means a theme
+   made today can be reopened and edited tomorrow, and it survives a change to
+   the generator instead of being frozen at whatever the rules were when it was
+   saved. */
+
+/** HSL to hex. Emitting hex rather than hsl() keeps the picker's preview
+    parser — which reads these tokens back out of the injected CSS — working on
+    plain colour values it already understands. */
+function hx(h, s, l){
+  h = ((h % 360) + 360) % 360; s = clamp(s,0,100)/100; l = clamp(l,0,100)/100;
+  var a = s * Math.min(l, 1 - l);
+  function f(n){
+    var k = (n + h/30) % 12;
+    var v = l - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
+    return Math.round(255 * v).toString(16).padStart(2, "0");
+  }
+  return "#" + f(0) + f(8) + f(4);
+}
+/** A hex colour at some alpha, for the *-dim tokens. */
+function rgbaOf(hex, a){
+  var n = parseInt(String(hex).replace("#",""), 16);
+  return "rgba(" + ((n>>16)&255) + "," + ((n>>8)&255) + "," + (n&255) + "," + a + ")";
+}
+/** Hue and saturation of a hex colour, so accent-2 can be derived from accent
+    rather than asked for separately. */
+function hslOf(hex){
+  var n = parseInt(String(hex).replace("#",""), 16);
+  var r = ((n>>16)&255)/255, g = ((n>>8)&255)/255, b = (n&255)/255;
+  var mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn, l = (mx+mn)/2, h = 0, s = 0;
+  if(d){
+    s = d / (1 - Math.abs(2*l - 1));
+    h = mx === r ? ((g-b)/d + (g<b?6:0)) : mx === g ? ((b-r)/d + 2) : ((r-g)/d + 4);
+    h *= 60;
+  }
+  return { h: h, s: s*100, l: l*100 };
+}
+
+var MOTION = {
+  brisk:  { "e-out":"cubic-bezier(.2,.8,.3,1)", "t-1":"80ms",  "t-2":"130ms", "t-3":"180ms", "t-4":"240ms" },
+  normal: { "e-out":"cubic-bezier(.22,1,.3,1)", "t-1":"120ms", "t-2":"200ms", "t-3":"300ms", "t-4":"440ms" },
+  calm:   { "e-out":"cubic-bezier(.18,1,.28,1)","t-1":"190ms", "t-2":"300ms", "t-3":"440ms", "t-4":"640ms" }
+};
+
+/**
+ * Turn six decisions into a full theme.
+ * @param r {{id,name,desc,layout,accent,hue,sat,radius,motion,blur}}
+ */
+function themeFromRecipe(r){
+  var A = hslOf(r.accent || "#4C86FF");
+  var h = Number(r.hue), s = clamp(Number(r.sat), 0, 18);
+  var rad = clamp(Number(r.radius), 0, 26);
+  var blur = r.blur === false ? "none" : "saturate(1.25) blur(" + (rad >= 14 ? 24 : 16) + "px)";
+
+  /* Surfaces step in even lightness increments off the ground, so a window on
+     a panel on the desktop reads as three distinct planes in either mode. */
+  var dark = {
+    "wall-1": hx(h, s + 6, 13), "wall-2": hx(h, s + 2, 3), "wall-glow": rgbaOf(r.accent, .14),
+    "bg": hx(h, s, 5),
+    "glass": hx(h, s, 8.5), "glass-2": hx(h, s, 11), "glass-3": hx(h, s, 15),
+    "glass-line": "rgba(255,255,255,.10)", "glass-line-2": "rgba(255,255,255,.19)",
+    "chrome": rgbaOf(hx(h, s, 5), .90),
+    /* Four fixed steps, not four guesses: a dim theme must not be able to
+       produce secondary text nobody can read. */
+    "tx": hx(h, Math.min(s, 8), 94), "tx-2": hx(h, Math.min(s, 10), 72),
+    "tx-3": hx(h, Math.min(s, 10), 56), "tx-4": hx(h, Math.min(s, 10), 39),
+    "accent": r.accent, "accent-2": hx(A.h, A.s, Math.min(A.l + 13, 86)),
+    "accent-dim": rgbaOf(r.accent, .16),
+    "signal": r.accent, "signal-dim": rgbaOf(r.accent, .16),
+    /* Semantic hues keep their own identity. A green tinted towards the accent
+       stops reading as "safe", which is the only job it has. */
+    "private": hx(150, 52, 60), "private-dim": "rgba(63,207,149,.13)",
+    "public": hx(40, 68, 58), "public-dim": "rgba(224,163,60,.14)",
+    "fail": hx(4, 78, 62), "fail-dim": "rgba(255,90,82,.15)",
+    "brand-red": "#DC3232",
+    "cyan": r.accent, "blue": hx(215, 70, 62), "violet": hx(265, 58, 68),
+    "glow-cyan": rgbaOf(r.accent, .20), "glow-violet": rgbaOf(r.accent, .10),
+    "shadow-win": "0 26px 58px rgba(0,0,0,.58), 0 0 0 1px rgba(255,255,255,.06)",
+    "shadow-sm": "0 2px 8px rgba(0,0,0,.44)", "shadow-pop": "0 18px 44px rgba(0,0,0,.52)"
+  };
+  var light = {
+    "wall-1": hx(h, Math.max(s - 2, 0), 97), "wall-2": hx(h, s + 4, 86),
+    "wall-glow": rgbaOf(r.accent, .11),
+    "bg": hx(h, Math.max(s - 1, 0), 95),
+    "glass": hx(h, 0, 100), "glass-2": hx(h, Math.max(s - 2, 0), 98.5), "glass-3": hx(h, s + 1, 94),
+    "glass-line": rgbaOf(hx(h, s + 18, 16), .14), "glass-line-2": rgbaOf(hx(h, s + 18, 16), .26),
+    "chrome": "rgba(255,255,255,.90)",
+    "tx": hx(h, Math.min(s + 14, 26), 9), "tx-2": hx(h, Math.min(s + 8, 18), 30),
+    "tx-3": hx(h, Math.min(s + 6, 14), 46), "tx-4": hx(h, Math.min(s + 4, 12), 64),
+    /* The accent is darkened for light mode rather than reused: the same hue at
+       the same lightness that reads well on near-black is unreadable on paper. */
+    "accent": hx(A.h, Math.min(A.s + 6, 92), Math.min(A.l, 42)),
+    "accent-2": hx(A.h, Math.min(A.s + 8, 95), Math.min(A.l - 8, 32)),
+    "accent-dim": rgbaOf(hx(A.h, A.s, Math.min(A.l, 42)), .11),
+    "signal": hx(A.h, Math.min(A.s + 6, 92), Math.min(A.l, 42)),
+    "signal-dim": rgbaOf(hx(A.h, A.s, Math.min(A.l, 42)), .11),
+    "private": hx(150, 62, 27), "private-dim": "rgba(12,112,72,.11)",
+    "public": hx(38, 82, 30), "public-dim": "rgba(138,93,11,.11)",
+    "fail": hx(4, 72, 40), "fail-dim": "rgba(197,37,30,.10)",
+    "brand-red": "#A3241A",
+    "cyan": hx(A.h, Math.min(A.s + 6, 92), Math.min(A.l, 42)),
+    "blue": hx(215, 62, 38), "violet": hx(265, 48, 42),
+    "glow-cyan": rgbaOf(hx(A.h, A.s, Math.min(A.l, 42)), .13),
+    "glow-violet": rgbaOf(hx(A.h, A.s, Math.min(A.l, 42)), .09),
+    "shadow-win": "0 22px 48px rgba(24,30,44,.14), 0 0 0 1px rgba(24,30,44,.09)",
+    "shadow-sm": "0 1px 4px rgba(24,30,44,.09)", "shadow-pop": "0 16px 38px rgba(24,30,44,.15)"
+  };
+
+  return mkTheme({
+    id: r.id, name: r.name, layout: r.layout || "grid",
+    desc: r.desc || "Yours",
+    shape: Object.assign({
+      "r": rad + "px", "r-lg": Math.round(rad * 1.5) + "px", "r-xl": Math.round(rad * 2.1) + "px",
+      "r-pill": rad < 4 ? (rad + "px") : "99px",
+      "icon-r": Math.max(0, Math.round(rad * .55)) + "px",
+      "blur": blur
+    }, MOTION[r.motion] || MOTION.normal),
+    dark: dark, light: light,
+    extra: (r.blur === false
+      ? ".win{backdrop-filter:none}#wallpaper .glow{display:none}"
+      : "") + ":focus-visible{outline-color:var(--accent)}"
+  });
+}
+
+/** The recipes this person has saved. Stored as recipes, not as CSS. */
+function customRecipes(){
+  try{ var v = JSON.parse(store.get("mv7.custom","")); return Array.isArray(v) ? v : []; }
+  catch(e){ return []; }
+}
+function saveRecipes(list){ store.set("mv7.custom", JSON.stringify(list)); }
+
+/** Rebuild the custom half of THEMES from the saved recipes. */
+function syncCustomThemes(){
+  /* Splice rather than rebuild: the presets above are the array's identity and
+     an index into it is held by nothing, but replacing the whole array would
+     break any closure that captured it. */
+  for(var i = THEMES.length - 1; i >= 0; i--) if(THEMES[i].custom) THEMES.splice(i, 1);
+  customRecipes().forEach(function(r){
+    try{
+      var t = themeFromRecipe(r);
+      t.custom = true;
+      t.recipe = r;
+      THEMES.push(t);
+    }catch(e){ /* a recipe from an older shape: skipped, not fatal */ }
+  });
+}
+syncCustomThemes();
 
 /* ---- LAYOUT POSITIONING ENGINE ---- */
 /* ---- LAYOUT POSITIONING ENGINE ----
@@ -8592,10 +9028,217 @@ function openThemePicker(){
             Math.min(rr/2,3).toFixed(1)+'px;background:'+k.tx2+';opacity:.55"></div>'; }).join("")+
         '</div>'+
       '</div>'+
+      /* Only a theme you made gets edit and delete. A preset has no recipe to
+         reopen, and offering the buttons anyway would promise something the
+         card cannot do. */
+      (t.custom
+        ? '<span class="tp-own">' +
+            '<button data-tm-edit="'+t.id+'" title="Edit" aria-label="Edit '+esc(t.name)+'">&#9998;</button>' +
+            '<button data-tm-del="'+t.id+'" title="Delete" aria-label="Delete '+esc(t.name)+'">&times;</button>' +
+          '</span>'
+        : "") +
       '<div class="tp-name">'+esc(t.name)+'<br><span style="font-size:10px;color:var(--tx-3);font-weight:400">'+esc(t.desc)+'</span></div></div>';
-  }).join("");
+  }).join("") +
+  '<button class="tp-new" data-tm-new><span class="big">+</span><span>Make your own</span></button>';
   $("#themePicker").style.display="flex";
 }
+
+/* ---- the theme maker ------------------------------------------------------
+   Six controls and a live preview. The preview is not a nicety: choosing a
+   ground tint from a number is guesswork, and the whole reason people abandon
+   theme editors is that they cannot see what they are doing until they commit.
+
+   Every control repaints a real miniature desktop built from the SAME generated
+   tokens the theme will use, so what is on screen while you drag is what you
+   get when you save. */
+var TM = null;   /* the recipe being edited, or null when the maker is closed */
+
+var TM_SWATCHES = ["#4C86FF","#0EA5B7","#2FA79B","#1FAE7E","#35F58C","#D4A24C",
+                   "#E8862A","#DC3232","#E3766E","#8FA6DC","#A87BD8","#EDECE8"];
+
+function tmOpen(recipe){
+  /* A fresh theme starts from what is on screen, not from a hardcoded blue: the
+     most likely edit is a small departure from the theme you are already in. */
+  var live = getComputedStyle(document.documentElement);
+  TM = recipe ? JSON.parse(JSON.stringify(recipe)) : {
+    id: "own-" + Date.now().toString(36),
+    name: "", desc: "Yours",
+    accent: (live.getPropertyValue("--accent").trim() || "#4C86FF").slice(0, 7),
+    hue: 220, sat: 8, radius: 12, motion: "normal", blur: true, layout: "grid"
+  };
+  $("[data-tm-title]").textContent = recipe ? "Edit theme" : "Make a theme";
+  $("[data-tm-delete]").hidden = !recipe;
+  $("#tmName").value = TM.name || "";
+  $("#tmAccent").value = TM.accent;
+  $("#tmHue").value = TM.hue;
+  $("#tmSat").value = TM.sat;
+  $("#tmRadius").value = TM.radius;
+  $("#tmLayout").value = TM.layout || "grid";
+  $$("#tmMotion button").forEach(function(b){
+    b.setAttribute("aria-pressed", String(b.getAttribute("data-motion") === (TM.motion||"normal")));
+  });
+  $$("#tmBlur button").forEach(function(b){
+    b.setAttribute("aria-pressed", String((b.getAttribute("data-blur") === "1") === (TM.blur !== false)));
+  });
+  $("#tmSwatches").innerHTML = TM_SWATCHES.map(function(c){
+    return '<button type="button" data-sw="'+c+'" style="background:'+c+'" aria-label="'+c+'" '+
+           'aria-pressed="'+(c.toLowerCase()===String(TM.accent).toLowerCase())+'"></button>';
+  }).join("");
+  $("[data-tm-msg]").textContent = "";
+  $("#themePicker").style.display = "none";
+  $("#themeMaker").style.display = "flex";
+  tmPaint();
+  $("#tmName").focus();
+}
+
+function tmClose(){ TM = null; $("#themeMaker").style.display = "none"; }
+
+/** Draw the miniature from the recipe's OWN generated tokens. */
+function tmPaint(){
+  if(!TM) return;
+  $$("[data-v]").forEach(function(el){
+    var k = el.getAttribute("data-v");
+    el.textContent = k === "accent" ? TM.accent
+      : k === "hue" ? TM.hue + "°"
+      : k === "sat" ? TM.sat + "%"
+      : TM.radius + "px";
+  });
+
+  var built = themeFromRecipe(TM);
+  var k = themeTokens(built);
+  var rr = parseFloat(k.r) || 10;
+  var mode = themeMode();
+  /* Read the wallpaper tokens out of the generated block, the same way the
+     picker's card previews do — one parser, so the miniature cannot disagree
+     with the card the user will see next. */
+  var css = mode === "light" ? built.cssL : built.cssD;
+  var blk = css.match(new RegExp(':root\\[data-theme="' + mode + '"\\]\\{([^}]*)\\}'));
+  var body = blk ? blk[1] : "";
+  function pick(n, fb){ var m = body.match(new RegExp("--" + n + ":\\s*([^;]+)")); return m ? m[1].trim() : fb; }
+
+  var w1 = pick("wall-1", k.bg), w2 = pick("wall-2", k.bg), acc2 = pick("accent-2", k.accent);
+  var host = $("#tmPreview");
+  host.style.background = "radial-gradient(ellipse at 28% 18%, " + w1 + ", " + w2 + " 72%)";
+
+  var icons = Array.from({length: 10}, function(_, j){
+    var pos = LAYOUTS[TM.layout || "grid"](j, 10, 300, 190);
+    return '<div style="position:absolute;left:'+(20+pos[0]*0.62)+'px;top:'+(26+pos[1]*0.62)+'px;'+
+      'width:22px;height:22px;border-radius:'+Math.min(rr*.6,9).toFixed(1)+'px;background:'+k.surface+';'+
+      'border:1px solid '+k.line+'"></div>';
+  }).join("");
+
+  host.innerHTML =
+    '<div style="position:absolute;inset:0 0 auto 0;height:20px;background:'+k.surface+';'+
+      'border-bottom:1px solid '+k.line+'"></div>' +
+    icons +
+    '<div style="position:absolute;right:28px;top:52px;width:190px;height:132px;'+
+      'border-radius:'+Math.min(rr,18)+'px;background:'+k.surface+';border:1px solid '+k.line+';'+
+      'box-shadow:0 18px 40px rgba(0,0,0,.34);padding:13px">'+
+      '<div style="height:9px;width:64%;border-radius:3px;background:'+k.tx+';opacity:.85"></div>'+
+      '<div style="height:6px;width:88%;border-radius:3px;background:'+k.tx2+';opacity:.55;margin-top:9px"></div>'+
+      '<div style="height:6px;width:72%;border-radius:3px;background:'+k.tx2+';opacity:.55;margin-top:6px"></div>'+
+      '<div style="display:flex;gap:6px;margin-top:14px">'+
+        '<div style="height:22px;width:62px;border-radius:'+Math.min(rr*.7,10).toFixed(1)+'px;background:'+k.accent+'"></div>'+
+        '<div style="height:22px;width:52px;border-radius:'+Math.min(rr*.7,10).toFixed(1)+'px;background:transparent;border:1px solid '+acc2+'"></div>'+
+      '</div>'+
+    '</div>' +
+    '<div style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:7px;'+
+      'padding:7px 10px;border-radius:'+Math.min(rr*1.3,20).toFixed(1)+'px;background:'+k.surface+';'+
+      'border:1px solid '+k.line+'">'+
+      Array.from({length:6},function(_,i){ return '<div style="width:20px;height:20px;border-radius:'+
+        Math.min(rr*.6,8).toFixed(1)+'px;background:'+(i===0?k.accent:k.tx2)+';opacity:'+(i===0?1:.45)+'"></div>'; }).join("")+
+    '</div>';
+}
+
+function tmSave(){
+  var name = $("#tmName").value.trim();
+  if(!name){ $("[data-tm-msg]").textContent = "Give it a name so you can find it again."; return; }
+  TM.name = name;
+  TM.desc = "Yours";
+  /* Read the id BEFORE closing. tmClose() nulls TM, so applying afterwards
+     threw — and the throw was silent enough that the theme saved, appeared in
+     the picker, and simply was not the one on screen. */
+  var id = TM.id;
+  var list = customRecipes();
+  var at = list.findIndex(function(r){ return r.id === id; });
+  if(at >= 0) list[at] = TM; else list.push(TM);
+  saveRecipes(list);
+  syncCustomThemes();
+  tmClose();
+  applyThemeById(id);
+  toast("Theme “" + name + "” saved.", 2600);
+}
+
+function tmDelete(){
+  if(!TM) return;
+  var id = TM.id;
+  saveRecipes(customRecipes().filter(function(r){ return r.id !== id; }));
+  syncCustomThemes();
+  tmClose();
+  /* Applying a theme that no longer exists falls back to grid inside
+     applyThemeById, but only if it is actually asked to — a deleted theme left
+     selected in the store would come back on the next boot. */
+  if(store.get("mv7.theme","") === id) applyThemeById("grid");
+  toast("Theme deleted.", 2200);
+  openThemePicker();
+}
+
+document.addEventListener("input", function(e){
+  if(!TM || !e.target.closest("#themeMaker")) return;
+  var id = e.target.id;
+  if(id === "tmAccent"){
+    TM.accent = e.target.value;
+    $$("#tmSwatches button").forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-sw").toLowerCase() === TM.accent.toLowerCase()));
+    });
+  }
+  else if(id === "tmHue")    TM.hue = +e.target.value;
+  else if(id === "tmSat")    TM.sat = +e.target.value;
+  else if(id === "tmRadius") TM.radius = +e.target.value;
+  else if(id === "tmLayout") TM.layout = e.target.value;
+  else if(id === "tmName")   return;                   /* the name changes nothing visible */
+  tmPaint();
+});
+
+document.addEventListener("click", function(e){
+  var t;
+  if((t = e.target.closest("[data-tm-new]"))){ tmOpen(null); return; }
+  if((t = e.target.closest("[data-tm-edit]"))){
+    e.stopPropagation();                               /* not also "apply this theme" */
+    var th = THEMES.filter(function(x){ return x.id === t.getAttribute("data-tm-edit"); })[0];
+    if(th && th.recipe) tmOpen(th.recipe);
+    return;
+  }
+  if((t = e.target.closest("[data-tm-del]"))){
+    e.stopPropagation();
+    var did = t.getAttribute("data-tm-del");
+    confirmSheet({ title:"Delete this theme?", body:"The recipe goes with it. Presets are unaffected.",
+      confirm:"Delete", danger:true }).then(function(yes){
+        if(!yes) return;
+        TM = { id: did };
+        tmDelete();
+      });
+    return;
+  }
+  if(!e.target.closest("#themeMaker")) return;
+  if((t = e.target.closest("[data-sw]"))){ TM.accent = t.getAttribute("data-sw"); $("#tmAccent").value = TM.accent;
+    $$("#tmSwatches button").forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-sw") === TM.accent)); });
+    tmPaint(); return; }
+  if((t = e.target.closest("[data-motion]"))){ TM.motion = t.getAttribute("data-motion");
+    $$("#tmMotion button").forEach(function(b){ b.setAttribute("aria-pressed", String(b === t)); });
+    tmPaint(); return; }
+  if((t = e.target.closest("[data-blur]"))){ TM.blur = t.getAttribute("data-blur") === "1";
+    $$("#tmBlur button").forEach(function(b){ b.setAttribute("aria-pressed", String(b === t)); });
+    tmPaint(); return; }
+  if(e.target.closest("[data-tm-save]")){ tmSave(); return; }
+  if(e.target.closest("[data-tm-delete]")){
+    confirmSheet({ title:"Delete this theme?", body:"The recipe goes with it.",
+      confirm:"Delete", danger:true }).then(function(yes){ if(yes) tmDelete(); });
+    return;
+  }
+  if(e.target.closest("[data-tmclose]")){ tmClose(); return; }
+});
 document.addEventListener("click",function(e){
   var t;
   if(t=e.target.closest("[data-theme-id]")){

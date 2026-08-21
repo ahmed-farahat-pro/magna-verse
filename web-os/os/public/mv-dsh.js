@@ -124,6 +124,140 @@
       });
     },
 
+    /* ---- adding your own providers ---------------------------------------
+       The harness keeps these in two places on purpose, and the split is the
+       whole reason this is safe to drive from a browser:
+
+         credentials.set {ref, value}   the SECRET, held by the harness
+         settings.mutate llm-pi-ai      the CONFIG, which names the ref
+
+       No API key is ever written into the settings document, so nothing that
+       reads or exports settings can leak one. `apiKeyEnv` is a REFERENCE — the
+       name under which the harness stored the value — not the key itself, and
+       not an environment variable the user has to set by hand.
+
+       Both apply live. Verified against the running harness: register a
+       provider, and `llm.models` returns it on the very next call with no
+       restart, which is what makes this a feature rather than a form that
+       writes a config file and asks you to reboot. */
+    providers: {
+      /** Every provider the user has configured, from the settings document. */
+      list: function () {
+        return rpc("settings.describe", {}).then(function (v) {
+          var ns = (v.namespaces || []).filter(function (n) { return n.ns === "llm-pi-ai"; })[0];
+          var map = (ns && ns.value && ns.value.providers) || {};
+          return Object.keys(map).map(function (id) {
+            var p = map[id];
+            return {
+              id: id,
+              displayName: p.displayName || id,
+              api: p.api || "openai-completions",
+              baseURL: p.baseURL || "",
+              apiKeyRef: p.apiKeyEnv || "",
+              models: p.models || [],
+              /* The three the harness ships with. Removing one is legitimate
+                 but it is not the same act as removing one you added, and the
+                 UI should not present them identically. */
+              builtIn: ["openai", "openrouter", "ollama"].indexOf(id) >= 0,
+            };
+          });
+        });
+      },
+
+      /**
+       * Add or replace one provider.
+       *
+       * @param p {{id,displayName,api,baseURL,apiKey?,apiKeyRef?,models:[{id,name}]}}
+       *
+       * The key is stored FIRST. If the credential write fails, the provider is
+       * never registered — which is better than the reverse order, where a
+       * visible provider that cannot authenticate looks like a broken model
+       * rather than a missing key.
+       */
+      add: function (p) {
+        var id = String(p.id || "").trim();
+        if (!/^[a-z0-9][a-z0-9-]{1,38}$/.test(id)) {
+          return Promise.reject(new Error(
+            "The id must be lower-case letters, digits and dashes — it becomes the group heading in this list."));
+        }
+        /* Derive the ref from the id rather than asking for it. One less field
+           on a form nobody wants to fill in, and it cannot collide with a
+           credential belonging to a different provider. */
+        var ref = p.apiKeyRef || (id.toUpperCase().replace(/-/g, "_") + "_API_KEY");
+        var models = (p.models || []).filter(function (m) { return m && m.id; })
+          .map(function (m) { return { id: String(m.id).trim(), name: String(m.name || m.id).trim() }; });
+        if (!models.length) {
+          return Promise.reject(new Error("Name at least one model, or the provider appears with nothing under it."));
+        }
+
+        var value = {
+          displayName: p.displayName || id,
+          api: p.api || "openai-completions",
+          models: models,
+          apiKeyEnv: ref,
+        };
+        /* Only send baseURL when there is one: the built-in providers resolve
+           their own, and writing an empty string overrides that with nothing. */
+        if (p.baseURL) value.baseURL = String(p.baseURL).trim().replace(/\/+$/, "");
+
+        var first = p.apiKey
+          ? rpc("credentials.set", { ref: ref, value: String(p.apiKey) })
+          : Promise.resolve();
+
+        return first.then(function () {
+          return rpc("settings.mutate", {
+            ns: "llm-pi-ai",
+            ops: [{ op: "set", path: ["providers", id], value: value }],
+          });
+        }).then(function () { return MVDsh.providers.refresh(); })
+          .then(function () { return { id: id, ref: ref, models: models.length }; });
+      },
+
+      /** Update only the key for a provider that already exists. */
+      setKey: function (id, ref, apiKey) {
+        return rpc("credentials.set", { ref: ref, value: String(apiKey) });
+      },
+
+      remove: function (id) {
+        return rpc("settings.mutate", {
+          ns: "llm-pi-ai",
+          ops: [{ op: "unset", path: ["providers", String(id)] }],
+        }).then(function () { return MVDsh.providers.refresh(); });
+      },
+
+      /** Re-read the catalogue and tell the desktop, so the picker redraws. */
+      refresh: function () {
+        return rpc("llm.models").then(function (v) {
+          MVDsh.groups = v.groups || [];
+          document.dispatchEvent(new CustomEvent("mv:models", { detail: MVDsh.groups }));
+          return MVDsh.groups;
+        });
+      },
+
+      /**
+       * What Ollama has on this machine, asked of Ollama.
+       *
+       * Deliberately not inferred from the harness's catalogue: that lists what
+       * the harness is CONFIGURED to offer, which is not the same as what is
+       * pulled and ready. The difference is the whole point of the local tab —
+       * a model you have and a model you could have need different buttons.
+       */
+      ollama: function (baseURL) {
+        /* Asked server-side rather than with a direct fetch. Ollama and the
+           desktop are on different ports, so a browser call is cross-origin and
+           succeeds only if the user's OLLAMA_ORIGINS happens to allow it —
+           which is a feature that works on one machine and not the next. The
+           backend has no such problem. */
+        var q = baseURL ? "?base=" + encodeURIComponent(baseURL) : "";
+        return fetch("/desktop/__os/local-models" + q)
+          .then(function (r) { return r.json(); })
+          .then(function (b) {
+            if (!b.ok) throw new Error(b.error || "could not reach Ollama");
+            return b.models || [];
+          });
+      },
+    },
+
     setModel: function (provider, model, label) {
       MVDsh.model = { provider: provider, model: model, label: label || model };
       /* Re-point every open session, so switching applies to the conversation
@@ -367,9 +501,336 @@
       "#mvPop .res[data-local='false']{color:var(--public,#E0A33C)}" +
       "#mvPop .foot{padding:8px 10px 6px;margin-top:4px;font-size:10.5px;line-height:1.5;" +
         "color:var(--tx-4,#75757d);border-top:1px solid var(--glass-line,rgba(255,255,255,.085))}" +
+      "#mvPop .add{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;margin-top:4px;" +
+        "border:1px dashed var(--glass-line-2,rgba(255,255,255,.17));border-radius:8px;" +
+        "background:transparent;color:var(--tx-3,#8B93A1);font:inherit;font-size:11.5px;" +
+        "cursor:pointer;text-align:left}" +
+      "#mvPop .add:hover{color:var(--tx,#EAEDF2);border-style:solid;" +
+        "background:var(--glass-3,rgba(255,255,255,.07))}" +
+      "#mvPop .add .plus{font-size:13px;line-height:1;width:12px;flex:none;text-align:center}" +
+
+      /* ---- the add-a-model sheet ------------------------------------------
+         Its own overlay rather than a wider popover: it has two tabs, eight
+         fields and a list, and growing the picker to hold that would make
+         choosing a model — the thing it exists for — worse. */
+      "#mvSheet{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;" +
+        "justify-content:center;padding:20px;background:rgba(0,0,0,.5);" +
+        "backdrop-filter:blur(3px)}" +
+      "#mvSheet[hidden]{display:none}" +
+      "#mvSheet .card{width:min(520px,100%);max-height:min(86vh,720px);display:flex;flex-direction:column;" +
+        "border-radius:var(--r-lg,14px);background:var(--glass-2,#181D25);color:var(--tx,#EAEDF2);" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.17));" +
+        "box-shadow:var(--shadow-pop,0 24px 60px rgba(0,0,0,.6));overflow:hidden}" +
+      "#mvSheet h2{margin:0;font-size:15px;font-weight:650}" +
+      "#mvSheet .hd{display:flex;align-items:center;gap:10px;padding:15px 18px;flex:none;" +
+        "border-bottom:1px solid var(--glass-line,rgba(255,255,255,.09))}" +
+      "#mvSheet .hd p{margin:3px 0 0;font-size:11.5px;line-height:1.45;color:var(--tx-3,#8B93A1)}" +
+      "#mvSheet .x{margin-left:auto;width:28px;height:28px;flex:none;border-radius:8px;border:0;" +
+        "background:transparent;color:var(--tx-3,#8B93A1);font-size:16px;cursor:pointer}" +
+      "#mvSheet .x:hover{background:var(--glass-3,rgba(255,255,255,.08));color:var(--tx,#fff)}" +
+      "#mvSheet .tabs{display:flex;gap:4px;padding:10px 16px 0;flex:none}" +
+      "#mvSheet .tabs button{padding:7px 13px;border:0;border-radius:8px 8px 0 0;background:transparent;" +
+        "color:var(--tx-3,#8B93A1);font:inherit;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}" +
+      "#mvSheet .tabs button[aria-selected='true']{color:var(--tx,#EAEDF2);" +
+        "border-bottom-color:var(--accent,#4C86FF)}" +
+      "#mvSheet .body{padding:16px 18px 18px;overflow-y:auto;flex:1;min-height:0}" +
+      "#mvSheet label{display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;" +
+        "color:var(--tx-3,#8B93A1);margin:0 0 5px}" +
+      "#mvSheet .f{margin-bottom:13px}" +
+      "#mvSheet .f .hint{font-size:11px;line-height:1.45;color:var(--tx-4,#6D7480);margin:5px 0 0}" +
+      "#mvSheet input,#mvSheet select,#mvSheet textarea{width:100%;font:inherit;font-size:12.5px;" +
+        "padding:8px 10px;border-radius:8px;background:var(--glass,rgba(0,0,0,.22));" +
+        "color:var(--tx,#EAEDF2);border:1px solid var(--glass-line-2,rgba(255,255,255,.17))}" +
+      "#mvSheet input:focus,#mvSheet select:focus,#mvSheet textarea:focus{outline:0;" +
+        "border-color:var(--accent,#4C86FF)}" +
+      "#mvSheet textarea{min-height:64px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}" +
+      "#mvSheet .row{display:grid;grid-template-columns:1fr 1fr;gap:11px}" +
+      "#mvSheet .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}" +
+      "#mvSheet .chips button{padding:5px 11px;border-radius:99px;font:inherit;font-size:11.5px;" +
+        "cursor:pointer;border:1px solid var(--glass-line-2,rgba(255,255,255,.17));" +
+        "background:var(--glass,rgba(0,0,0,.2));color:var(--tx-2,#A8AEBA)}" +
+      "#mvSheet .chips button:hover{color:var(--tx,#fff);border-color:var(--accent,#4C86FF)}" +
+      "#mvSheet .chips button[aria-pressed='true']{color:var(--tx,#fff);" +
+        "border-color:var(--accent,#4C86FF);background:var(--accent-dim,rgba(76,134,255,.16))}" +
+      "#mvSheet .ft{display:flex;align-items:center;gap:9px;padding:13px 18px;flex:none;" +
+        "border-top:1px solid var(--glass-line,rgba(255,255,255,.09))}" +
+      "#mvSheet .ft .msg{flex:1;font-size:11.5px;line-height:1.4;min-width:0}" +
+      "#mvSheet .ft .msg[data-kind='err']{color:var(--fail,#FF5A52)}" +
+      "#mvSheet .ft .msg[data-kind='ok']{color:var(--private,#3FCF95)}" +
+      "#mvSheet .ft button{padding:8px 15px;border-radius:9px;font:inherit;font-size:12.5px;cursor:pointer;" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.17));background:transparent;color:var(--tx-2,#A8AEBA)}" +
+      "#mvSheet .ft button.go{background:var(--accent,#4C86FF);border-color:transparent;color:#fff;font-weight:560}" +
+      "#mvSheet .ft button:disabled{opacity:.5;cursor:default}" +
+      "#mvSheet .list{display:flex;flex-direction:column;gap:7px}" +
+      "#mvSheet .item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;" +
+        "border:1px solid var(--glass-line,rgba(255,255,255,.09));background:var(--glass,rgba(0,0,0,.18))}" +
+      "#mvSheet .item .t{flex:1;min-width:0}" +
+      "#mvSheet .item b{display:block;font-size:12.5px;font-weight:600}" +
+      "#mvSheet .item span{font-size:11px;color:var(--tx-3,#8B93A1)}" +
+      "#mvSheet .item button{padding:5px 10px;border-radius:7px;font-size:11px;flex:none;" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.17));background:transparent;" +
+        "color:var(--tx-3,#8B93A1);font-family:inherit;cursor:pointer}" +
+      "#mvSheet .item button:hover{color:var(--fail,#FF5A52);border-color:var(--fail,#FF5A52)}" +
+      "#mvSheet .empty{padding:20px 4px;font-size:12px;line-height:1.55;color:var(--tx-3,#8B93A1)}" +
       "@media (prefers-reduced-motion: reduce){#mvModelBtn,#mvLink{transition:none}}";
     document.head.appendChild(css);
   }
+
+  /* ---- provider presets ---------------------------------------------------
+     Base URLs people should not have to look up, and would get subtly wrong if
+     they did. `api` matters as much as the URL: Anthropic's wire format is not
+     OpenAI's, and choosing the wrong one produces a provider that connects and
+     then fails on the first message. */
+  var PRESETS = [
+    { id: "openai-custom", label: "OpenAI",     base: "https://api.openai.com/v1",       api: "openai-completions",
+      models: "gpt-4o, gpt-4o-mini" },
+    { id: "anthropic",     label: "Anthropic",  base: "https://api.anthropic.com/v1",    api: "anthropic-messages",
+      models: "claude-sonnet-4-5, claude-opus-4-1" },
+    { id: "groq",          label: "Groq",       base: "https://api.groq.com/openai/v1",  api: "openai-completions",
+      models: "llama-3.3-70b-versatile" },
+    { id: "mistral",       label: "Mistral",    base: "https://api.mistral.ai/v1",       api: "openai-completions",
+      models: "mistral-large-latest" },
+    { id: "together",      label: "Together",   base: "https://api.together.xyz/v1",     api: "openai-completions",
+      models: "meta-llama/Llama-3.3-70B-Instruct-Turbo" },
+    { id: "deepseek-api",  label: "DeepSeek",   base: "https://api.deepseek.com/v1",     api: "openai-completions",
+      models: "deepseek-chat, deepseek-reasoner" },
+    { id: "custom",        label: "Something else", base: "", api: "openai-completions", models: "" },
+  ];
+
+  /**
+   * The add-a-model sheet.
+   *
+   * Two tabs because there are genuinely two different jobs here, with
+   * different inputs and different consequences:
+   *
+   *   Cloud    a key, a base URL, model ids — and your prompts leave the machine
+   *   Local    nothing to type; it lists what Ollama already has
+   *
+   * The third tab is the one people need second: what have I already added, and
+   * how do I take it away again. A UI that can only add is a UI that accumulates
+   * mistakes.
+   */
+  function openAddModel(onDone) {
+    /* The sheet's styles live in the picker's stylesheet, which until now was
+       only injected when the PICKER was built. Opened any other way — from the
+       Models app, or before the catalogue has loaded — the sheet rendered with
+       no CSS at all: `position:fixed` never applied, so it laid out as a plain
+       block below the fold and looked like nothing had happened.
+       pickerCss() is idempotent, so calling it here costs nothing. */
+    pickerCss();
+
+    var el = document.getElementById("mvSheet");
+    if (el) el.remove();
+
+    var sheet = document.createElement("div");
+    sheet.id = "mvSheet";
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    sheet.setAttribute("aria-label", "Add a model");
+
+    var tab = "cloud";
+    var preset = PRESETS[0];
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function say(text, kind) {
+      var m = sheet.querySelector(".msg");
+      if (!m) return;
+      m.textContent = text || "";
+      m.setAttribute("data-kind", kind || "");
+    }
+
+    function shell() {
+      sheet.innerHTML =
+        '<div class="card">' +
+          '<div class="hd"><div><h2>Add a model</h2>' +
+            '<p>Applies straight away &mdash; nothing here needs a restart.</p></div>' +
+            '<button class="x" data-close aria-label="Close">&times;</button></div>' +
+          '<div class="tabs" role="tablist">' +
+            '<button role="tab" data-tab="cloud" aria-selected="' + (tab === "cloud") + '">A provider</button>' +
+            '<button role="tab" data-tab="local" aria-selected="' + (tab === "local") + '">On this machine</button>' +
+            '<button role="tab" data-tab="mine"  aria-selected="' + (tab === "mine")  + '">Already added</button>' +
+          '</div>' +
+          '<div class="body"></div>' +
+          '<div class="ft"><span class="msg"></span>' +
+            '<button data-close>Close</button>' +
+            '<button class="go" data-go hidden>Add it</button></div>' +
+        '</div>';
+    }
+
+    function drawCloud() {
+      var body = sheet.querySelector(".body");
+      body.innerHTML =
+        '<div class="chips">' +
+          PRESETS.map(function (p) {
+            return '<button type="button" data-preset="' + p.id + '" aria-pressed="' +
+                   (p.id === preset.id) + '">' + esc(p.label) + '</button>';
+          }).join("") +
+        '</div>' +
+        '<div class="f"><label for="mvpKey">API key</label>' +
+          '<input id="mvpKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-&hellip;">' +
+          '<p class="hint">Held by the harness under a reference. It is never written into the settings ' +
+          'document, so nothing that reads or exports settings can leak it.</p></div>' +
+        '<div class="row">' +
+          '<div class="f"><label for="mvpName">Shown as</label>' +
+            '<input id="mvpName" value="' + esc(preset.id === "custom" ? "" : preset.label) + '" placeholder="Groq"></div>' +
+          '<div class="f"><label for="mvpApi">Wire format</label><select id="mvpApi">' +
+            '<option value="openai-completions">OpenAI-compatible</option>' +
+            '<option value="openai-responses">OpenAI Responses</option>' +
+            '<option value="anthropic-messages">Anthropic Messages</option>' +
+          '</select></div>' +
+        '</div>' +
+        '<div class="f"><label for="mvpBase">Base URL</label>' +
+          '<input id="mvpBase" value="' + esc(preset.base) + '" placeholder="https://api.example.com/v1" ' +
+          'spellcheck="false"></div>' +
+        '<div class="f"><label for="mvpModels">Models</label>' +
+          '<textarea id="mvpModels" spellcheck="false" placeholder="gpt-4o&#10;gpt-4o-mini">' +
+          esc(preset.models.split(/,\s*/).filter(Boolean).join("\n")) + '</textarea>' +
+          '<p class="hint">One id per line, exactly as the provider spells it. ' +
+          'These are the names that will appear in the picker.</p></div>';
+      body.querySelector("#mvpApi").value = preset.api;
+      sheet.querySelector("[data-go]").hidden = false;
+      sheet.querySelector("[data-go]").textContent = "Add it";
+    }
+
+    function drawLocal() {
+      var body = sheet.querySelector(".body");
+      body.innerHTML = '<p class="empty">Looking for a local model server&hellip;</p>';
+      sheet.querySelector("[data-go]").hidden = true;
+      MVDsh.providers.ollama().then(function (models) {
+        if (!models.length) {
+          body.innerHTML = '<p class="empty">Ollama is running but has no models pulled yet. ' +
+            'Pull one first &mdash; <code>ollama pull qwen2.5-coder:14b</code> &mdash; then reopen this.</p>';
+          return;
+        }
+        body.innerHTML =
+          '<p class="empty" style="padding:0 0 14px">These are already on this machine. ' +
+          'Anything you pull with <code>ollama pull</code> shows up here too.</p>' +
+          '<div class="list">' + models.map(function (m) {
+            var gb = m.size ? (m.size / 1073741824).toFixed(1) + " GB" : "";
+            return '<div class="item"><div class="t"><b>' + esc(m.name) + '</b>' +
+                   '<span>runs on this machine' + (gb ? " &middot; " + gb : "") + '</span></div>' +
+                   '<button data-use="' + esc(m.id) + '">Use</button></div>';
+          }).join("") + '</div>';
+      }).catch(function (e) {
+        body.innerHTML = '<p class="empty">' + esc(e.message) + '</p>';
+      });
+    }
+
+    function drawMine() {
+      var body = sheet.querySelector(".body");
+      body.innerHTML = '<p class="empty">Reading&hellip;</p>';
+      sheet.querySelector("[data-go]").hidden = true;
+      MVDsh.providers.list().then(function (list) {
+        var added = list.filter(function (p) { return !p.builtIn; });
+        if (!added.length) {
+          body.innerHTML = '<p class="empty">Nothing added yet. The three the harness ships with &mdash; ' +
+            'OpenAI, OpenRouter and Ollama &mdash; are not shown here, because removing one of those is a ' +
+            'different act from removing one you added.</p>';
+          return;
+        }
+        body.innerHTML = '<div class="list">' + added.map(function (p) {
+          return '<div class="item"><div class="t"><b>' + esc(p.displayName) + '</b>' +
+                 '<span>' + p.models.length + ' model' + (p.models.length === 1 ? "" : "s") +
+                 (p.baseURL ? " &middot; " + esc(p.baseURL.replace(/^https?:\/\//, "")) : "") + '</span></div>' +
+                 '<button data-remove="' + esc(p.id) + '">Remove</button></div>';
+        }).join("") + '</div>';
+      }).catch(function (e) {
+        body.innerHTML = '<p class="empty">' + esc(e.message) + '</p>';
+      });
+    }
+
+    function draw() {
+      sheet.querySelectorAll("[data-tab]").forEach(function (b) {
+        b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === tab));
+      });
+      say("");
+      if (tab === "cloud") drawCloud();
+      else if (tab === "local") drawLocal();
+      else drawMine();
+    }
+
+    function close() {
+      document.removeEventListener("keydown", onKey, true);
+      sheet.remove();
+    }
+    function onKey(e) { if (e.key === "Escape") close(); }
+
+    function submit() {
+      var go = sheet.querySelector("[data-go]");
+      var name = (sheet.querySelector("#mvpName") || {}).value || "";
+      var base = (sheet.querySelector("#mvpBase") || {}).value || "";
+      var key = (sheet.querySelector("#mvpKey") || {}).value || "";
+      var api = (sheet.querySelector("#mvpApi") || {}).value || "openai-completions";
+      var models = ((sheet.querySelector("#mvpModels") || {}).value || "")
+        .split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean)
+        .map(function (s) { return { id: s, name: s }; });
+
+      if (!name.trim()) return say("Give it a name — it becomes the heading in the model list.", "err");
+      if (!models.length) return say("Name at least one model.", "err");
+      if (!key && preset.id !== "custom") {
+        return say("That provider needs an API key.", "err");
+      }
+      /* An id derived from the name, not asked for. Two fields that must agree
+         is two chances to disagree. */
+      var id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 38);
+      if (id.length < 2) return say("That name has no letters or digits in it.", "err");
+
+      go.disabled = true;
+      say("Adding…", "");
+      MVDsh.providers.add({
+        id: id, displayName: name.trim(), api: api, baseURL: base.trim(),
+        apiKey: key, models: models,
+      }).then(function (r) {
+        say(r.models + " model" + (r.models === 1 ? "" : "s") + " added under “" + name.trim() + "”.", "ok");
+        if (onDone) onDone();
+        setTimeout(close, 900);
+      }).catch(function (e) {
+        go.disabled = false;
+        say(e.message, "err");
+      });
+    }
+
+    sheet.addEventListener("click", function (e) {
+      var t;
+      if (e.target === sheet) return close();
+      if (e.target.closest("[data-close]")) return close();
+      if ((t = e.target.closest("[data-tab]"))) { tab = t.getAttribute("data-tab"); return draw(); }
+      if ((t = e.target.closest("[data-preset]"))) {
+        var id = t.getAttribute("data-preset");
+        preset = PRESETS.filter(function (p) { return p.id === id; })[0] || PRESETS[0];
+        return drawCloud();
+      }
+      if (e.target.closest("[data-go]")) return submit();
+      if ((t = e.target.closest("[data-use]"))) {
+        var mid = t.getAttribute("data-use");
+        return MVDsh.setModel("ollama", mid, mid).then(function () {
+          say("Now using " + mid + ".", "ok");
+          if (onDone) onDone();
+          setTimeout(close, 700);
+        });
+      }
+      if ((t = e.target.closest("[data-remove]"))) {
+        var pid = t.getAttribute("data-remove");
+        t.disabled = true;
+        return MVDsh.providers.remove(pid).then(function () {
+          if (onDone) onDone();
+          drawMine();
+        }).catch(function (err) { t.disabled = false; say(err.message, "err"); });
+      }
+    });
+
+    shell();
+    draw();
+    document.body.appendChild(sheet);
+    document.addEventListener("keydown", onKey, true);
+    var first = sheet.querySelector("#mvpKey");
+    if (first) first.focus();
+  }
+  MVDsh.openAddModel = openAddModel;
 
   /** Is this provider's inference on the user's own hardware? */
   function isLocal(providerId) {
@@ -507,6 +968,19 @@
       /* Stop Escape-to-clear from also closing the popover. */
       inp.addEventListener("keydown", function (e) { if (e.key === "Escape" && inp.value) e.stopPropagation(); });
     }
+
+    /* Bring your own. Placed at the end rather than the top: the common act is
+       choosing from what is here, and a list whose first row is "add something
+       else" reads as a list that does not have what you want. */
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "add";
+    add.innerHTML = '<span class="plus">+</span><span>Add a model &mdash; a provider key, or one on this machine</span>';
+    add.addEventListener("click", function () {
+      close();
+      openAddModel(function () { injectPicker(MVDsh.groups); });
+    });
+    pop.appendChild(add);
 
     var foot = document.createElement("p");
     foot.className = "foot";

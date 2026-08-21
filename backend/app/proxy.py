@@ -38,6 +38,8 @@ import websockets
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from .sessions import COOKIE
+
 router = APIRouter(tags=["agent-plane"])
 
 #: Hop-by-hop headers, which belong to one connection and must not be forwarded
@@ -237,8 +239,18 @@ async def events_mux(ws: WebSocket):
     one-directional pump leaves a half-open socket that the browser reports as a
     working connection which never delivers anything.
     """
-    base = ws.app.state.magna.settings.harness_url.rstrip("/")
+    st = ws.app.state.magna
+    base = st.settings.harness_url.rstrip("/")
     upstream_url = base.replace("http://", "ws://").replace("https://", "wss://") + "/api/events.mux"
+
+    # The HTTP guard is BaseHTTPMiddleware, which never sees a websocket scope —
+    # so without this check the socket is the one unguarded way into the agent
+    # plane, and it is the way that carries every streamed token. Closed before
+    # accept, so a signed-out client gets a refusal rather than a socket that
+    # opens and then delivers nothing.
+    if st.identity is not None and st.identity.get(ws.cookies.get(COOKIE)) is None:
+        await ws.close(code=1008, reason="not signed in")
+        return
 
     await ws.accept()
     try:

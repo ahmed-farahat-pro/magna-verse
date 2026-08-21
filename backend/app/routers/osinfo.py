@@ -138,6 +138,59 @@ def record(action: dict[str, Any]) -> dict[str, Any]:
     return rec
 
 
+#: Where a local inference server may live. A base URL arriving from the browser
+#: is a URL this process will fetch, so it is checked against this rather than
+#: pattern-matched: "starts with http://127.0.0.1" also matches
+#: "http://127.0.0.1.evil.com". Host equality does not.
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "0.0.0.0", "host.docker.internal"})
+
+
+@router.get("/local-models")
+async def local_models(st: StateDep, caller: CallerDep, request: Request, base: str = ""):
+    """What Ollama has pulled on this machine, asked of Ollama.
+
+    Server-side because the desktop and Ollama sit on different ports, so a
+    browser call is cross-origin and succeeds only where the user's
+    ``OLLAMA_ORIGINS`` happens to allow it. This process has no such problem.
+
+    Deliberately distinct from what the harness reports: the harness lists what
+    it is *configured* to offer, which is not the same as what is pulled and
+    ready. A model you have and a model you could have need different buttons.
+    """
+    from urllib.parse import urlparse
+
+    root = (base or "http://127.0.0.1:11434").rstrip("/").removesuffix("/v1")
+    parsed = urlparse(root)
+    if parsed.scheme not in ("http", "https") or (parsed.hostname or "") not in LOCAL_HOSTS:
+        return JSONResponse(
+            {"ok": False, "error": "A local model server has to be on this machine."}, status_code=400
+        )
+    try:
+        client: httpx.AsyncClient = request.app.state.harness_client
+        r = await client.get(f"{root}/api/tags", timeout=4.0)
+        if not r.is_success:
+            return JSONResponse({"ok": False, "error": f"Ollama answered {r.status_code}"}, status_code=502)
+        models = r.json().get("models", [])
+    except httpx.HTTPError:
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": "No local model server is answering at "
+                f"{root}. Start Ollama, or point this at wherever yours runs.",
+            },
+            status_code=502,
+        )
+    return {
+        "ok": True,
+        "base": root,
+        "models": [
+            {"id": m.get("name"), "name": m.get("name"), "size": m.get("size", 0)}
+            for m in models
+            if m.get("name")
+        ],
+    }
+
+
 @router.post("/observe")
 async def observe(action: Action, st: StateDep, caller: CallerDep):
     """Record one action in the journal.
