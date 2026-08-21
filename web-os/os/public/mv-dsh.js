@@ -364,11 +364,20 @@
      * Stream one turn into `node`.
      *
      * @param winKey  stable key for the calling window
-     * @param text    the prompt
+     * @param text    the prompt. A STRING is the ordinary case and becomes one
+     *                text block. An ARRAY is passed through as content blocks —
+     *                `{type:'text', text}` and `{type:'image', mediaType, data}`
+     *                where `data` is base64 with no data: prefix. The host
+     *                promotes each image to a durable ref before the turn, so
+     *                the session log stores a reference and never the bytes.
      * @param node    element to stream into; its .think child is removed on the
      *                first token
      * @param onDone  called with (reason, ms)
      * @param onTick  called after each token, for scroll-following
+     *
+     * This took a string only, and hardcoded a single text block, until the
+     * Code app needed to attach a screenshot. Widening it here rather than in
+     * each caller keeps one place that knows the wire shape.
      */
     send: function (winKey, text, node, onDone, onTick, opts) {
       var t0 = Date.now();
@@ -429,7 +438,7 @@
            mux above. */
         return rpc("session.prompt", {
           sessionId: sid, mode: "queue",
-          content: [{ type: "text", text: text }],
+          content: Array.isArray(text) ? text : [{ type: "text", text: text }],
         });
       }).catch(function (e) {
         off();

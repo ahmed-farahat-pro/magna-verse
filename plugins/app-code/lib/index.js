@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { dirname, resolve, join, relative, sep, basename } from "node:path";
-import { realpath, stat, mkdir } from "node:fs/promises";
+import { realpath, stat, mkdir, readFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { z } from "zod";
 
@@ -94,6 +94,30 @@ const SKIP_DIRS = new Set([
 /* Read as text up to here. Above it the editor is not the right tool and the
    browser would be asked to hold the whole thing as a string. */
 const MAX_TEXT_BYTES = 1024 * 1024;
+
+/* What a vision model will actually accept. Not "any image": a .bmp or a .tiff
+   is an image to a person and an unsupported media type to every provider we
+   can reach, and finding that out from a 400 several seconds after sending is
+   worse than being told here. SVG is deliberately absent — it is markup, it can
+   carry script, and a model reads it better as text anyway. */
+const IMAGE_TYPES = new Map([
+  ["png", "image/png"], ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"], ["webp", "image/webp"],
+]);
+
+/* Cap on one attached image, before base64. Providers differ and the session's
+   own `imageLimits` projection is the authority for a given turn — this is the
+   floor below which we do not even bother asking. base64 inflates by 4/3, so
+   5 MB on disk is ~6.7 MB on the wire. */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/* Characters of file content one `bundle` call may return. Roughly 15k tokens
+   at four characters each — enough to hand over a feature's worth of code, and
+   short of filling a small model's whole window with attachments so that the
+   conversation itself has nowhere to go. The client can ask for less; it cannot
+   ask for more than BUNDLE_CEILING. */
+const BUNDLE_DEFAULT = 60000;
+const BUNDLE_CEILING = 400000;
 
 /* A new project's folder name. Deliberately narrow: this becomes a real
    directory, so "..", "/" and a leading dot are all refused rather than
@@ -210,6 +234,28 @@ const SPEC = {
    catches most of the rest; this just avoids opening a 40 MB video to discover
    it has no null byte in the first block. */
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|pdf|zip|gz|tgz|bz2|xz|7z|rar|jar|war|class|so|dylib|dll|exe|bin|wasm|mp[34]|m4a|mov|avi|mkv|webm|wav|flac|ogg|ttf|otf|woff2?|eot|psd|sketch|db|sqlite3?|pack|idx)$/i;
+
+/* The word after the opening fence, so a model reading a bundle knows it is
+   looking at Python rather than guessing from the braces. Unknown extensions
+   get an empty tag, which is a valid fence — better than labelling a `.conf`
+   file as something it is not. */
+const LANG_BY_EXT = new Map(Object.entries({
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
+  ts: "typescript", tsx: "tsx", py: "python", rb: "ruby", go: "go", rs: "rust",
+  java: "java", kt: "kotlin", swift: "swift", c: "c", h: "c", cpp: "cpp",
+  cc: "cpp", hpp: "cpp", cs: "csharp", php: "php", sh: "bash", bash: "bash",
+  zsh: "bash", fish: "bash", sql: "sql", html: "html", htm: "html",
+  css: "css", scss: "scss", less: "less", json: "json", yml: "yaml",
+  yaml: "yaml", toml: "toml", xml: "xml", md: "markdown", markdown: "markdown",
+  vue: "vue", svelte: "svelte", lua: "lua", r: "r", dart: "dart", ex: "elixir",
+  exs: "elixir", erl: "erlang", clj: "clojure", scala: "scala", pl: "perl",
+}));
+
+function langOf(path) {
+  const dot = path.lastIndexOf(".");
+  if (dot < 0) return "";
+  return LANG_BY_EXT.get(path.slice(dot + 1).toLowerCase()) || "";
+}
 
 /* Where git's own hooks would be. A checkout's `.git/hooks` is code that came
    with the repository, and this app's whole contract is that nothing runs
@@ -976,6 +1022,179 @@ export async function apply(ctx) {
         return { path: args.path, content, bytes: s.size, truncated };
       }
 
+      /**
+       * One image out of the project, base64, ready for a content block.
+       *
+       * Why this is not `read`: the fs seam offers `readText` and nothing else,
+       * so a PNG through that path comes back as replacement characters — a
+       * lossy decode that looks like a successful read. Bytes are read here
+       * with node's own `readFile`, inside the plugin's Node process, which is
+       * also why no harness file had to change for this.
+       *
+       * `within()` still applies, so this cannot be pointed outside the project
+       * any more than `read` can.
+       */
+      case "readImage": {
+        const root = await rootOf(args);
+        const file = await within(root, args.path);
+        const ext = String(args.path).toLowerCase().split(".").pop();
+        const mediaType = IMAGE_TYPES.get(ext);
+        if (!mediaType) {
+          throw new Error("code: " + args.path + " is not an image a model can read — " +
+                          "PNG, JPEG, GIF or WebP");
+        }
+        const s = await stat(file);
+        if (s.isDirectory()) throw new Error("code: " + args.path + " is a folder");
+        if (s.size > MAX_IMAGE_BYTES) {
+          throw new Error("code: " + args.path + " is " + Math.round(s.size / 1024 / 1024) +
+                          " MB — too large to attach (limit " +
+                          Math.round(MAX_IMAGE_BYTES / 1024 / 1024) + " MB)");
+        }
+        const buf = await readFile(file);
+        return {
+          path: args.path,
+          mediaType,
+          data: buf.toString("base64"),
+          bytes: s.size,
+          /* What it costs on the wire, which is not what it costs on disk.
+             The composer's meter shows this rather than the file size. */
+          wireBytes: Math.ceil(s.size / 3) * 4,
+        };
+      }
+
+      /**
+       * Turn a pile of picked paths into one block of context, and say what it
+       * left out.
+       *
+       * A folder is not a file. Attaching one and quietly sending the first
+       * sixty thousand characters of it — which is what "just concatenate
+       * everything" amounts to — produces an agent confidently reasoning about
+       * a project it has seen a tenth of, with no way for either of us to know
+       * which tenth. So a folder always contributes its FULL listing (cheap,
+       * and it is the part that tells a model what exists), and file contents
+       * are packed into the remaining budget in path order until it runs out.
+       *
+       * The return value reports `included`, `listed` and `skipped` separately.
+       * The client renders those counts. A bundle that silently truncated would
+       * be the same bug as the editor's short-read save, one layer up.
+       */
+      case "bundle": {
+        const root = await rootOf(args);
+        const want = (Array.isArray(args.paths) ? args.paths : []).map(String).filter(Boolean);
+        if (!want.length) throw new Error("code: nothing to bundle");
+        const budget = Math.min(Number(args.budget) || BUNDLE_DEFAULT, BUNDLE_CEILING);
+
+        /* Expand folders to their files; keep files as themselves. */
+        const units = [];            /* {kind:"file"|"dir", rel, files?} */
+        let walkCapped = false;
+
+        for (const rel of want) {
+          const abs = await within(root, rel);
+          let s;
+          try { s = await stat(abs); }
+          catch { throw new Error("code: " + rel + " is no longer there"); }
+
+          if (!s.isDirectory()) {
+            units.push({ kind: "file", rel });
+            continue;
+          }
+          const { files, capped } = await filesOf(root);
+          if (capped) walkCapped = true;
+          const prefix = rel === "." ? "" : rel.replace(/\/+$/, "") + "/";
+          units.push({ kind: "dir", rel, files: files.filter((f) => (prefix ? f.startsWith(prefix) : true)) });
+        }
+
+        const parts = [];
+        const included = [];         /* contents made it */
+        const listed = [];           /* named, contents did not fit */
+        const skipped = [];          /* {path, why} — binary, unreadable, huge */
+        let spent = 0;
+
+        /* Folder listings first, and unbudgeted: a name costs a few characters
+           and is the difference between "there is a router" and silence. */
+        for (const u of units) {
+          if (u.kind !== "dir") continue;
+          const tree = u.files.length
+            ? u.files.map((f) => "  " + f).join("\n")
+            : "  (empty)";
+          const head = "Folder " + u.rel + " contains " + u.files.length +
+                       " file" + (u.files.length === 1 ? "" : "s") + ":\n" + tree;
+          parts.push(head);
+          spent += head.length;
+        }
+
+        /* Then contents, in the order the units were picked, files inside a
+           folder in path order. Predictable beats clever: you can look at the
+           tray, read top to bottom, and know what the model got. */
+        /* Dedupe HERE rather than while expanding units, because the overlap is
+           only visible once folders are flattened — and it is order-sensitive.
+           Attaching `src/main.py` and then `src` deduped correctly; attaching
+           them the other way round sent the file twice and charged the budget
+           twice for it, because the folder's expansion had not happened yet
+           when the file unit was checked. One set over the flattened queue
+           cannot have that asymmetry. */
+        const queue = [];
+        const queued = new Set();
+        for (const u of units) {
+          for (const f of (u.kind === "file" ? [u.rel] : u.files)) {
+            if (queued.has(f)) continue;
+            queued.add(f);
+            queue.push(f);
+          }
+        }
+
+        for (const rel of queue) {
+          if (BINARY_EXT.test(rel)) { skipped.push({ path: rel, why: "binary" }); continue; }
+          const abs = join(root, rel);
+          let s;
+          try { s = await stat(abs); } catch { skipped.push({ path: rel, why: "unreadable" }); continue; }
+          if (s.size > MAX_TEXT_BYTES) {
+            skipped.push({ path: rel, why: Math.round(s.size / 1024) + " KB" });
+            continue;
+          }
+          if (spent >= budget) { listed.push(rel); continue; }
+
+          let text;
+          try {
+            const r = await os.sys.read(abs);
+            text = typeof r === "string" ? r : (r.content ?? "");
+          } catch { skipped.push({ path: rel, why: "unreadable" }); continue; }
+          if (text.indexOf("\u0000") >= 0) { skipped.push({ path: rel, why: "binary" }); continue; }
+
+          /* A file is included whole or not at all. Half a file in a fenced
+             block reads to a model as a complete file that happens to end
+             mid-function, and it will write the rest back that way. */
+          const block = "```" + langOf(rel) + " path=" + rel + "\n" + text + "\n```";
+          if (spent + block.length > budget) { listed.push(rel); continue; }
+          parts.push("File " + rel + ":\n" + block);
+          included.push(rel);
+          spent += block.length;
+        }
+
+        return {
+          text: parts.join("\n\n"),
+          chars: spent,
+          budget,
+          included, listed, skipped,
+          /* True when the project walk itself hit MAX_FILES, so even the
+             listing is partial — a different and worse condition than a
+             listing that is complete but whose contents did not all fit. */
+          walkCapped,
+        };
+      }
+
+      /**
+       * What the selected model can actually do — asked before we rely on it.
+       *
+       * `llm.models` strips `inputModalities` on the wire, so the browser has
+       * no way to tell a vision model from a text-only one. `resolveModelInfo`
+       * has it in process, and the OS wrapper is the only place that can reach
+       * it. `image:null` means unknown, which is NOT the same as false and must
+       * not be rendered as a refusal.
+       */
+      case "modelInfo":
+        return os.sys.modalities(Array.isArray(args.models) ? args.models : []);
+
       case "write": {
         const root = await rootOf(args);
         const file = await within(root, args.path);
@@ -1379,7 +1598,8 @@ export async function apply(ctx) {
          the model two ways to do one thing and one of them unconfined. */
       tools: [],
       commands: ["recent", "open", "create", "clone", "cloneStatus", "forget", "browse",
-                 "tree", "read", "write", "run", "claim", "release", "pending", "decide",
+                 "tree", "read", "readImage", "bundle", "modelInfo", "write", "run",
+                 "claim", "release", "pending", "decide",
                  "find", "grep", "gitStatus", "gitHead", "gitStage", "gitUnstage",
                  "gitCommit", "history"],
       /* `browse` reads directory names and nothing else, and `cloneStatus` is
@@ -1391,7 +1611,8 @@ export async function apply(ctx) {
          swamp the journal with the fact that a window is open. The three
          commands that CHANGE the repository are deliberately absent from this
          list: staging and committing are exactly what a journal is for. */
-      readOnly: ["recent", "browse", "tree", "read", "cloneStatus", "pending",
+      readOnly: ["recent", "browse", "tree", "read", "readImage", "bundle", "modelInfo",
+                 "cloneStatus", "pending",
                  "find", "grep", "gitStatus", "gitHead", "history"],
     },
     clientRoot: resolve(HERE, "..", "client"),
