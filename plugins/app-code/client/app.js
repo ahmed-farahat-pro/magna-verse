@@ -92,6 +92,78 @@ export function mount(host, root, win) {
 [data-mv-app="code"] .cd-grip{flex:none;width:5px;cursor:col-resize;background:transparent;
   margin:0 -2px;z-index:2}
 [data-mv-app="code"] .cd-grip:hover,[data-mv-app="code"] .cd-grip.on{background:var(--accent, #3b82f6)}
+
+/* ---- the terminal drawer, under the editor ------------------------------
+   A real PTY, not the one-shot run command. It lives under the editor
+   because that is where build output belongs — you read it while looking at
+   the file it is complaining about. */
+[data-mv-app="code"] .cd-term{flex:none;display:none;flex-direction:column;min-height:0;
+  border-top:1px solid var(--glass-line, rgba(255,255,255,.11))}
+/* A fixed height rather than a share of the column: the editor should keep the
+   size it had, and a drawer that grows as output arrives moves the code under
+   the cursor while you are reading it. */
+[data-mv-app="code"] .cd-term.on{display:flex;height:240px}
+[data-mv-app="code"] .cd-tt{display:flex;align-items:center;gap:4px;flex:none;padding:4px 6px;
+  background:var(--glass-1, rgba(255,255,255,.03))}
+[data-mv-app="code"] .cd-tt .t{padding:3px 9px;border-radius:6px;border:0;background:transparent;
+  color:var(--tx-3, #9aa1ad);font-size:11.5px;min-height:22px;
+  font-family:var(--mono, ui-monospace, Menlo, monospace)}
+[data-mv-app="code"] .cd-tt .t[aria-selected="true"]{background:var(--glass-2, rgba(255,255,255,.07));
+  color:var(--tx, #fff)}
+[data-mv-app="code"] .cd-tt .sp{flex:1}
+[data-mv-app="code"] .cd-out{flex:1;overflow-y:auto;margin:0;padding:8px 11px;white-space:pre-wrap;
+  word-break:break-word;font-family:var(--mono, ui-monospace, Menlo, monospace);
+  font-size:11.5px;line-height:1.5;color:var(--tx-2, #c6cad2)}
+[data-mv-app="code"] .cd-out .g{color:var(--tx-4, #6d7480)}
+[data-mv-app="code"] .cd-tin{flex:none;display:flex;align-items:center;gap:7px;padding:5px 10px 7px;
+  border-top:1px solid var(--glass-line, rgba(255,255,255,.08))}
+[data-mv-app="code"] .cd-tin span{color:var(--ok, #4ade80);font-family:var(--mono, ui-monospace, monospace);
+  font-size:12px;flex:none}
+[data-mv-app="code"] .cd-tin input{flex:1;border:0;background:transparent;color:var(--tx, #fff);
+  font-family:var(--mono, ui-monospace, Menlo, monospace);font-size:12px;padding:3px 0}
+[data-mv-app="code"] .cd-tin input:focus{outline:0}
+
+/* ---- the device rail -----------------------------------------------------
+   Always visible, because on mobile work the question is always "what does it
+   look like now". Collapses to a strip when the window is too narrow to hold
+   it and the editor at once. */
+[data-mv-app="code"] .cd-rail{width:230px;flex:none;display:flex;flex-direction:column;min-height:0;
+  border-left:1px solid var(--glass-line, rgba(255,255,255,.11));
+  background:var(--glass-1, rgba(255,255,255,.02))}
+[data-mv-app="code"] .cd-rail.off{display:none}
+[data-mv-app="code"] .cd-rh{flex:none;display:flex;align-items:center;gap:6px;padding:7px 9px;
+  border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="code"] .cd-rh b{font-size:11px;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--tx-3, #9aa1ad);font-weight:600;flex:1}
+[data-mv-app="code"] .cd-rh button{min-height:22px;padding:2px 7px;font-size:11px}
+[data-mv-app="code"] .cd-rbody{flex:1;overflow-y:auto;padding:9px;display:flex;
+  flex-direction:column;gap:11px;min-height:0}
+
+/* One device. The screen is a canvas so a click can be mapped back to a
+   device coordinate without guessing at layout. */
+[data-mv-app="code"] .cd-dev{display:flex;flex-direction:column;gap:5px}
+[data-mv-app="code"] .cd-dl{display:flex;align-items:center;gap:5px;font-size:10.5px;
+  color:var(--tx-3, #9aa1ad)}
+[data-mv-app="code"] .cd-dl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--tx-2, #c6cad2)}
+[data-mv-app="code"] .cd-dl .dot{width:6px;height:6px;border-radius:50%;flex:none;
+  background:var(--tx-4, #6d7480)}
+[data-mv-app="code"] .cd-dl .dot.live{background:var(--ok, #4ade80)}
+[data-mv-app="code"] .cd-dl button{min-height:19px;padding:1px 6px;font-size:10px;border-radius:5px}
+[data-mv-app="code"] .cd-screen{width:100%;border-radius:9px;display:block;background:#000;
+  border:1px solid var(--glass-line-2, rgba(255,255,255,.14));aspect-ratio:1/2;object-fit:contain}
+[data-mv-app="code"] .cd-screen.tappable{cursor:crosshair}
+[data-mv-app="code"] .cd-screen.view{cursor:not-allowed}
+[data-mv-app="code"] .cd-fps{font-size:9.5px;color:var(--tx-4, #6d7480);display:flex;gap:5px;
+  font-variant-numeric:tabular-nums}
+[data-mv-app="code"] .cd-fps .warn{color:var(--warn, #e8b339)}
+[data-mv-app="code"] .cd-empty{font-size:11px;line-height:1.5;color:var(--tx-4, #6d7480);padding:4px 2px}
+[data-mv-app="code"] .cd-src{display:flex;gap:4px;padding:7px 9px;flex:none;
+  border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="code"] .cd-src button{flex:1;min-height:24px;font-size:10.5px;padding:2px 4px}
+[data-mv-app="code"] .cd-src button[aria-pressed="true"]{background:var(--accent, #3b82f6);
+  border-color:var(--accent, #3b82f6);color:#fff}
+[data-mv-app="code"] .cd-src button:disabled{opacity:.45}
 [data-mv-app="code"] .cd-tabs{display:flex;flex:none;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
 [data-mv-app="code"] .cd-tabs button{flex:1;border:0;border-radius:0;background:transparent;min-height:32px;
   border-bottom:2px solid transparent;color:var(--tx-3, #9aa1ad)}
@@ -487,7 +559,14 @@ export function mount(host, root, win) {
   const bDiff = mk("Diff ⇄ HEAD");
   bDiff.title = "Compare this file with the committed version";
 
-  bar.append(bStart, projTag, sp, seg, dirtyTag, bDiff, bSave);
+  /* Two toggles rather than always-on panels. A terminal you never opened and
+     a device rail on a web project are both just lost width. */
+  const bTerm = mk("Terminal");
+  bTerm.title = "A real shell in this project";
+  const bDevices = mk("Devices");
+  bDevices.title = "Show simulators beside the code";
+  bDevices.setAttribute("aria-pressed", "false");
+  bar.append(bStart, projTag, sp, seg, dirtyTag, bTerm, bDevices, bDiff, bSave);
 
   const bodyEl = document.createElement("div");
   bodyEl.className = "cd-body";
@@ -700,7 +779,57 @@ export function mount(host, root, win) {
     grip.addEventListener("pointerup", up);
   });
 
-  bodyEl.append(left, mid, grip, side);
+  /* ---- the terminal drawer ----------------------------------------------
+     Appended INTO the editor column, under the editor, so it takes height from
+     the code rather than from the agent panel. */
+  const term = document.createElement("div");
+  term.className = "cd-term";
+  const termTabs = document.createElement("div");
+  termTabs.className = "cd-tt";
+  const termTabsSp = document.createElement("span");
+  termTabsSp.className = "sp";
+  const bTermNew = mk("＋");
+  bTermNew.title = "New terminal";
+  const bTermHide = mk("×");
+  bTermHide.title = "Hide the terminal";
+  termTabs.append(termTabsSp, bTermNew, bTermHide);
+  const termOut = document.createElement("pre");
+  termOut.className = "cd-out";
+  termOut.setAttribute("aria-label", "Terminal output");
+  const termIn = document.createElement("div");
+  termIn.className = "cd-tin";
+  const termPrompt = document.createElement("span");
+  termPrompt.textContent = "$";
+  const termBox = document.createElement("input");
+  termBox.setAttribute("aria-label", "Terminal input");
+  termBox.spellcheck = false;
+  termBox.autocapitalize = "off";
+  termBox.autocomplete = "off";
+  termIn.append(termPrompt, termBox);
+  term.append(termTabs, termOut, termIn);
+  mid.appendChild(term);
+
+  /* ---- the device rail --------------------------------------------------- */
+  const rail = document.createElement("div");
+  rail.className = "cd-rail off";
+  const railSrc = document.createElement("div");
+  railSrc.className = "cd-src";
+  railSrc.setAttribute("role", "group");
+  railSrc.setAttribute("aria-label", "Where devices come from");
+  const railHead = document.createElement("div");
+  railHead.className = "cd-rh";
+  const railTitle = document.createElement("b");
+  railTitle.textContent = "Devices";
+  const bRailRefresh = mk("↻");
+  bRailRefresh.title = "Rescan for devices";
+  const bRailAdd = mk("＋");
+  bRailAdd.title = "Show a device";
+  railHead.append(railTitle, bRailRefresh, bRailAdd);
+  const railBody = document.createElement("div");
+  railBody.className = "cd-rbody";
+  rail.append(railSrc, railHead, railBody);
+
+  bodyEl.append(left, mid, grip, side, rail);
 
   /* ---- the git strip ----------------------------------------------------
      Read-only. Every button on it opens the panel where a decision is made;
@@ -2026,6 +2155,375 @@ export function mount(host, root, win) {
         mediaType: r.mediaType, data: r.data, bytes: r.bytes,
       });
     } catch (e) { bubble("ai", e.message); return false; }
+  }
+
+  /* ---- terminals -----------------------------------------------------------
+     One live bash per tab, owned by the agent session this window already
+     claimed — which is what fences it to the open project, since the bash
+     backend resolves its sandbox from the owning session rather than from the
+     cwd we pass.
+
+     Each tab keeps its OWN read offset. A shared offset was the obvious first
+     shape and it is wrong: two tabs polling one counter consume each other's
+     output, so whichever polls second sees a blank terminal.
+  ------------------------------------------------------------------------- */
+  const terms = [];                 /* {id, name, offset, text, busy} */
+  let termAt = -1;                  /* index of the visible tab */
+  let termTimer = 0;
+
+  const termCur = () => terms[termAt] || null;
+
+  function termShow(on) {
+    term.classList.toggle("on", on !== false);
+    if (term.classList.contains("on")) {
+      /* Monaco lays out to its container and does not observe it, so the
+         editor keeps its old height until told. */
+      if (editor) { try { editor.layout(); } catch { /* disposed */ } }
+      if (!terms.length) termNew().catch((e) => flash(e.message));
+      else termBox.focus();
+    } else if (editor) { try { editor.layout(); } catch { /* disposed */ } }
+  }
+
+  async function termNew() {
+    if (!project) { flash("open a project first"); return; }
+    const sid = await ensureSession();
+    const r = await host.invoke("termOpen", {
+      root: project.root, sessionId: sid, name: "code-" + (terms.length + 1),
+    });
+    terms.push({ id: r.id, name: "bash " + (terms.length + 1), offset: 0, text: "", busy: false });
+    termAt = terms.length - 1;
+    termDrawTabs();
+    termDraw();
+    termBox.focus();
+    termPoll();
+  }
+
+  function termDrawTabs() {
+    [...termTabs.querySelectorAll(".t")].forEach((b) => b.remove());
+    terms.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "t";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(i === termAt));
+      b.textContent = t.name;
+      b.addEventListener("click", () => { termAt = i; termDrawTabs(); termDraw(); termBox.focus(); });
+      termTabs.insertBefore(b, termTabsSp);
+    });
+  }
+
+  function termDraw() {
+    const t = termCur();
+    termOut.textContent = t ? t.text : "";
+    termOut.scrollTop = termOut.scrollHeight;
+    termPrompt.textContent = t && t.busy ? "…" : "$";
+    termBox.disabled = !t;
+  }
+
+  /* Poll the visible tab only. A background tab that is compiling still
+     accumulates output server-side — `termRead` reads from a buffer, so
+     nothing is lost by not watching, and watching four tabs at 400 ms would be
+     ten requests a second for output nobody is looking at. */
+  function termPoll() {
+    clearTimeout(termTimer);
+    const t = termCur();
+    if (!t || !term.classList.contains("on")) return;
+    /* `clearTimeout` cancels a SCHEDULED poll; it cannot cancel one already in
+       flight. `termRun` calls termPoll to pick the answer up promptly, and if a
+       read was already awaiting, both requests carried the same offset — so
+       both appended the same bytes and every command echoed twice with its
+       output twice. One in-flight read per terminal is the fix. */
+    if (t.reading) return;
+    t.reading = true;
+    host.invoke("termRead", { sessionId: sessionId, id: t.id, offset: t.offset })
+      .then((r) => {
+        if (r.text) {
+          /* The seam reports when our offset pointed at output it has already
+             dropped. Silence there would be a gap the user cannot see. */
+          if (r.dropped) t.text += "\n[…output above was dropped…]\n";
+          t.text = (t.text + stripAnsi(r.text)).slice(-120000);
+          t.offset = r.offset;
+          if (t === termCur()) termDraw();
+        } else if (r.offset > t.offset) { t.offset = r.offset; }
+        const wasBusy = t.busy;
+        t.busy = !!r.running;
+        if (wasBusy !== t.busy && t === termCur()) termDraw();
+      })
+      .catch(() => { /* a closed terminal simply stops producing */ })
+      .finally(() => {
+        t.reading = false;
+        termTimer = setTimeout(termPoll, t.busy ? 350 : 900);
+      });
+  }
+
+  /**
+   * Turn a PTY byte stream into something a <pre> can show.
+   *
+   * Not a terminal emulator — no cursor addressing, no scroll regions. What it
+   * does handle is the case that actually matters here: build tools that draw
+   * a progress line and then rewrite it with a carriage return. Without the CR
+   * handling, `npm install` and `gradlew` emit one enormous line containing
+   * every intermediate state of their progress bar.
+   */
+  function stripAnsi(s) {
+    const clean = String(s)
+      /* Written as \u escapes, never as literal control bytes: an invisible
+         0x1b in a source file survives every editor until one of them helpfully
+         normalises it away, and then the stripping silently stops working. */
+      .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, "")  /* OSC: window titles */
+      .replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "")                     /* CSI: colour, cursor */
+      .replace(/\u001b[()][B0UK]/g, "")                                  /* charset selection */
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");     /* other C0 */
+    /* Apply carriage returns rather than deleting them: everything before a CR
+       on the same line was overwritten, so only the last write survives. */
+    return clean.split("\n").map((line) => {
+      if (line.indexOf("\r") < 0) return line;
+      const parts = line.split("\r");
+      return parts[parts.length - 1] || parts[parts.length - 2] || "";
+    }).join("\n");
+  }
+
+  async function termRun(cmd) {
+    const t = termCur();
+    if (!t) return;
+    /* No local echo. A PTY echoes what you type back through the same stream,
+       so printing it here too showed every command twice. The prompt turning
+       into "…" is the immediate feedback instead. */
+    t.busy = true;
+    termDraw();
+    try {
+      await host.invoke("termSend", { sessionId: sessionId, id: t.id, data: cmd + "\n", waitMs: 1200 });
+    } catch (e) {
+      t.text += e.message + "\n";
+      t.busy = false;
+      termDraw();
+    }
+    termPoll();
+  }
+
+  /* ---- the device rail -----------------------------------------------------
+     Two sources behind one interface — this Mac, or a remote farm — chosen
+     here and passed on every call, so nothing below branches on where a device
+     came from.
+
+     The screen is a screenshot feed, not video. Measured on this machine: a
+     frame costs about 200 ms end to end and 17 KB, so the ceiling is roughly
+     four frames a second. That is fine for "does this look right" and for
+     tapping through a flow, and useless for animation — which is why the rate
+     is printed under every screen rather than left to be discovered.
+  ------------------------------------------------------------------------- */
+  let devSource = "local";
+  let devSources = [];
+  const shown = [];                 /* {id, name, platform, canInput, inputNote,
+                                        el, canvas, timer, w, h, ms, fails} */
+
+  /* Three a second when it can keep up. Deliberately below the ~4.8 fps the
+     measurements allow: leaving headroom keeps the frame requests from
+     stacking up behind each other when the simulator is busy rendering. */
+  const FRAME_MS = 330;
+
+  async function railInit() {
+    try {
+      const r = await host.invoke("deviceSources", {});
+      devSources = r.sources || [];
+    } catch { devSources = []; }
+    railDrawSources();
+    railList();
+  }
+
+  function railDrawSources() {
+    railSrc.textContent = "";
+    for (const s of devSources) {
+      const b = mk(s.name);
+      b.setAttribute("aria-pressed", String(s.kind === devSource));
+      /* A source that cannot answer is shown and disabled, with its reason on
+         hover. Hiding it would make "remote simulators" look unplanned rather
+         than unfinished. */
+      if (!s.ready) {
+        b.disabled = true;
+        b.title = s.reason || "not available on this machine";
+      }
+      b.addEventListener("click", () => {
+        if (s.kind === devSource) return;
+        devSource = s.kind;
+        /* Every open screen belongs to the old source. Stop them before the
+           list changes or their loops keep polling ids that no longer exist. */
+        while (shown.length) closeDevice(shown[0].id);
+        railDrawSources();
+        railList();
+      });
+      railSrc.appendChild(b);
+    }
+  }
+
+  let devKnown = [];
+  async function railList() {
+    try {
+      const r = await host.invoke("deviceList", { source: devSource });
+      devKnown = r.devices || [];
+    } catch (e) {
+      devKnown = [];
+      railBody.textContent = "";
+      const p = document.createElement("div");
+      p.className = "cd-empty";
+      p.textContent = e.message;
+      railBody.appendChild(p);
+      return;
+    }
+    railDraw();
+  }
+
+  function railDraw() {
+    /* Only the empty state is drawn here. A live screen must NOT be rebuilt on
+       every list refresh — replacing the canvas would restart its loop and
+       flash the picture black once a second. */
+    [...railBody.querySelectorAll(".cd-empty")].forEach((n) => n.remove());
+    if (shown.length) return;
+    const p = document.createElement("div");
+    p.className = "cd-empty";
+    const src = devSources.find((s) => s.kind === devSource);
+    if (src && !src.ready) p.textContent = src.reason || "This source is not available.";
+    else if (!devKnown.length) p.textContent = "No simulators found on this Mac.";
+    else p.textContent = devKnown.length + " device" + (devKnown.length === 1 ? "" : "s") +
+                         " available. Press ＋ to show one.";
+    railBody.appendChild(p);
+  }
+
+  function pickDevice() {
+    if (!devKnown.length) { flash("no devices found"); return; }
+    const opts = devKnown
+      .filter((d) => !shown.some((s) => s.id === d.id))
+      .slice(0, 14)
+      .map((d) => [
+        (d.platform === "ios" ? "" : "▣ ") + d.name +
+          (d.state === "booted" ? "  ·  running" : ""),
+        () => openDevice(d),
+      ]);
+    if (!opts.length) { flash("every device is already shown"); return; }
+    popMenu(bRailAdd, opts);
+  }
+
+  async function openDevice(d) {
+    if (shown.some((s) => s.id === d.id)) return;
+
+    const el = document.createElement("div");
+    el.className = "cd-dev";
+
+    const label = document.createElement("div");
+    label.className = "cd-dl";
+    const dot = document.createElement("span");
+    dot.className = "dot" + (d.state === "booted" ? " live" : "");
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = d.name;
+    const bClose = mk("×");
+    bClose.title = "Stop showing this device";
+    label.append(dot, nm, bClose);
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "cd-screen " + (d.canInput ? "tappable" : "view");
+    canvas.title = d.canInput ? "Click to tap" : (d.inputNote || "view only");
+
+    const fps = document.createElement("div");
+    fps.className = "cd-fps";
+
+    el.append(label, canvas, fps);
+    railBody.appendChild(el);
+
+    const rec = { ...d, el, canvas, fps, dot, timer: 0, w: 0, h: 0, fails: 0, stopped: false };
+    shown.push(rec);
+    railDraw();
+
+    bClose.addEventListener("click", () => closeDevice(d.id));
+    canvas.addEventListener("click", (e) => tapDevice(rec, e));
+
+    if (d.state !== "booted") {
+      note(rec, "booting…");
+      try { await host.invoke("deviceBoot", { source: devSource, id: d.id }); }
+      catch (err) { note(rec, err.message, true); return; }
+    }
+    frameLoop(rec);
+  }
+
+  function closeDevice(id) {
+    const i = shown.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    const rec = shown[i];
+    rec.stopped = true;
+    clearTimeout(rec.timer);
+    rec.el.remove();
+    shown.splice(i, 1);
+    railDraw();
+  }
+
+  function note(rec, text, bad) {
+    rec.fps.textContent = "";
+    const s = document.createElement("span");
+    if (bad) s.className = "warn";
+    s.textContent = text;
+    rec.fps.appendChild(s);
+  }
+
+  async function frameLoop(rec) {
+    if (rec.stopped) return;
+    const t0 = Date.now();
+    try {
+      /* Ask for roughly the width the canvas actually occupies. Requesting
+         420 px into a 200 px column pays for pixels nobody sees. */
+      const want = Math.round((rec.canvas.clientWidth || 200) * (window.devicePixelRatio || 1));
+      const f = await host.invoke("deviceFrame", { source: devSource, id: rec.id, width: want });
+      if (rec.stopped) return;
+      rec.fails = 0;
+      rec.w = f.width; rec.h = f.height;
+      await paintFrame(rec, f);
+      const round = Date.now() - t0;
+      rec.dot.classList.add("live");
+      note(rec, Math.round(1000 / Math.max(round, 1) * 10) / 10 + " fps · " +
+                f.width + "×" + f.height + (rec.canInput ? "" : " · view only"));
+    } catch (e) {
+      if (rec.stopped) return;
+      rec.fails++;
+      rec.dot.classList.remove("live");
+      /* An emulator that is still booting fails every frame for a minute. Say
+         what is happening rather than stopping — but give up eventually, so a
+         device that will never answer is not polled forever. */
+      note(rec, rec.fails > 20 ? "gave up: " + e.message : "waiting for the device…", true);
+      if (rec.fails > 20) return;
+    }
+    const wait = Math.max(FRAME_MS - (Date.now() - t0), 60);
+    rec.timer = setTimeout(() => frameLoop(rec), rec.fails ? 1500 : wait);
+  }
+
+  function paintFrame(rec, f) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        /* Size the canvas to the IMAGE, and let CSS scale it down. Painting a
+           1206-wide frame into a 200-wide canvas without this stretches it to
+           whatever the canvas last was. */
+        rec.canvas.width = img.naturalWidth;
+        rec.canvas.height = img.naturalHeight;
+        rec.canvas.style.aspectRatio = img.naturalWidth + "/" + img.naturalHeight;
+        rec.canvas.getContext("2d").drawImage(img, 0, 0);
+        resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = "data:" + f.mediaType + ";base64," + f.data;
+    });
+  }
+
+  async function tapDevice(rec, e) {
+    if (!rec.canInput) { flash(rec.inputNote || "this device is view only"); return; }
+    const r = rec.canvas.getBoundingClientRect();
+    if (!r.width || !rec.w) return;
+    /* From CSS pixels on screen back to DEVICE pixels. The frame reports the
+       original dimensions rather than the downscaled ones precisely so this
+       ratio is right — scaling against the resized copy would land every tap
+       at a fraction of where it was aimed. */
+    const x = Math.round((e.clientX - r.left) / r.width * rec.w);
+    const y = Math.round((e.clientY - r.top) / r.height * rec.h);
+    try { await host.invoke("deviceTap", { source: devSource, id: rec.id, x, y }); }
+    catch (err) { flash(err.message); }
   }
 
   /** Put text at the caret. Used by the ＋ menu to start an @ mention. */
@@ -3754,6 +4252,27 @@ export function mount(host, root, win) {
     popMenu(bClip, opts);
   });
 
+  /* ---- terminal and rail wiring ------------------------------------------ */
+  bTermNew.addEventListener("click", () => termNew().catch((e) => flash(e.message)));
+  bTermHide.addEventListener("click", () => termShow(false));
+  termBox.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const cmd = termBox.value;
+    termBox.value = "";
+    termRun(cmd);
+  });
+  bRailRefresh.addEventListener("click", () => railList());
+  bRailAdd.addEventListener("click", pickDevice);
+
+  bTerm.addEventListener("click", () => termShow(!term.classList.contains("on")));
+  bDevices.addEventListener("click", () => {
+    const on = rail.classList.toggle("off");
+    bDevices.setAttribute("aria-pressed", String(!on));
+    if (!on && !devSources.length) railInit();
+    if (editor) { try { editor.layout(); } catch { /* disposed */ } }
+  });
+
   document.addEventListener("mv:model", () => {
     /* The chosen model changed, so "can it read a picture" changed with it.
        Re-ask and redraw, or a chip stays marked unreadable after switching to
@@ -3876,6 +4395,16 @@ export function mount(host, root, win) {
     clearInterval(gitTimer);
     clearTimeout(searchTimer);
     clearTimeout(previewTimer);
+    /* Both of these are self-rescheduling loops, so clearing the handle is not
+       enough on its own — a capture already in flight would set a new timer on
+       resolve. `stopped` is what actually ends it. */
+    clearTimeout(termTimer);
+    for (const rec of shown) { rec.stopped = true; clearTimeout(rec.timer); }
+    /* Terminals are server-side and outlive the window. Closing them here is
+       what stops a window's worth of bash processes leaking on every close. */
+    for (const t of terms) {
+      host.invoke("termClose", { sessionId, id: t.id }).catch(() => {});
+    }
     try { offEvents(); } catch { /* already gone */ }
     for (const de of diffEditors) { try { de.dispose(); } catch { /* disposed with the DOM */ } }
     /* Models outlive the DOM. Monaco keeps every model it created in a registry
