@@ -420,3 +420,22 @@ def test_healthz_reports_what_is_configured(client: TestClient):
     assert body["ok"] is True
     assert body["identity"] is True
     assert body["scopeTokens"] is True
+
+
+@respx.mock
+def test_a_bad_credential_reads_the_same_way_on_every_route(client: TestClient):
+    """PostgREST answers a rejected token with "No suitable key or wrong key
+    type". Passed through, that tells the caller about the database's key
+    handling and reads like an internal fault rather than the credential problem
+    it is — and the scope-token route translated it while the list routes did
+    not, so the same expired session produced two different sentences depending
+    on which one you hit first."""
+    sign_in(client)
+    respx.get(url__startswith=f"{SUPABASE}/rest/v1/").mock(
+        return_value=httpx.Response(401, json={"message": "No suitable key or wrong key type"})
+    )
+    for path in ("/desktop/__os/collections", "/desktop/__os/documents",
+                 "/desktop/__os/data/documents?app_id=docs"):
+        r = client.get(path)
+        assert r.status_code == 401, path
+        assert r.json()["error"] == "Your session has expired. Sign in again.", path

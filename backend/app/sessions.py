@@ -227,6 +227,45 @@ class Identity:
         return await self._gotrue("token?grant_type=password", {"email": email, "password": password})
 
 
+#: A peer we are willing to accept an identity ASSERTION from. Anything else
+#: must present a credential of its own.
+LOOPBACK = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"})
+
+
+def forwarded_caller(peer: str | None, headers) -> Caller | None:
+    """The caller of a request relayed from the harness, as ``X-Magna-*``.
+
+    The mirror image of ``forwardedOf`` in web-os/os/lib/auth.js, and it exists
+    for the same reason in the other direction: the plugin host halves run
+    inside the harness and call back here for app data, holding a caller they
+    were handed rather than a cookie of their own.
+
+    Two conditions, both required:
+
+      - the peer must be loopback. These headers are an assertion, and an
+        assertion is only worth anything from something unreachable from
+        outside. This process may one day bind 0.0.0.0, and that must not
+        silently turn a header into an authentication bypass.
+
+      - the JWT must still be a JWT. It is not verified here, deliberately: its
+        only use is as a credential to PostgREST, which checks it against the
+        database's own key on every request. A forged one therefore buys
+        nothing, and a second verifier here would be a second thing to keep
+        correct. The shape check only stops obvious junk reaching the wire.
+    """
+    if peer not in LOOPBACK:
+        return None
+    jwt = headers.get("x-magna-jwt")
+    if not jwt or len(jwt.split(".")) != 3:
+        return None
+    return Caller(
+        user_id=headers.get("x-magna-user") or None,
+        email=headers.get("x-magna-email") or None,
+        workspace_id=headers.get("x-magna-workspace") or None,
+        jwt=jwt,
+    )
+
+
 def bearer_caller(authorization: str | None) -> Caller | None:
     """The caller of a machine-to-machine request, from an Authorization header.
 

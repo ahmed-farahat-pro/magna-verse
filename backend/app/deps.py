@@ -16,7 +16,7 @@ from fastapi import Cookie, Depends, Header, HTTPException, Request
 from .config import Settings, get_settings
 from .postgrest import Caller, Postgrest
 from .scope import ScopeTokens
-from .sessions import COOKIE, Identity, bearer_caller
+from .sessions import COOKIE, Identity, bearer_caller, forwarded_caller
 
 
 @dataclass
@@ -45,16 +45,22 @@ StateDep = Annotated[State, Depends(state_of)]
 
 
 async def optional_caller(
+    request: Request,
     st: StateDep,
     mv_session: Annotated[str | None, Cookie(alias=COOKIE)] = None,
 ) -> Caller | None:
-    """The signed-in caller, or None. For routes that answer either way."""
-    if st.identity is None:
-        return None
-    s = st.identity.get(mv_session)
-    if s is None:
-        return None
-    return await st.identity.caller_of(s)
+    """The signed-in caller, or None. For routes that answer either way.
+
+    Two ways in, in order of authority: this process's own session cookie, then
+    an identity relayed from the harness over loopback. The second exists
+    because a plugin host half runs inside the harness and calls back here for
+    app data — it holds a caller it was handed, and has no cookie of its own.
+    """
+    if st.identity is not None:
+        s = st.identity.get(mv_session)
+        if s is not None:
+            return await st.identity.caller_of(s)
+    return forwarded_caller(request.client.host if request.client else None, request.headers)
 
 
 async def require_caller(
@@ -81,6 +87,7 @@ async def require_workspace(
 
 
 async def session_or_bearer(
+    request: Request,
     st: StateDep,
     authorization: Annotated[str | None, Header()] = None,
     mv_session: Annotated[str | None, Cookie(alias=COOKIE)] = None,
@@ -99,6 +106,9 @@ async def session_or_bearer(
         s = st.identity.get(mv_session)
         if s is not None:
             return await st.identity.caller_of(s)
+    relayed = forwarded_caller(request.client.host if request.client else None, request.headers)
+    if relayed is not None:
+        return relayed
     raise HTTPException(401, "not signed in")
 
 

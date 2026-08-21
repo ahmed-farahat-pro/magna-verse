@@ -153,12 +153,9 @@ export function createDesktopHandler(opts) {
       return;
     }
 
-    /* ---- identity --------------------------------------------------------
-       `<mount>/auth/*` is this plugin's own namespace, so it disappears with
-       the plugin like every other OS route. */
-    if (auth && rel.startsWith("auth/")) {
-      if (await auth.handle(rel, req, res, readBody, sendJson)) return;
-    }
+    /* `<mount>/auth/*` was answered here. It is `backend/app/routers/auth.py`
+       now, and the front door owns the session — so those requests never reach
+       this process at all. Nothing is left to route. */
 
     /* `__os/scope-token`, `__os/documents` and `__os/collections` used to be
        answered here. They are served by the FastAPI front door now and never

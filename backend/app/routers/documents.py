@@ -98,7 +98,7 @@ async def list_documents(
         q += f"&status=eq.{quote(status)}"
     ok, code, body = await st.db.try_query("GET", q, caller, schema="rag")  # type: ignore[union-attr]
     if not ok:
-        return JSONResponse({"ok": False, "error": _msg(body, "read failed")}, status_code=code)
+        return JSONResponse({"ok": False, "error": _msg(body, "read failed", code)}, status_code=code)
     return {"ok": True, "documents": body}
 
 
@@ -179,7 +179,7 @@ async def create_document(body: DocumentIn, st: StateDep, caller: WorkspaceDep):
         },
     )
     if not ok:
-        return JSONResponse({"ok": False, "error": _msg(made, "could not create the document")}, status_code=code)
+        return JSONResponse({"ok": False, "error": _msg(made, "could not create the document", code)}, status_code=code)
     return {"ok": True, "document": made[0] if isinstance(made, list) else made}
 
 
@@ -241,11 +241,24 @@ async def delete_document(doc_id: str, st: StateDep, caller: WorkspaceDep):
         schema="rag",
     )
     if not ok:
-        return JSONResponse({"ok": False, "error": _msg(body, "could not delete")}, status_code=code)
+        return JSONResponse({"ok": False, "error": _msg(body, "could not delete", code)}, status_code=code)
     return {"ok": True, "deleted": doc_id}
 
 
-def _msg(body: Any, fallback: str) -> str:
+def _msg(body: Any, fallback: str, status: int = 0) -> str:
+    """Turn a refusal into something a person can act on.
+
+    PostgREST answers a bad credential with its own words — "No suitable key or
+    wrong key type", "JWT expired". Passed through, those tell a caller about
+    the database's key handling and read like an internal fault rather than the
+    credential problem they are. The scope-token route always translated them;
+    the list and read routes did not, so the same expired session produced two
+    completely different sentences depending on which one you hit first.
+    """
+    if status == 401:
+        return "Your session has expired. Sign in again."
+    if status == 403:
+        return "You do not have access to that workspace."
     if isinstance(body, dict) and body.get("message"):
         return str(body["message"])
     return fallback

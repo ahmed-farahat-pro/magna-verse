@@ -25,7 +25,7 @@ from .postgrest import PostgrestError, close_client
 from .proxy import belongs_to_harness, forward_to_harness
 from .proxy import router as proxy_router
 from .routers import auth, collections, data, documents, osinfo
-from .sessions import COOKIE
+from .sessions import COOKIE, forwarded_caller
 from .shell import needs_session, serve_from
 
 
@@ -81,7 +81,13 @@ class SessionGuard(BaseHTTPMiddleware):
         if st.identity is not None and path.startswith(mount):
             rel = path[len(mount) :].lstrip("/")
             if needs_session(rel) and st.identity.get(request.cookies.get(COOKIE)) is None:
-                return JSONResponse({"ok": False, "error": "not signed in"}, status_code=401)
+                # A cookie OR an identity relayed from the harness over
+                # loopback. Checking the cookie alone would refuse every
+                # callback a plugin host half makes for app data — the exact
+                # mirror of the bug on the Node side of this seam.
+                peer = request.client.host if request.client else None
+                if forwarded_caller(peer, request.headers) is None:
+                    return JSONResponse({"ok": False, "error": "not signed in"}, status_code=401)
         return await call_next(request)
 
 

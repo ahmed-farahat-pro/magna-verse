@@ -310,7 +310,9 @@ export function apply(ctx, raw = {}) {
        security decides what comes back. Null without auth, and apps check for
        it: a single-user deployment with no database still opens, it just keeps
        its documents in a storage domain instead. */
-    os.data = createData({ supabaseUrl: auth.supabaseUrl, anonKey: auth.anonKey });
+    /* A client for the FastAPI backend, not a database client. The URL is the
+       front door; the caller travels as headers on every call. */
+    os.data = createData({ apiUrl: process.env.MAGNA_API_URL, mount: config.mount });
     console.log("[magna-os] sign-in enabled - " + auth.supabaseUrl);
   } else {
     console.log("[magna-os] single-user mode - no SUPABASE_URL, the desktop opens without a login");

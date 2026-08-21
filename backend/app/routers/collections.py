@@ -82,7 +82,7 @@ async def list_folders(st: StateDep, caller: WorkspaceDep):
         caller,
     )
     if not ok:
-        return JSONResponse({"ok": False, "error": _msg(body, "read failed")}, status_code=status)
+        return JSONResponse({"ok": False, "error": _msg(body, "read failed", status)}, status_code=status)
     return {"ok": True, "collections": body}
 
 
@@ -146,7 +146,7 @@ async def create_folder(
             return JSONResponse(
                 {"ok": False, "error": f'There is already a folder called "{name}" here.'}, status_code=409
             )
-        return JSONResponse({"ok": False, "error": _msg(made, "could not create the folder")}, status_code=status)
+        return JSONResponse({"ok": False, "error": _msg(made, "could not create the folder", status)}, status_code=status)
     return {"ok": True, "collection": made[0] if isinstance(made, list) else made}
 
 
@@ -172,7 +172,7 @@ async def update_folder(folder_id: str, payload: dict, st: StateDep, caller: Wor
         json_body=patch,
     )
     if not ok:
-        return JSONResponse({"ok": False, "error": _msg(body, "could not update")}, status_code=status)
+        return JSONResponse({"ok": False, "error": _msg(body, "could not update", status)}, status_code=status)
     return {"ok": True, "collection": body[0] if isinstance(body, list) and body else None}
 
 
@@ -184,7 +184,7 @@ async def delete_folder(folder_id: str, st: StateDep, caller: WorkspaceDep):
         caller,
     )
     if not ok:
-        return JSONResponse({"ok": False, "error": _msg(body, "could not delete")}, status_code=status)
+        return JSONResponse({"ok": False, "error": _msg(body, "could not delete", status)}, status_code=status)
     return {"ok": True}
 
 
@@ -237,7 +237,7 @@ async def mint_scope(body: ScopeRequest, st: StateDep, caller: EitherCredentialD
             return JSONResponse(
                 {"ok": False, "error": "That login token is not valid or has expired."}, status_code=401
             )
-        return JSONResponse({"ok": False, "error": _msg(found, "could not read folders")}, status_code=status)
+        return JSONResponse({"ok": False, "error": _msg(found, "could not read folders", status)}, status_code=status)
 
     rows = found if isinstance(found, list) else []
     missing = st.scope.check_roots(rows, wanted)
@@ -295,7 +295,20 @@ async def mint_scope(body: ScopeRequest, st: StateDep, caller: EitherCredentialD
     }
 
 
-def _msg(body: Any, fallback: str) -> str:
+def _msg(body: Any, fallback: str, status: int = 0) -> str:
+    """Turn a refusal into something a person can act on.
+
+    PostgREST answers a bad credential with its own words — "No suitable key or
+    wrong key type", "JWT expired". Passed through, those tell a caller about
+    the database's key handling and read like an internal fault rather than the
+    credential problem they are. The scope-token route always translated them;
+    the list and read routes did not, so the same expired session produced two
+    completely different sentences depending on which one you hit first.
+    """
+    if status == 401:
+        return "Your session has expired. Sign in again."
+    if status == 403:
+        return "You do not have access to that workspace."
     if isinstance(body, dict) and body.get("message"):
         return str(body["message"])
     return fallback
