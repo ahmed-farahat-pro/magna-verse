@@ -14,11 +14,15 @@
     "answers the question the caller actually asked."
   ],
   "scripts": {
-    "start": "bash harness/scripts/dsh.sh start",
-    "restart": "bash harness/scripts/dsh.sh restart",
-    "stop": "bash harness/scripts/dsh.sh stop",
-    "status": "bash harness/scripts/dsh.sh status",
-    "logs": "tail -f /tmp/magna-dsh.log",
+    "start": "bash harness/scripts/dsh.sh start && bash harness/scripts/api.sh start",
+    "restart": "bash harness/scripts/dsh.sh restart && bash harness/scripts/api.sh restart",
+    "stop": "bash harness/scripts/api.sh stop; bash harness/scripts/dsh.sh stop",
+    "status": "bash harness/scripts/api.sh status; bash harness/scripts/dsh.sh status",
+    "api": "bash harness/scripts/api.sh restart",
+    "harness": "bash harness/scripts/dsh.sh restart",
+    "test": "cd backend && uv run pytest -q",
+    "logs": "tail -f /tmp/magna-api.log",
+    "logs:harness": "tail -f /tmp/magna-dsh.log",
     "db": "bash harness/scripts/db-up.sh",
     "link": "bash harness/scripts/link-harness.sh",
     "capabilities": "curl -s -b /tmp/magna-session.txt http://127.0.0.1:3080/desktop/__os/capabilities || echo 'sign in first: the OS guards this route'"

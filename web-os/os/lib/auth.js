@@ -356,12 +356,47 @@ export function createAuth(opts = {}) {
     return true;
   }
 
+  /* ---- identity forwarded from the FastAPI front door --------------------
+     Identity moved to `backend/` (Python). The browser's session cookie now
+     belongs to THAT process, so this one never sees one — it is handed the
+     caller explicitly instead, on `<mount>/__os/invoke` and its siblings.
+
+     Two conditions, both required, and neither is decoration:
+
+       - the peer must be loopback. These headers are an assertion, and an
+         assertion is only worth anything from something that could not have
+         been reached from outside. dsh is bound to 127.0.0.1; this refuses to
+         trust the headers even so, because a future bind to 0.0.0.0 must not
+         silently turn a header into an authentication bypass.
+
+       - the JWT must still be a JWT. It is not verified here, deliberately:
+         its only use is as a credential to PostgREST, which checks it against
+         the database's own key on every request. A forged one therefore buys
+         nothing, and a second verifier here would be a second thing to keep
+         correct. The shape check only stops obvious junk reaching the wire.
+  ------------------------------------------------------------------------ */
+  const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
+  function forwardedOf(req) {
+    const peer = req.socket ? req.socket.remoteAddress : null;
+    if (!peer || !LOOPBACK.has(peer)) return null;
+    const jwt = req.headers["x-magna-jwt"];
+    if (!jwt || String(jwt).split(".").length !== 3) return null;
+    return {
+      userId: req.headers["x-magna-user"] || null,
+      email: req.headers["x-magna-email"] || null,
+      workspaceId: req.headers["x-magna-workspace"] || null,
+      jwt: String(jwt),
+    };
+  }
+
   return {
     enabled,
     supabaseUrl: SUPABASE_URL,
     anonKey: SUPABASE_ANON_KEY,
     handle,
     sessionOf,
+    forwardedOf,
     /** What `os.invoke` should be told about the caller. Derived from the
         session and never from anything the caller could set.
 
@@ -370,7 +405,10 @@ export function createAuth(opts = {}) {
         handed one that expired an hour ago. */
     async tenantOf(req) {
       const s = sessionOf(req);
-      if (!s) return null;
+      /* No cookie here any more in the normal case — the front door holds it.
+         Fall through to the forwarded caller rather than returning null, which
+         is what every app plugin would see as "not signed in". */
+      if (!s) return forwardedOf(req);
       await ensureFresh(s);
       return { userId: s.userId, email: s.email, workspaceId: s.workspaceId, jwt: s.accessToken };
     },

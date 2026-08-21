@@ -37,11 +37,11 @@ cannot log an action in another app's name.
 
 | Path | What it is |
 |---|---|
-| **`backend/`** | The database. Numbered migrations for the `app` and `rag` schemas — the only place a schema is defined. |
+| **`backend/`** | **The backend — FastAPI, Python, managed with `uv`.** Identity, the knowledge base, folders, app data, tasks and scope tokens, plus the `supabase/` migrations that define the `app` and `rag` schemas. |
 | **`web-os/`** | The desktop: layer 2 (`os/`), the Console it serves (`apps/`), and the vendored editor (`vendor/`). |
 | **`plugins/`** | Layer 3. One directory per app. |
 | **`harness/`** | How the DeepSeek Harness is composed and driven — the start script and the module linker. dsh itself is an npm dependency, not vendored here. |
-| **`web-os/os/`** | **Layer 2.** The MagnaVERSE OS — one Cordis plugin. Owns the app registry, the command bus, the action journal, sign-in (`lib/auth.js`), and the HTTP routes under `/desktop`. |
+| **`web-os/os/`** | **Layer 2.** The MagnaVERSE OS — one Cordis plugin. Owns the app registry, the command bus and the action journal. Identity and the data routes moved to `backend/`; what is left is what only a Node process inside the harness can do. |
 | **`plugins/app-*/`** | **Layer 3.** Nineteen app plugins. Each has a `lib/` host half and a `client/` browser half. Install and remove them at runtime. |
 | **`apps/`** | The Console — the desktop UI itself (`app-7-console.html`), plus standalone app mockups. Served by the OS at `/desktop/console/`. |
 | **`docs/`** | Every design deliverable, brief and research note. Start at [`docs/system-status.html`](docs/system-status.html). |
@@ -53,6 +53,28 @@ cannot log an action in another app's name.
 **The harness itself is not in this repo.** `@deepseek-ai/dsh` is an npm dependency,
 installed globally and run as `dsh web`. This repository is the two layers above it.
 
+### Two processes, and why
+
+```
+the browser ──► FastAPI  :3080  ── identity · folders · documents · app data
+                   │                tasks · scope tokens · the Console itself
+                   └──► dsh  :3081  chat · tools · approvals · terminals
+```
+
+Everything that touches **Postgres** is Python. The **agent plane** is not, and
+cannot be: `dsh` is the DeepSeek Harness, a third-party Node program, and the
+desktop's chat, model picker, tool calls, approvals, terminal and token ledger
+are its `/api` surface. A Python process cannot reach `ctx.fs`, `ctx.shell`,
+`ctx.agents` or `ctx.terminals` — those are in-process JavaScript objects inside
+that harness. Reimplementing them would mean writing an agent runtime, not
+porting a backend.
+
+So FastAPI is the front door and `backend/app/proxy.py` forwards `/api/*`, the
+`/api/events.mux` WebSocket, and the five `__os/*` paths backed by the live
+plugin registry. Identity travels to the harness as `X-Magna-*` headers, which
+it accepts **only from a loopback peer**. Keep dsh on loopback; do not publish
+:3081.
+
 ---
 
 ## Running it
@@ -60,6 +82,10 @@ installed globally and run as `dsh web`. This repository is the two layers above
 You need Node 20+ and [Ollama](https://ollama.com) if you want a local model.
 
 ```bash
+# 0. The backend (FastAPI). uv installs Python and the dependencies itself.
+curl -LsSf https://astral.sh/uv/install.sh | sh
+cd backend && uv sync && cd ..
+
 # 1. Install the harness
 npm install -g @deepseek-ai/dsh
 
@@ -75,7 +101,11 @@ for p in docs sheets mail workflow api connections brain market \
   dsh plugin --profile web add ./plugins/app-$p
 done
 
-# 5. Run
+# 5. Run both — dsh on :3081, FastAPI on :3080
+npm start        # http://127.0.0.1:3080/desktop/
+npm test         # the backend's own suite
+
+# or, individually
 npm start
 ```
 

@@ -1,7 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { createCollections } from "./collections.js";
-import { createDocuments } from "./documents.js";
-import { createScope } from "./scope.js";
 import { extname, join, normalize, resolve, sep } from "node:path";
 
 const MIME = {
@@ -117,21 +114,12 @@ export function createDesktopHandler(opts) {
      work — a developer with no Postgres should get a working desktop, and a
      deployment with Postgres should get a locked one. */
   const auth = opts.auth || null;
-  /* The folder tree, over PostgREST as the caller. Built only when there is a
-     database to reach — in single-user mode there is no JWT to carry. */
-  /* Scope tokens for the knowledge service. Its own signing key — a login
-     token and a capability token answer different questions and should not
-     share a signature. */
-  const scope = createScope({ repoRoot: opts.consoleRoot });
-  const collections = auth && auth.enabled
-    ? createCollections({ supabaseUrl: auth.supabaseUrl, anonKey: auth.anonKey, scope })
-    : null;
-  /* Documents in the knowledge base. The CRUD half of the split with the
-     knowledge service: this side owns identity, placement and access; that side
-     owns chunking, embedding and search. */
-  const documents = auth && auth.enabled
-    ? createDocuments({ supabaseUrl: auth.supabaseUrl, anonKey: auth.anonKey })
-    : null;
+  /* Folders, knowledge-base documents and scope tokens are gone from here.
+     They are `backend/` now — FastAPI, Python, same PostgREST calls, same
+     row-level security, same wire format for the scope token so the knowledge
+     service needed no change. What is left in this process is what only this
+     process can do: the app registry, the command bus into twenty plugin host
+     halves, and the harness seams underneath them. */
   /* The MagnaVERSE Console lives in the repo, not in this package. Serving it
      under `<mount>/console/` is not cosmetic: the file references its sibling
      apps relatively ("app-docs.html") and Monaco as "../vendor/monaco/". At
@@ -172,35 +160,10 @@ export function createDesktopHandler(opts) {
       if (await auth.handle(rel, req, res, readBody, sendJson)) return;
     }
 
-    /* ---- scope tokens ----------------------------------------------------
-       Hands out a short-lived capability naming exact folders, after checking
-       against the database that the caller can actually see them. */
-    if (collections && rel === "__os/scope-token") {
-      /* Two callers, two credentials. The desktop presents a session cookie;
-         another service presents the user's login token in an Authorization
-         header, because a service has no cookie and never will. Both end up as
-         the same caller object, and neither is trusted for the tenant — that
-         comes from the folder row. */
-      const caller = auth.bearerOf(req) || await auth.tenantOf(req);
-      if (await collections.mintScope(req, res, readBody, sendJson, caller)) return;
-    }
-
-    /* ---- the folder tree -------------------------------------------------
-       Placed before the method gate because it answers POST, PATCH and DELETE
-       as well as GET, and after the session guard because every one of them
-       needs a caller. */
-    /* Documents in the knowledge base. Same guard shape as collections: the
-       caller comes from the session, and RLS decides the rest. */
-    if (documents && (rel === "__os/documents" || rel.startsWith("__os/documents/"))) {
-      const caller = auth ? await auth.tenantOf(req) : null;
-      if (await documents.handle(rel.slice("__os/documents".length), req, res, readBody, sendJson, caller)) return;
-    }
-
-    if (collections && (rel === "__os/collections" || rel.startsWith("__os/collections/"))) {
-      if (auth.enabled && !auth.sessionOf(req)) { sendJson(res, 401, { ok: false, error: "not signed in" }); return; }
-      const caller = await auth.tenantOf(req);
-      if (await collections.handle(rel.slice("__os/collections".length), req, res, readBody, sendJson, caller)) return;
-    }
+    /* `__os/scope-token`, `__os/documents` and `__os/collections` used to be
+       answered here. They are served by the FastAPI front door now and never
+       reach this process — it does not hold the session that would authorise
+       them. */
 
     /* ---- the guard -------------------------------------------------------
        Everything that can DO something needs a session: the command bus, the
@@ -210,7 +173,13 @@ export function createDesktopHandler(opts) {
 
        Serving the shell is not serving the system. A signed-out visitor gets
        a page with a form and nothing behind it. */
-    if (auth && auth.enabled && needsSession(rel) && !auth.sessionOf(req)) {
+    /* A cookie OR an identity forwarded from the front door. The desktop is
+       served by `backend/` now, which holds the session and has already checked
+       it before anything reaches this process; `forwardedOf` accepts that only
+       from a loopback peer. Checking the cookie alone here would 401 every
+       request the front door proxies, which is every request there is. */
+    if (auth && auth.enabled && needsSession(rel) &&
+        !auth.sessionOf(req) && !auth.forwardedOf(req)) {
       sendJson(res, 401, { ok: false, error: "not signed in" });
       return;
     }

@@ -30,7 +30,11 @@
 #
 set -euo pipefail
 
-PORT="${MAGNA_DSH_PORT:-3080}"
+# 3081, not 3080. The FastAPI backend is the front door now and owns 3080; the
+# harness sits behind it holding the agent plane alone. Two servers rather than
+# one is the honest shape of the system: everything that touches Postgres is
+# Python, and the agent runtime is a Node program we did not write.
+PORT="${MAGNA_DSH_PORT:-3081}"
 LOG="${MAGNA_DSH_LOG:-/tmp/magna-dsh.log}"
 # One deeper than it looks: this script lives in harness/scripts/, so the repo
 # root is two levels up. dsh is launched with the repo root as its cwd, and
