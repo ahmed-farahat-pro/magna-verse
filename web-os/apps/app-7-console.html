@@ -794,6 +794,7 @@ body.holo #edgeGlow{opacity:1;animation:holoBreathe 7s ease-in-out infinite}
 .g-chat{--tile:#F0353C;background:rgba(240,53,60,.12);border:1px solid rgba(240,53,60,.25)}
 .g-brain{--tile:#43E0A6;background:rgba(67,224,166,.12);border:1px solid rgba(67,224,166,.25)}
 .g-help{--tile:#FFC24B;background:rgba(255,194,75,.12);border:1px solid rgba(255,194,75,.25)}
+.g-notify{--tile:#FF8A5B;background:rgba(255,138,91,.12);border:1px solid rgba(255,138,91,.25)}
 .g-code{--tile:#7C6BFF;background:rgba(124,107,255,.12);border:1px solid rgba(124,107,255,.25)}
 .g-browser{--tile:#2CC5D8;background:rgba(44,197,216,.12);border:1px solid rgba(44,197,216,.25)}
 .g-agents{--tile:#5B94FF;background:rgba(91,148,255,.12);border:1px solid rgba(91,148,255,.25)}
@@ -3726,17 +3727,43 @@ setInterval(function(){
    0b · NOTIFICATION CENTRE + CONTROL CENTRE + SHORTCUTS
    ============================================================ */
 var NOTIF = { log: [], unread: 0 };
-var NC_APPROVALS = [
-  { id:"a1", t:"Deploy api-gateway v2.4 → production",
-    b:"Requested by CI agent · 14 min ago · affects 3 services",
-    yes:"Deployed", no:"Kept on staging" },
-  { id:"a2", t:"Delete 41 duplicate vendor records",
-    b:"Vendor master cleanup agent · irreversible, needs your sign-off",
-    yes:"Deleted", no:"Left untouched" },
-  { id:"a3", t:"Run Board Pack scheduler now",
-    b:"Outside its 09:00 schedule · will post to the board channel",
-    yes:"Ran once", no:"Skipped" }
-];
+
+/* ---- What is waiting on you ------------------------------------------------
+
+   This was three hardcoded cards — "Deploy api-gateway v2.4 → production" and
+   two more — with Approve and Reject buttons that set `done = "yes"` on a
+   literal and showed a toast. Nothing was deployed, because there was nothing
+   to deploy. The heading said "Waiting on you" and meant nothing at all, which
+   is worse than an empty panel: it teaches people that the heading is
+   decorative, and then they miss the one that is real.
+
+   It is @magna/app-notify now. That plugin reads the apps that genuinely own
+   decisions — Code holds the promise a blocked agent is waiting on, Workflow
+   holds a paused step — and routes a button press straight back to
+   `code.decide` or `workflow.decide`. The decision stays where the context is.
+
+   NC_APPROVALS is filled from that plugin when it is installed, and stays empty
+   when it is not. Empty is the honest answer: this file has no way to know what
+   is waiting, and inventing three examples is how it got here.               */
+var NC_APPROVALS = [];
+
+/** Pull the real ones. Silent on failure: the plugin may not be installed, and
+    a panel that reports "notify is not installed" every ten seconds is worse
+    than one that simply has nothing under the heading. */
+function ncPull(){
+  if(!window.MVApps || !MVApps.has || !MVApps.has("notify")) return Promise.resolve();
+  return fetch("/desktop/__os/invoke", {
+    method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({ appId:"notify", command:"feed", args:{} })
+  }).then(function(r){ return r.json(); }).then(function(b){
+    if(!b.ok || !b.result) return;
+    NC_APPROVALS = (b.result.waiting || []).map(function(w){
+      return { id:w.id, t:w.title, b:w.body, yes:w.yes || "Approve", no:w.no || "Reject", act:w.act };
+    });
+    if($("#notifPanel").classList.contains("on")) ncRender();
+    ncBadge();
+  }).catch(function(){ /* the plugin answered badly; the panel just stays as it was */ });
+}
 function focusMode(){ return store.get("mv7.focus","off") === "on"; }
 function setFocus(on){
   store.set("mv7.focus", on ? "on" : "off");
@@ -3783,19 +3810,55 @@ function ncRender(){
 function ncOpen(on){
   var p = $("#notifPanel");
   p.classList.toggle("on", on !== false);
-  if(on !== false){ NOTIF.unread = 0; ncBadge(); ncRender(); }
+  if(on !== false){
+    NOTIF.unread = 0; ncBadge(); ncRender();
+    /* Draw from what we have, then refresh. Waiting for the round trip before
+       painting would show an empty panel for a beat every single time. */
+    ncPull();
+  }
 }
+/* And while it is open, keep it current — a decision that arrives while you are
+   looking at the panel should appear without you closing and reopening it. */
+setInterval(function(){
+  if(document.hidden) return;
+  if(!$("#notifPanel").classList.contains("on")) return;
+  ncPull();
+}, 10000);
 $("#clockBtn").addEventListener("click", function(){ ncOpen(!$("#notifPanel").classList.contains("on")); });
 document.addEventListener("click", function(e){
   if(e.target.closest("[data-ncx]")){ ncOpen(false); return; }
   if(e.target.closest("[data-ncclear]")){ NOTIF.log = []; ncRender(); return; }
   var ok = e.target.closest("[data-ncok]");
-  if(ok){ var a = NC_APPROVALS.filter(function(x){return x.id===ok.getAttribute("data-ncok");})[0];
-    if(a){ a.done = "yes"; toast(a.yes + ".", 2400); ncRender(); } return; }
+  if(ok){ ncDecide(ok.getAttribute("data-ncok"), true); return; }
   var no = e.target.closest("[data-ncno]");
-  if(no){ var a2 = NC_APPROVALS.filter(function(x){return x.id===no.getAttribute("data-ncno");})[0];
-    if(a2){ a2.done = "no"; toast(a2.no + ".", 2200); ncRender(); } return; }
+  if(no){ ncDecide(no.getAttribute("data-ncno"), false); return; }
 });
+
+/** Resolve one, through the app that owns it.
+
+    The card carries the appId and the command it came from, so this function
+    knows nothing about Code or Workflow — it forwards what the notify plugin
+    said, and the plugin refuses anything that is not a decision it routes.
+
+    On failure the card STAYS. Something is still blocked on the other end, and
+    quietly removing it from the list is exactly how a thing waits forever. */
+function ncDecide(id, allow){
+  var a = NC_APPROVALS.filter(function(x){ return x.id === id; })[0];
+  if(!a || !a.act) return;
+  $$("[data-ncok],[data-ncno]").forEach(function(b){ b.disabled = true; });
+  fetch("/desktop/__os/invoke", {
+    method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({ appId:"notify", command:"act", args:{
+      appId: a.act.appId, command: a.act.command, args: allow ? a.act.yes : a.act.no } })
+  }).then(function(r){ return r.json(); }).then(function(b){
+    if(!b.ok) throw new Error(b.error || "the decision was refused");
+    toast((allow ? a.yes : a.no) + ".", 2400);
+    return ncPull();
+  }).catch(function(err){
+    toast(err.message, 4200);
+    $$("[data-ncok],[data-ncno]").forEach(function(b){ b.disabled = false; });
+  });
+}
 
 /* ============================================================
    0d · EVENT BUS + NOTIFICATION THEMES
