@@ -72,32 +72,57 @@ export function createSys(ctx) {
     attachments: null,
   };
 
-  ctx.inject(["fs"], (scope) => { seam.fs = scope.fs; });
-  ctx.inject(["shell"], (scope) => { seam.shell = scope.shell; });
-  ctx.inject(["web"], (scope) => { seam.web = scope.web; });
+  /* Announced as they land, because some land after anyone has looked.
+     `dsh-settings-file` is the only one of these thirteen with an
+     `async *[Service.init]` — a file read plus a chokidar watcher — so it is
+     not in the container on the next macrotask, and neither `seam.settings` nor
+     `ctx.get("settings")` finds it there. Any probe taken at boot therefore
+     reports it absent and is simply early.
+     This is what lets the boot line correct itself instead of standing as a
+     permanent, confident, wrong claim — which is what it did for months. */
+  let onArrive = null;
+  const arrive = (name, svc) => { seam[name] = svc; if (onArrive) onArrive(name); };
+
+  ctx.inject(["fs"], (scope) => arrive("fs", scope.fs));
+  ctx.inject(["shell"], (scope) => arrive("shell", scope.shell));
+  ctx.inject(["web"], (scope) => arrive("web", scope.web));
   /* Injected HERE rather than in the plugin's module-level `inject` array,
      which is the whole point of this file: a profile that does not compose
      `subprocess` costs the steps that need it, not the desktop. */
-  ctx.inject(["subprocess"], (scope) => { seam.subprocess = scope.subprocess; });
+  ctx.inject(["subprocess"], (scope) => arrive("subprocess", scope.subprocess));
 
   /* One call per seam, deliberately. `ctx.inject(["a","b"], cb)` holds the
      callback until BOTH exist, so a single grouped call would mean one absent
      service silently costs every feature in the group. Nine calls is the price
      of nine independent failure modes — which is what available() and missing()
      exist to report. */
-  ctx.inject(["agents"], (scope) => { seam.agents = scope.agents; });
-  ctx.inject(["terminals"], (scope) => { seam.terminals = scope.terminals; });
-  ctx.inject(["tokenMeter"], (scope) => { seam.tokenMeter = scope.tokenMeter; });
-  ctx.inject(["sessions"], (scope) => { seam.sessions = scope.sessions; });
-  ctx.inject(["sessionProjections"], (scope) => { seam.sessionProjections = scope.sessionProjections; });
-  ctx.inject(["settings"], (scope) => { seam.settings = scope.settings; });
-  ctx.inject(["skills"], (scope) => { seam.skills = scope.skills; });
-  ctx.inject(["subagents"], (scope) => { seam.subagents = scope.subagents; });
-  ctx.inject(["attachments"], (scope) => { seam.attachments = scope.attachments; });
+  ctx.inject(["agents"], (scope) => arrive("agents", scope.agents));
+  ctx.inject(["terminals"], (scope) => arrive("terminals", scope.terminals));
+  ctx.inject(["tokenMeter"], (scope) => arrive("tokenMeter", scope.tokenMeter));
+  ctx.inject(["sessions"], (scope) => arrive("sessions", scope.sessions));
+  ctx.inject(["sessionProjections"], (scope) => arrive("sessionProjections", scope.sessionProjections));
+  ctx.inject(["settings"], (scope) => arrive("settings", scope.settings));
+  ctx.inject(["skills"], (scope) => arrive("skills", scope.skills));
+  ctx.inject(["subagents"], (scope) => arrive("subagents", scope.subagents));
+  ctx.inject(["attachments"], (scope) => arrive("attachments", scope.attachments));
 
-  /** Fail with the reason, not with `undefined is not a function`. */
+  /** Does the container have this service, whether or not we hold a handle?
+
+      Wrapped because `ctx.get` throws for a name the container has never heard
+      of, and "never heard of" and "not composed" are the same answer here. */
+  function resolves(name) {
+    try { return ctx.get(name) !== undefined; } catch { return false; }
+  }
+
+  /** Fail with the reason, not with `undefined is not a function`.
+
+      Falls back to `ctx.get` for the same reason `available()` does: a seam
+      whose init is asynchronous is reachable before its injection callback has
+      fired, and refusing it in that window produced the most confidently wrong
+      sentence in this file — "this profile does not compose ctx.settings" —
+      about a seam the profile composes and the harness's own RPC uses. */
   function need(name) {
-    const s = seam[name];
+    const s = seam[name] || (resolves(name) ? ctx.get(name) : null);
     if (!s) {
       throw new Error(
         'This step needs ctx.' + name + ', which this profile does not compose. ' +
@@ -106,6 +131,38 @@ export function createSys(ctx) {
     }
     return s;
   }
+
+  /**
+   * The namespaces a person may change from the desktop.
+   *
+   * An allow-list, not a deny-list, and the polarity is the point: a plugin
+   * that registers a new namespace tomorrow is read-only here until somebody
+   * decides otherwise, rather than editable by default because nobody thought
+   * to exclude it.
+   *
+   * What is on it, and why each one earned a place:
+   *
+   *   permission        which of the three presets new sessions start on. The
+   *                     deployment currently defaults to `danger-full-access`,
+   *                     the most permissive of the three, and until now there
+   *                     was no way to see that from the desktop, let alone
+   *                     change it.
+   *   agent-presets     the default agent preset. Set to `cordis` here, which
+   *                     fails to mount on this profile — mv-dsh.js works around
+   *                     it per-session with a paragraph of explanation. This is
+   *                     where the actual fix lives.
+   *   llm-pi-ai         model providers. Already written from the browser by
+   *                     the Add-a-model sheet; named here so the in-process
+   *                     path agrees with the RPC path.
+   *   agent-default-model  which model a new session starts on.
+   *   ui-theme          light/dark/system, so the OS and the harness agree.
+   *
+   * Deliberately absent: `shell`, `permission`-adjacent internals, and anything
+   * a plugin registered for itself. Those have owners.
+   */
+  const SETTABLE = new Set([
+    "permission", "agent-presets", "llm-pi-ai", "agent-default-model", "ui-theme",
+  ]);
 
   /** Cap a list the way clip() caps a string: a browser table is not a dump. */
   const MAX_ROWS = 500;
@@ -192,8 +249,28 @@ export function createSys(ctx) {
   }
 
   return {
-    available: () => Object.keys(seam).filter((k) => seam[k]),
-    missing: () => Object.keys(seam).filter((k) => !seam[k]),
+    /* Two sources, and the second one exists because the first lies at boot.
+       `seam[k]` is filled by a `ctx.inject` callback, which fires when the
+       service becomes injectable. `dsh-settings-file` is the ONLY one of these
+       thirteen with an `async *[Service.init]` — it reads a file and builds a
+       chokidar watcher before it publishes — so a probe taken on the next
+       macrotask finds every other seam and misses that one.
+
+       That is not hypothetical: it printed `seams absent (1): settings` for
+       months, an audit read the line, and "Settings needs a real seam" went
+       into a worklist as blocked. The seam was fine; the instrument was early.
+
+       `ctx.get(name)` asks the container directly and does not care whether we
+       have been handed a reference yet, so it answers correctly at any moment.
+       The cached handle is still preferred when present — it is what every
+       wrapper here actually calls — and `ctx.get` is the fallback that stops a
+       not-yet-injected seam being reported as a missing one. */
+    available: () => Object.keys(seam).filter((k) => seam[k] || resolves(k)),
+    missing: () => Object.keys(seam).filter((k) => !seam[k] && !resolves(k)),
+
+    /** Called with a seam's name each time one lands. One listener, which is
+        all the boot report needs; a second caller should take a disposer. */
+    onSeam: (fn) => { onArrive = fn; },
 
     /* ---- who is running right now -------------------------------------
        For a Task Manager that reports rather than invents. Returns plain
@@ -261,11 +338,20 @@ export function createSys(ctx) {
     },
 
     /* ---- the deployment's own settings --------------------------------
-       Read-only here on purpose. `describe()` reports every registered
-       namespace with its current value and whether a change applies live or
-       needs a restart; writing goes through a namespace scope that the
-       owning plugin holds, so a blanket setter from an app would be a way to
-       corrupt another plugin's config with no schema behind it. */
+       `describe()` reports every registered namespace with its current value
+       and whether a change applies live or needs a restart.
+
+       Reads are unrestricted; writes are NOT, and the allow-list below is the
+       reason. The original comment here said writing "goes through a namespace
+       scope that the owning plugin holds, so a blanket setter from an app would
+       be a way to corrupt another plugin's config with no schema behind it" —
+       correct about the danger, wrong about the remedy, because it concluded
+       the wrapper should be read-only and then nothing called it at all.
+
+       The seam does validate against each namespace's registered schema, so a
+       malformed write is rejected. What it cannot judge is whether a desktop
+       app has any business touching a given namespace. That is a decision, and
+       it is made here, once, by name. */
     settings(opts = {}) {
       const svc = need("settings");
       return rows(svc.describe({ redactSecrets: opts.redactSecrets !== false })).map((d) => ({
@@ -275,7 +361,90 @@ export function createSys(ctx) {
         revision: d.revision,
         /* Present but never the value — `set` says whether a secret exists. */
         secrets: (d.secrets || []).map((s) => ({ path: s.path, set: !!s.set })),
+        /* So a UI can grey out what it must not offer, rather than offering it
+           and discovering the refusal on submit. */
+        writable: SETTABLE.has(d.ns),
       }));
+    },
+
+    /**
+     * Change one namespace.
+     *
+     * `expectedRevision` is passed through and not optional in practice: two
+     * desktops open on the same deployment is the ordinary case, not the
+     * exotic one, and without it the second write silently wins over a value
+     * the first person is still looking at.
+     *
+     * @param ns    a namespace from SETTABLE
+     * @param ops   [{op:'set'|'unset', path:[...], value?}]
+     * @param rev   the revision `settings()` reported for that namespace
+     */
+    async settingsWrite(ns, ops, rev) {
+      const svc = need("settings");
+      if (!SETTABLE.has(ns)) {
+        throw new Error(
+          'The desktop does not change "' + ns + '". It may change: ' +
+          [...SETTABLE].join(", ") + ".",
+        );
+      }
+      if (!Array.isArray(ops) || !ops.length) throw new Error("Nothing to change.");
+      for (const op of ops) {
+        if (op.op !== "set" && op.op !== "unset") throw new Error('Each op must be "set" or "unset".');
+        if (!Array.isArray(op.path) || !op.path.length) throw new Error("Each op needs a path.");
+      }
+      /* `mutate(ns, ops, expectedRevision)` — three positional arguments on the
+         provider. Not `scope(ns).mutate({...})`: `register()` returns a scope
+         and only its OWNER holds one, which a desktop app is not.
+
+         `mutate` rather than `update` is the right path for exactly our case,
+         and the .d.ts says why: ops "are applied to the section as it stands
+         when the write reaches the front of the queue, so a caller never has to
+         restate fields it did not touch — and, crucially, cannot delete fields
+         it never saw. This is the write path for any caller holding a redacted
+         view." Every caller here holds a redacted view, because secrets are
+         always redacted on the way out. */
+      try {
+        await svc.mutate(ns, ops, rev);
+      } catch (e) {
+        /* SETTINGS_CONFLICT means somebody else changed this while the form was
+           open. Say that, rather than the seam's revision arithmetic. */
+        if (e && e.code === "SETTINGS_CONFLICT") {
+          throw new Error("Someone changed this setting while you had it open. Reopen it and try again.");
+        }
+        throw e;
+      }
+      return { ns, ops: ops.length };
+    },
+
+    /* ---- what a session is allowed to do -------------------------------
+       Asked of the seam rather than hardcoded. The three presets in this
+       deployment come from a table in the profile patch, and a fourth added
+       there tomorrow should appear here without anyone editing a list in a
+       browser — which is exactly the mistake the invented marketplace
+       catalogue made.
+
+       `sandbox` and `approval` are the whole of a preset: what the filesystem
+       fence is, and whether a person is asked before a tool runs. Two knobs,
+       and worth showing both, because "danger-full-access" names the first and
+       says nothing about the second — it is the one that also turns the asking
+       off. */
+    permissionPresets() {
+      const svc = need("permissionPresets");
+      const names = svc.names || [];
+      return {
+        current: svc.defaultPreset,
+        presets: names.map((name) => {
+          let spec = {};
+          try { spec = svc.resolve(name) || {}; } catch { spec = {}; }
+          return {
+            name,
+            label: spec.name || name,
+            description: spec.description || "",
+            sandbox: spec.sandbox || null,
+            approval: spec.approval || null,
+          };
+        }),
+      };
     },
 
     /* ---- skills the agent could use ------------------------------------

@@ -254,6 +254,14 @@ export function apply(ctx, raw = {}) {
     "storage", "storageDomain", "attachments", "spillStore", "workspaceRegistry",
     "codeRuntime", "llm", "tools", "sessions", "systemPrompt",
     "settings", "credentials", "tokenMeter", "webServer",
+    /* Added late, and the omission mattered: `sessionProjections` is a seam this
+       plugin CALLS on every token read (sys.js), and it was missing from the one
+       surface that answers "what can this deployment do" — so the probe could
+       not report a capability we actively depend on. `sessionQuery` is the
+       search seam, distinct from `sessions` (append) and `sessionProjections`
+       (fold); conflating the three is what put "search past sessions" in a
+       worklist under the wrong name. */
+    "sessionProjections", "sessionQuery",
   ];
 
   /**
@@ -404,7 +412,32 @@ export function apply(ctx, raw = {}) {
     const have = os.sys.available();
     const miss = os.sys.missing();
     console.log("[magna-os] seams reachable (" + have.length + "): " + have.join(", "));
-    if (miss.length) console.log("[magna-os] seams absent (" + miss.length + "): " + miss.join(", "));
+    if (!miss.length) return;
+
+    /* Say "not yet", not "absent".
+       This line reported `seams absent (1): settings` at every boot for months.
+       An audit read it, wrote down that the settings seam does not resolve, and
+       a Settings app went into a worklist as BLOCKED — while the harness's own
+       RPC was reading and writing that very seam through `ctx.get("settings")`.
+       Nothing was broken except this sentence.
+       The cause: `dsh-settings-file` is the only one of the thirteen with an
+       `async *[Service.init]` — it reads a file and builds a watcher before it
+       publishes — so it is simply not in the container one macrotask after
+       apply(). Any probe here is early, and no delay is the right delay.
+       So the line states what it can honestly claim at this instant, and the
+       correction below prints when the seam actually lands. */
+    const pending = new Set(miss);
+    console.log(
+      "[magna-os] seams not up yet (" + miss.length + "): " + miss.join(", ") +
+      " — some initialise asynchronously; watching",
+    );
+    os.sys.onSeam((name) => {
+      if (!pending.delete(name)) return;
+      console.log(
+        "[magna-os] seam ready: " + name +
+        (pending.size ? " (" + pending.size + " still waiting)" : " — all seams up"),
+      );
+    });
   }, 0);
   os.observe({ appId: "os", verb: "open", target: config.mount, actor: "system", summary: "MagnaVERSE OS mounted" });
 }

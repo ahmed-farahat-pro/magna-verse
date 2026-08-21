@@ -8,8 +8,17 @@ import { dirname, resolve } from "node:path";
  * rows with invented runtimes and an invented "AI spend SAR 12.40" stat card.
  * Every figure on that screen was a string literal in the page. This one has
  * no literals in it at all: the rows come from `ctx.agents` and the numbers
- * from `ctx.tokenMeter`, so an empty table means nothing is running rather
- * than meaning the mock was not wired up.
+ * from `ctx.sessionProjections`, so an empty table means nothing is running
+ * rather than meaning the mock was not wired up.
+ *
+ * That attribution used to read `ctx.tokenMeter`, and it was wrong — which is
+ * worth leaving a note about, because a comment naming the wrong source is how
+ * an audit concludes a seam is in use when nothing calls it. `tokenMeter.
+ * measure()` returns a context-occupancy surface (`{surfaceTokens,
+ * surfaceDeltaTokens, totalTokens, nodes}`), not the per-bucket counts this
+ * screen shows. Those live on the projection, under `values.tokenUsage`, and
+ * `os.sys.tokens()` reads them there. `ctx.tokenMeter` is injected by the OS
+ * and called zero times.
  *
  * It ships as a plugin rather than as an edit to the Console for two reasons.
  * The Console is already the largest file in the repo and this would grow it

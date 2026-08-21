@@ -95,6 +95,29 @@ export function mount(host, root) {
   };
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 
+  /**
+   * A session's title.
+   *
+   * `SessionSummary` has no `title` field — this read `s.title` and so every
+   * row in this list has always said "Untitled session", including for sessions
+   * the harness had perfectly good titles for. The title is a session
+   * PROJECTION: a fold over the log that `session-title-first-prompt-llm`
+   * computes from the opening prompt, delivered under `projections.values`.
+   *
+   * The fallbacks are ordered by how much they tell you: a real title, then the
+   * working directory's last segment (which is usually the project you were in),
+   * then nothing worth pretending about.
+   */
+  function titleOf(s) {
+    const t = s.projections && s.projections.values && s.projections.values.title;
+    if (t) return t;
+    if (s.cwd) {
+      const leaf = String(s.cwd).replace(/\/+$/, "").split("/").pop();
+      if (leaf) return leaf;
+    }
+    return "Untitled session";
+  }
+
   async function loadSessions() {
     const v = await rpc("session.list", {});
     const items = v.items || [];
@@ -109,7 +132,7 @@ export function mount(host, root) {
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.id = id;
-      b.appendChild(el("span", "ttl", s.title || "Untitled session"));
+      b.appendChild(el("span", "ttl", titleOf(s)));
       b.appendChild(el("span", "sub", String(id).slice(8, 16)));
       b.addEventListener("click", () => open(id));
       list.appendChild(b);
