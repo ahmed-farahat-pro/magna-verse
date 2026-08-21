@@ -38,6 +38,22 @@ export function mount(host, root) {
 [data-mv-app="trajectory"] .tj-list button[aria-current="true"]{background:var(--glass-3, rgba(255,255,255,.09));color:var(--tx)}
 [data-mv-app="trajectory"] .tj-list .ttl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-mv-app="trajectory"] .tj-list .sub{display:block;font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin-top:2px}
+/* ---- search over every past session ---- */
+[data-mv-app="trajectory"] .tj-find{padding:8px 10px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="trajectory"] .tj-find input{width:100%;font:inherit;font-size:12px;padding:6px 9px;
+  border-radius:7px;background:var(--glass, rgba(0,0,0,.22));color:var(--tx, #fff);
+  border:1px solid var(--glass-line-2, rgba(255,255,255,.16))}
+[data-mv-app="trajectory"] .tj-find input:focus{outline:0;border-color:var(--accent, #4C86FF)}
+/* The matched text, shown under the title. Wraps to three lines, because a
+   snippet cut to one line usually cuts away the word you searched for. */
+[data-mv-app="trajectory"] .tj-list .snip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;font-size:11px;line-height:1.45;color:var(--tx-3, #9aa1ad);margin-top:4px;white-space:normal}
+[data-mv-app="trajectory"] .tj-list .snip mark{background:var(--accent-dim, rgba(76,134,255,.22));
+  color:var(--tx, #fff);border-radius:3px;padding:0 2px}
+[data-mv-app="trajectory"] .tj-note{padding:12px;font-size:11.5px;line-height:1.55;color:var(--tx-3, #9aa1ad)}
+[data-mv-app="trajectory"] .tj-note code{font-family:var(--mono);font-size:10.5px;
+  background:var(--glass-2, rgba(255,255,255,.06));padding:1px 4px;border-radius:4px}
+[data-mv-app="trajectory"] .tj-note b{color:var(--tx, #fff);font-weight:640}
 [data-mv-app="trajectory"] .tj-main{flex:1;display:flex;flex-direction:column;min-width:0}
 [data-mv-app="trajectory"] .tj-head{padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:10px;
       align-items:center;flex-wrap:wrap}
@@ -67,7 +83,11 @@ export function mount(host, root) {
 
   const side = document.createElement("div");
   side.className = "tj-side";
-  side.innerHTML = '<h4>Sessions</h4><div class="tj-list" id="tjList"></div>';
+  side.innerHTML =
+    '<h4>Sessions</h4>' +
+    '<div class="tj-find"><input type="search" id="tjQ" placeholder="Search every session…" ' +
+      'aria-label="Search every session" spellcheck="false"></div>' +
+    '<div class="tj-list" id="tjList"></div>';
   const main = document.createElement("div");
   main.className = "tj-main";
   main.innerHTML =
@@ -94,6 +114,10 @@ export function mount(host, root) {
     return Math.round(s / 86400) + "d";
   };
   const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
+  /* Only for the two places that must build markup as a string — the disabled
+     notice and the highlighted snippet. Everything else uses textContent. */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /**
    * A session's title.
@@ -118,9 +142,106 @@ export function mount(host, root) {
     return "Untitled session";
   }
 
+  /* ---- searching every past session --------------------------------------
+
+     `session.search` is a ready-made harness RPC — it is not the `sessionQuery`
+     seam called directly, and that is deliberate: the RPC intersects hits
+     against the sessions this caller may actually list, so authorization is
+     already applied. Reaching the seam from the OS plugin would mean
+     reimplementing that filter, and getting it wrong would mean one person
+     searching another's history.
+
+     It is exact search, not embeddings: what you typed is what is matched. That
+     is explainable, needs no model, and is the right first move before anything
+     vector-shaped — you can always tell WHY a session came back.
+
+     Two limits worth knowing rather than hiding: at most 20 sessions come back,
+     and `hasMore` is the only continuation signal (the cursor is not on the
+     wire). So "20 results" means "refine the query", and the UI says so. */
+
+  /** The last `session.list` result, so a search hit — which carries only an
+      id and a snippet — can be shown with the title the list already knows.
+      Declared here rather than beside loadSessions: runSearch reads it, and a
+      `let` used above its declaration works only until someone calls the
+      function earlier. */
+  let sessionCache = [];
+
+  /** Wrap the matched words so the eye lands on why this session came back. */
+  function mark(snippet, query) {
+    const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+    const div = document.createElement("div");
+    div.textContent = snippet;
+    let html = div.innerHTML;
+    for (const w of words) {
+      const safe = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      html = html.replace(new RegExp("(" + safe + ")", "gi"), "<mark>$1</mark>");
+    }
+    return html;
+  }
+
+  async function runSearch(q) {
+    const list = $("tjList");
+    if (!q.trim()) { loadSessions(); return; }
+    list.innerHTML = '<p class="tj-note">Searching&hellip;</p>';
+
+    let v;
+    try {
+      v = await rpc("session.search", { query: q });
+    } catch (e) {
+      /* The one refusal worth translating. The sqlite index ships disabled
+         (`:memory:` with `openAt:'never'`), so on a deployment that never
+         enabled it this is not "no results" — it is "nothing was ever
+         indexed", and showing an empty list would read as "you have no
+         history". */
+      const disabled = /SESSION_QUERY_SEARCH_DISABLED|does not mount|session search is unavailable/i
+        .test(e.message || "");
+      list.innerHTML = disabled
+        ? '<p class="tj-note"><b>Search is not enabled on this deployment.</b> ' +
+          'Session content is only indexed when the profile asks for it. Add to ' +
+          '<code>cordis.patch.yml</code>:<br><br>' +
+          '<code>- id: session-query-sqlite<br>&nbsp;&nbsp;config:<br>' +
+          '&nbsp;&nbsp;&nbsp;&nbsp;path: …<br>&nbsp;&nbsp;&nbsp;&nbsp;openAt: first-search</code>' +
+          '<br><br>Titles and the session list work without it.</p>'
+        : '<p class="tj-note">' + esc(e.message) + '</p>';
+      return;
+    }
+
+    const items = v.items || [];
+    if (!items.length) {
+      list.innerHTML = '<p class="tj-note">Nothing matched &ldquo;' + esc(q) + '&rdquo;.</p>';
+      return;
+    }
+
+    /* Search returns ids and snippets only. Titles come from the list we
+       already hold, so a hit reads as a session rather than as a uuid. */
+    const known = new Map((sessionCache || []).map((s) => [s.id || s.sessionId, s]));
+    list.innerHTML = "";
+    for (const hit of items) {
+      const s = known.get(hit.sessionId);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.id = hit.sessionId;
+      b.appendChild(el("span", "ttl", s ? titleOf(s) : "Session"));
+      b.appendChild(el("span", "sub", String(hit.sessionId).slice(8, 16)));
+      const sn = el("span", "snip");
+      sn.innerHTML = mark(hit.snippet || "", q);
+      b.appendChild(sn);
+      b.addEventListener("click", () => open(hit.sessionId));
+      list.appendChild(b);
+    }
+    if (v.hasMore) {
+      const more = el("p", "tj-note",
+        "Showing the first " + items.length + ". Narrow the search to see the rest.");
+      list.appendChild(more);
+    }
+  }
+
   async function loadSessions() {
     const v = await rpc("session.list", {});
     const items = v.items || [];
+    /* Kept so a search hit — which carries only an id and a snippet — can be
+       rendered with the same title the list shows. */
+    sessionCache = items;
     const list = $("tjList");
     list.innerHTML = "";
     if (!items.length) {
@@ -224,6 +345,28 @@ export function mount(host, root) {
     if (!document.body.contains(root)) { clearInterval(timer); return; }
     if (current) open(current).catch(() => {});
   }, 4000);
+
+  /* Debounced, because `session.search` walks an index and a keystroke is not
+     a question. 260ms is long enough that typing "workflow" is one search
+     rather than eight, and short enough that it still feels like typing. */
+  let findTimer = null;
+  const q = side.querySelector("#tjQ");
+  q.addEventListener("input", () => {
+    clearTimeout(findTimer);
+    const text = q.value;
+    findTimer = setTimeout(() => runSearch(text).catch((e) => {
+      $("tjList").innerHTML = '<p class="tj-note">' + esc(e.message) + "</p>";
+    }), 260);
+  });
+  q.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !q.value) return;
+    /* Clearing returns to the full list rather than leaving stale hits with an
+       empty box above them, which reads as "these are all your sessions". */
+    e.stopPropagation();
+    q.value = "";
+    clearTimeout(findTimer);
+    loadSessions().catch(() => {});
+  });
 
   loadSessions().catch((e) => {
     main.querySelector("#tjBody").appendChild(el("p", "tj-empty", "Could not load sessions: " + e.message));
