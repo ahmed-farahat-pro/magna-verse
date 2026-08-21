@@ -451,6 +451,52 @@
     },
   };
 
+  /* ---- which models read pictures -----------------------------------------
+     Asked once per page and cached. 276 of this deployment's OpenRouter models
+     alone need answering, and the answer does not change while the page is
+     open — a provider's declared modalities are static.
+
+     The picker needs this because `llm.models` strips `inputModalities` on the
+     wire, so a menu of 320 rows gave no way to tell which of them could read a
+     screenshot. On this deployment 158 of 276 OpenRouter models can and 118
+     cannot, and that is not guessable from the name. */
+  var visionCache = null;
+
+  function visionMap() {
+    if (visionCache) return visionCache;
+    var pairs = [];
+    (MVDsh.groups || []).forEach(function (g) {
+      (g.models || []).forEach(function (m) { pairs.push({ provider: g.id, model: m.id }); });
+    });
+    if (!pairs.length) return Promise.resolve({});
+    visionCache = fetch("/desktop/__os/modalities", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ models: pairs }),
+    }).then(function (r) { return r.ok ? r.json() : { models: [] }; })
+      .then(function (v) {
+        var map = {};
+        (v.models || []).forEach(function (m) { map[m.provider + "/" + m.model] = m.image; });
+        return map;
+      })
+      /* A failure here must not break the picker. Unbadged rows are the
+         pre-existing behaviour; an exception would empty the menu. */
+      .catch(function () { return {}; });
+    return visionCache;
+  }
+
+  function paintVision(pop) {
+    visionMap().then(function (map) {
+      var marks = pop.querySelectorAll(".eye[data-key]");
+      for (var i = 0; i < marks.length; i++) {
+        /* Strictly true. `null` is unknown and stays unbadged — the harness
+           distinguishes "declares no image support" from "declares nothing",
+           and so must anything rendering it. */
+        marks[i].hidden = map[marks[i].getAttribute("data-key")] !== true;
+      }
+    });
+  }
+
   /* ---- the model picker --------------------------------------------------
      Injected into the Console's own menubar rather than shipped inside the
      976 KB file, so the Console keeps its single chat edit and the harness
@@ -538,6 +584,13 @@
         "border:1px solid currentColor;white-space:nowrap;flex:none}" +
       "#mvPop .res[data-local='true']{color:var(--private,#3FCF95)}" +
       "#mvPop .res[data-local='false']{color:var(--public,#E0A33C)}" +
+      /* Quieter than residency deliberately. Where a prompt goes is the fact
+         this product exists to make legible; whether a model reads pictures is
+         a capability, and should not compete with it. */
+      "#mvPop .eye{font-size:9.5px;letter-spacing:.02em;padding:2px 6px;border-radius:999px;" +
+        "white-space:nowrap;flex:none;color:var(--tx-3,#8B93A1);" +
+        "background:var(--glass-3,rgba(255,255,255,.07))}" +
+      "#mvPop .eye[hidden]{display:none}" +
       "#mvPop .foot{padding:8px 10px 6px;margin-top:4px;font-size:10.5px;line-height:1.5;" +
         "color:var(--tx-4,#75757d);border-top:1px solid var(--glass-line,rgba(255,255,255,.085))}" +
       /* Pinned to the bottom, for the same reason the filter is pinned to the
@@ -1063,13 +1116,26 @@
         res.setAttribute("data-local", String(local));
         res.textContent = local ? "this machine" : "leaves machine";
 
-        row.appendChild(tick); row.appendChild(nm); row.appendChild(res);
+        /* Vision. Filled in asynchronously by `paintVision()` once
+           `__os/modalities` answers, because 320 models is one round trip and
+           blocking the picker on it would make opening the menu feel broken.
+           Only models that DO read images are marked: badging 118 rows "text
+           only" is noise, and unknown must not read as a refusal. */
+        var eye = document.createElement("span");
+        eye.className = "eye";
+        eye.setAttribute("data-key", g.id + "/" + m.id);
+        eye.hidden = true;
+        eye.title = "Reads images as well as text";
+        eye.textContent = "sees";
+
+        row.appendChild(tick); row.appendChild(nm); row.appendChild(eye); row.appendChild(res);
         row.addEventListener("click", function () {
           MVDsh.setModel(row.dataset.provider, row.dataset.model, row.dataset.label)
             .then(function () { paint(); close(); });
         });
         pop.appendChild(row);
       });
+      paintVision(pop);
     });
 
     /* A filter, but only past the point where scanning stops working. Below

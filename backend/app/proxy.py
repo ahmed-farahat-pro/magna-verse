@@ -96,12 +96,18 @@ def _to_harness(headers: Iterable[tuple[str, str]], harness_url: str) -> dict[st
 #:   __os/state         the registry's own journal
 #:   __os/market        installing runs `dsh plugin add`
 #:   __os/capabilities  which harness seams resolved
+#:   __os/modalities    which models read images -- `llm.models` strips
+#:                      `inputModalities` on the wire, so the only place that
+#:                      can answer is the process holding the composed seam
 #:   hook/              inbound webhooks into an app that declared ingress
 #:
 #: Everything else under the mount is answered here, in Python. The list is
 #: explicit rather than a pattern so that adding a Python route never
 #: accidentally forwards it, and adding a harness route is a visible decision.
-HARNESS_PATHS = ("__os/invoke", "__os/apps", "__os/state", "__os/market", "__os/capabilities")
+HARNESS_PATHS = (
+    "__os/invoke", "__os/apps", "__os/state", "__os/market",
+    "__os/capabilities", "__os/modalities",
+)
 HARNESS_PREFIXES = ("__os/market/", "hook/")
 
 

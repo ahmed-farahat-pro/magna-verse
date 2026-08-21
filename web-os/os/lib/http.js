@@ -282,6 +282,26 @@ export function createDesktopHandler(opts) {
       return;
     }
 
+    /* ---- which models can read a picture --------------------------------
+       Served HERE rather than by the front door, unlike `__os/local-models`,
+       because the answer only exists in this process: `llm.models` strips
+       `inputModalities` before it leaves, and `resolveModelInfo` is an
+       in-process call on the composed seam. FastAPI cannot reach it at all.
+
+       POST, and therefore ABOVE the GET-only guard below — the request is a
+       list of provider/model pairs, 276 of them for OpenRouter alone, which is
+       well past what belongs in a query string. Placed after that guard, as it
+       first was, every call answered 405. */
+    if (rel === "__os/modalities") {
+      if (req.method !== "POST") { res.writeHead(405, { allow: "POST" }); res.end(); return; }
+      let body;
+      try { body = JSON.parse(await readBody(req)); }
+      catch { sendJson(res, 400, { error: "invalid JSON" }); return; }
+      try { sendJson(res, 200, await os.sys.modalities(body.models || [])); }
+      catch (e) { sendJson(res, 400, { error: e.message }); }
+      return;
+    }
+
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD" });
       res.end();
