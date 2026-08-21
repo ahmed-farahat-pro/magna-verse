@@ -992,9 +992,15 @@
 
     /* Bring your own, and the residency line, in one bar pinned to the bottom.
        Both were plain children before, which put them below 319 rows of models
-       — present, correct, and unreachable. */
-    var bar = document.createElement("div");
-    bar.id = "mvAdd";
+       — present, correct, and unreachable.
+
+       NOT named `bar`. This function already has `var bar = getElementById(
+       "menubar")` at the top, and `var` is function-scoped — so calling this
+       one `bar` reassigned the menubar reference, and the last lines of this
+       function then inserted the whole picker INTO this footer, inside its own
+       hidden popover. The picker disappeared from the menu bar entirely. */
+    var addBar = document.createElement("div");
+    addBar.id = "mvAdd";
 
     var add = document.createElement("button");
     add.type = "button";
@@ -1008,15 +1014,15 @@
       close();
       openAddModel(function () { injectPicker(MVDsh.groups); });
     });
-    bar.appendChild(add);
+    addBar.appendChild(add);
 
     var foot = document.createElement("p");
     foot.className = "foot";
     foot.textContent = localCount === total
       ? "All " + total + " models run on this machine. Nothing leaves."
       : localCount + " of " + total + " run on this machine; the rest send your prompt to a vendor.";
-    bar.appendChild(foot);
-    pop.appendChild(bar);
+    addBar.appendChild(foot);
+    pop.appendChild(addBar);
 
     function paint() {
       var local = isLocal(MVDsh.model.provider);
