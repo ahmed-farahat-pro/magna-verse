@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain renderers — five libraries, one graph</title>
+<!--
+  Five graph libraries, each drawing the SAME Magna brain graph.
+
+  Why one dataset: a comparison where each library shows its own demo data is a
+  comparison of demo data. Everything below renders `BRAIN`, defined once, so
+  what differs on screen is the library and nothing else.
+
+  Every library here is the real thing, served from web-os/vendor/graph. Nothing
+  is loaded from a CDN — the desktop is meant to run with no egress, and a
+  renderer that phones out would break that on the one screen whose whole job is
+  to show what stays local.
+-->
+<link rel="stylesheet" href="../vendor/graph/xyflow.css">
+<style>
+  :root{
+    --bg:#0b0f11; --panel:#141a1d; --sunk:#1b2226; --line:#262f34; --line2:#333f45;
+    --tx:#eaf0f2; --tx2:#b3c0c6; --tx3:#87959c; --tx4:#5f6e75;
+    --sig:#3fd3b6; --warn:#e0a355; --bad:#ef8080;
+    --k-project:#3fd3b6; --k-doc:#8f8ff0; --k-decision:#e0a355;
+    --k-person:#ef8080; --k-org:#5cc98c; --k-standard:#e8d35c; --k-email:#f08fd0;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme:light){
+    :root:not([data-theme="dark"]){
+      --bg:#f6f4f0; --panel:#fff; --sunk:#ecebe6; --line:#dcdad3; --line2:#c5c3ba;
+      --tx:#12171a; --tx2:#3b464c; --tx3:#66757d; --tx4:#93a1a8;
+      --sig:#0d7d6b; --warn:#b06a12; --bad:#a93a3a;
+      --k-project:#0d7d6b; --k-doc:#5b5bd6; --k-decision:#b06a12;
+      --k-person:#a93a3a; --k-org:#2f7d51; --k-standard:#8a7a12; --k-email:#b4479a;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--ui);
+    display:flex;flex-direction:column;overflow:hidden}
+  header{flex:none;padding:14px 20px 0;border-bottom:1px solid var(--line)}
+  .top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  h1{margin:0;font-size:19px;font-weight:750;letter-spacing:-.02em}
+  .sub{font-size:12.5px;color:var(--tx3);font-family:var(--mono)}
+  .sp{flex:1}
+  nav{display:flex;gap:3px;flex-wrap:wrap}
+  nav button{font:inherit;font-size:13px;padding:9px 15px;border:0;border-radius:9px 9px 0 0;
+    background:transparent;color:var(--tx3);cursor:pointer;border-bottom:2px solid transparent}
+  nav button[aria-selected="true"]{color:var(--tx);background:var(--panel);
+    border-bottom-color:var(--sig)}
+  nav button:hover{color:var(--tx)}
+  main{flex:1;position:relative;min-height:0;background:var(--panel)}
+  .pane{position:absolute;inset:0;display:none;flex-direction:column}
+  .pane.on{display:flex}
+  .bar{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:11px 16px;
+    border-bottom:1px solid var(--line);font-size:12.5px;color:var(--tx3)}
+  .bar button{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:7px;cursor:pointer;
+    border:1px solid var(--line2);background:var(--sunk);color:var(--tx)}
+  .bar button:hover{border-color:var(--sig)}
+  .bar button.on{background:var(--sig);border-color:var(--sig);color:#04231d}
+  .bar .tag{font-family:var(--mono);font-size:11px;color:var(--tx4)}
+  .stage{flex:1;position:relative;min-height:0}
+  .stage > div{position:absolute;inset:0}
+  .foot{flex:none;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;
+    color:var(--tx2);font-family:var(--mono);min-height:38px;line-height:1.5}
+  .foot b{color:var(--tx)}
+  .warn{color:var(--warn)}
+  .bad{color:var(--bad)}
+  .legend{display:flex;gap:11px;flex-wrap:wrap;font-size:11px;font-family:var(--mono);color:var(--tx3)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:4px}
+  .err{padding:26px;color:var(--bad);font-family:var(--mono);font-size:13px;line-height:1.7}
+  /* React Flow needs its host sized and themed */
+  .rf-wrap{background:var(--panel)}
+  .react-flow__node{font-family:var(--ui)}
+  .rf-card{background:var(--sunk);border:1px solid var(--line2);border-radius:9px;
+    padding:9px 11px;width:186px;color:var(--tx);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .rf-card .t{font-family:var(--mono);font-size:11px;font-weight:700;margin-bottom:4px;
+    display:flex;justify-content:space-between;gap:8px}
+  .rf-card .s{font-size:10.5px;color:var(--tx3);line-height:1.45}
+  .rf-card .v{font-family:var(--mono);font-size:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <h1>Brain renderers</h1>
+    <span class="sub" id="ds">one graph · five libraries</span>
+    <span class="sp"></span>
+    <span class="sub">all local · no CDN</span>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-t="fg3" aria-selected="true">3D Force-Graph</button>
+    <button role="tab" data-t="cy"  aria-selected="false">Cytoscape.js</button>
+    <button role="tab" data-t="g6"  aria-selected="false">AntV G6</button>
+    <button role="tab" data-t="rf"  aria-selected="false">React Flow</button>
+    <button role="tab" data-t="vj"  aria-selected="false">vis-network</button>
+  </nav>
+</header>
+
+<main>
+  <section class="pane on" data-p="fg3">
+    <div class="bar">
+      <button id="fg-links" class="on">Links</button>
+      <button id="fg-labels">Labels</button>
+      <button id="fg-scale">Scale by degree</button>
+      <button id="fg-fit">Fit</button>
+      <span class="sp"></span><span class="tag">three.js · WebGL · drag to orbit</span>
+    </div>
+    <div class="stage"><div id="fg3"></div></div>
+    <div class="foot" id="fg-out">Drag to orbit, scroll to zoom, click a node to focus it.</div>
+  </section>
+
+  <section class="pane" data-p="cy">
+    <div class="bar">
+      <button class="cy-l on" data-l="fcose">fcose</button>
+      <button class="cy-l" data-l="breadthfirst">Hierarchy</button>
+      <button class="cy-l" data-l="concentric">Concentric</button>
+      <button class="cy-l" data-l="circle">Circle</button>
+      <button id="cy-path">Shortest path</button>
+      <button id="cy-bet">Centrality</button>
+      <span class="sp"></span><span class="tag">real layouts · real graph algorithms</span>
+    </div>
+    <div class="stage"><div id="cy"></div></div>
+    <div class="foot" id="cy-out">Click a node to expand its neighbourhood.</div>
+  </section>
+
+  <section class="pane" data-p="g6">
+    <div class="bar">
+      <button id="g6-force" class="on">Force</button>
+      <button id="g6-radial">Radial</button>
+      <button id="g6-big">Load 3,000 nodes</button>
+      <span class="sp"></span><span class="tag" id="g6-perf">WebGL renderer</span>
+    </div>
+    <div class="stage"><div id="g6"></div></div>
+    <div class="foot" id="g6-out">G6 v5. The Load button swaps in a synthetic 3,000-node graph to show the scale difference.</div>
+  </section>
+
+  <section class="pane" data-p="rf">
+    <div class="bar">
+      <span class="tag">nodes are DOM — each carries its citation, snippet and score</span>
+    </div>
+    <div class="stage"><div id="rf" class="rf-wrap"></div></div>
+    <div class="foot" id="rf-out">Drag nodes and pan. Every node is a real DOM card, which is the whole point of this one.</div>
+  </section>
+
+  <section class="pane" data-p="vj">
+    <div class="bar">
+      <button id="vj-phys" class="on">Physics</button>
+      <button id="vj-hier">Hierarchical</button>
+      <span class="sp"></span><span class="tag">barnes-hut · drag a node and watch it settle</span>
+    </div>
+    <div class="stage"><div id="vj"></div></div>
+    <div class="foot" id="vj-out">vis-network with default physics.</div>
+  </section>
+</main>
+
+<script src="../vendor/graph/cytoscape.min.js"></script>
+<script src="../vendor/graph/layout-base.js"></script>
+<script src="../vendor/graph/cose-base.js"></script>
+<script src="../vendor/graph/cytoscape-fcose.js"></script>
+<script src="../vendor/graph/3d-force-graph.min.js"></script>
+<script type="module">
+  /* three.js ships ESM only from r150 onward — there is no UMD build any more,
+     so it cannot be loaded with a plain <script> and there is no window.THREE.
+     3d-force-graph bundles its own copy for the core rendering, which is why the
+     graph draws without this; what needs a global is CUSTOM node geometry, and
+     the sprite labels below are exactly that.
+
+     Loaded as a module and published on window, with the label control disabled
+     until it lands. A module is deferred by definition, so a button that assumed
+     it was ready would throw on the fastest click. */
+  import * as THREE from "../vendor/graph/three.module.min.js";
+  window.THREE = THREE;
+  window.dispatchEvent(new CustomEvent("three:ready"));
+</script>
+<script src="../vendor/graph/g6.min.js"></script>
+<script src="../vendor/graph/vis-network.min.js"></script>
+<script src="../vendor/graph/react.production.min.js"></script>
+<script src="../vendor/graph/react-dom.production.min.js"></script>
+<script>
+  /* React Flow's UMD build was compiled against the automatic JSX transform, so
+     it looks for a `jsxRuntime` global holding {jsx, jsxs, Fragment}. React 18's
+     own UMD bundle does not ship one — it predates that transform being the
+     default — so the library loads and then throws "reading 'jsx'" the moment it
+     renders.
+
+     The shim is genuinely three lines because that is all jsx-runtime is: a
+     thin wrapper over createElement where `key` is passed separately instead of
+     living in props. This is worth knowing before choosing React Flow — it is
+     the only library here that does not simply drop into a page with no build
+     step, and that matters because the Console has no bundler. */
+  (function () {
+    var R = window.React;
+    if (!R || window.jsxRuntime) return;
+    var make = function (type, config, key) {
+      return key === undefined ? R.createElement(type, config)
+                               : R.createElement(type, Object.assign({}, config, { key: key }));
+    };
+    window.jsxRuntime = { jsx: make, jsxs: make, Fragment: R.Fragment };
+  })();
+</script>
+<script src="../vendor/graph/xyflow-react.umd.js"></script>
+
+<script src="brain-data.js"></script>
+<script src="brain-demos.js"></script>
+</body>
+</html>
