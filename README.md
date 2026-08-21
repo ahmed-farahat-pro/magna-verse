@@ -120,7 +120,7 @@ Run the database once and the OS picks it up on the next start — it reads `.en
 from the repository itself, so the command above does not change:
 
 ```bash
-bash scripts/db-up.sh
+bash harness/scripts/db-up.sh
 ```
 
 The Console's own boot screen is the sign-in surface. There is no separate login

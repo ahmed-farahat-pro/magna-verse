@@ -736,6 +736,7 @@ body.holo #edgeGlow{opacity:1;animation:holoBreathe 7s ease-in-out infinite}
 /* per-app tile colours — transparent glass, colour only as accent */
 .g-chat{--tile:#F0353C;background:rgba(240,53,60,.12);border:1px solid rgba(240,53,60,.25)}
 .g-brain{--tile:#43E0A6;background:rgba(67,224,166,.12);border:1px solid rgba(67,224,166,.25)}
+.g-help{--tile:#FFC24B;background:rgba(255,194,75,.12);border:1px solid rgba(255,194,75,.25)}
 .g-code{--tile:#7C6BFF;background:rgba(124,107,255,.12);border:1px solid rgba(124,107,255,.25)}
 .g-browser{--tile:#2CC5D8;background:rgba(44,197,216,.12);border:1px solid rgba(44,197,216,.25)}
 .g-agents{--tile:#5B94FF;background:rgba(91,148,255,.12);border:1px solid rgba(91,148,255,.25)}
@@ -895,6 +896,78 @@ body.dock-left #quickPanel{left:100px}
   background:var(--glass-3);border:1px solid var(--glass-line);padding:4px 9px;border-radius:7px;font-size:11.5px;
   color:var(--tx);box-shadow:var(--shadow-sm);opacity:0;pointer-events:none;transition:opacity .12s}
 @media (hover:hover){ .dk:hover .dk-tip{opacity:1} }
+
+/* ---- Primary apps ---------------------------------------------------------
+   The five apps a new person should reach for first (see PRIMARY in the script)
+   are marked three ways, in descending order of how much they interrupt:
+
+     a ring       — permanent, so they read as a group
+     a two-line tip — the app's PURPOSE, which the icon cannot convey
+     a beckon     — only until the app has been opened once, then never again
+
+   Only the beckon moves, and it is the only one that retires itself. Guidance
+   that keeps pulsing after you have learned it stops being guidance. */
+.dk.dk-key{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#0EA5B7) 52%,transparent),
+  0 6px 18px rgba(0,0,0,.28)}
+.dk.dk-key .ico{stroke-width:2.05}
+.dicon-key .tile{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#0EA5B7) 42%,transparent),
+  0 10px 24px rgba(0,0,0,.30)}
+.dk-tip.two{display:grid;gap:2px;text-align:center;white-space:normal;
+  width:max-content;max-width:212px;padding:6px 10px;line-height:1.35}
+.dk-tip.two b{font-weight:600;font-size:11.5px;color:var(--tx,#fff)}
+.dk-tip.two span{font-size:11px;color:var(--tx-3,#8b93a1)}
+
+@keyframes dkBeckon{
+  0%,74%,100%{transform:translateY(0)}
+  82%{transform:translateY(-7px)}
+  90%{transform:translateY(-2px)}
+}
+@keyframes keyRing{
+  0%,100%{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#0EA5B7) 52%,transparent),
+    0 6px 18px rgba(0,0,0,.28)}
+  50%{box-shadow:0 0 0 2.5px color-mix(in srgb,var(--accent,#0EA5B7) 88%,transparent),
+    0 0 18px color-mix(in srgb,var(--accent,#0EA5B7) 34%,transparent)}
+}
+.dk[data-beckon]{animation:dkBeckon 3.4s var(--e-out,ease) infinite, keyRing 3.4s ease-in-out infinite}
+.dicon[data-beckon] .tile{animation:keyRing 3.4s ease-in-out infinite}
+/* Staggered by rank so the five read left to right as one sequence rather than
+   five things twitching at once. calc() cannot reach an attribute value, so the
+   delays are spelt out — and these rules must stay AFTER the shorthand above,
+   which would otherwise reset animation-delay to 0. */
+.dk[data-rank="0"],.dicon[data-rank="0"] .tile{animation-delay:0s}
+.dk[data-rank="1"],.dicon[data-rank="1"] .tile{animation-delay:.26s}
+.dk[data-rank="2"],.dicon[data-rank="2"] .tile{animation-delay:.52s}
+.dk[data-rank="3"],.dicon[data-rank="3"] .tile{animation-delay:.78s}
+.dk[data-rank="4"],.dicon[data-rank="4"] .tile{animation-delay:1.04s}
+/* Hovering is the user taking over; the hover transform and the beckon are both
+   on `transform`, and whichever loses simply does not happen. */
+.dk[data-beckon]:hover{animation:none}
+@media (prefers-reduced-motion:reduce){
+  .dk[data-beckon],.dicon[data-beckon] .tile{animation:none}
+}
+
+/* The one-time coach mark: a single sentence pointing at the single next thing
+   worth pressing. It names an app that is really in the dock, it never covers
+   the dock itself, and closing it is permanent. */
+#dockCoach{position:fixed;z-index:201;max-width:290px;padding:10px 12px;
+  border-radius:var(--r-lg,12px);background:var(--glass-3,#1e242e);color:var(--tx,#fff);
+  border:1px solid color-mix(in srgb,var(--accent,#0EA5B7) 40%,transparent);
+  box-shadow:var(--shadow-pop,0 14px 34px rgba(0,0,0,.5));font-size:12px;line-height:1.45;
+  display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:start;
+  animation:coachIn .34s var(--e-out,ease) both}
+#dockCoach[hidden]{display:none}
+#dockCoach b{display:block;font-size:12.5px;font-weight:650;margin-bottom:1px}
+#dockCoach p{margin:0;color:var(--tx-2,#c6cad2)}
+#dockCoach .x{grid-row:1/3;align-self:center;width:24px;height:24px;border-radius:7px;
+  display:grid;place-items:center;cursor:pointer;border:0;background:transparent;color:var(--tx-3,#9aa1ad)}
+#dockCoach .x:hover{background:var(--glass-2,rgba(255,255,255,.07));color:var(--tx,#fff)}
+#dockCoach::after{content:"";position:absolute;bottom:-6px;left:var(--arrow,50%);
+  width:11px;height:11px;transform:translateX(-50%) rotate(45deg);
+  background:var(--glass-3,#1e242e);border-right:1px solid color-mix(in srgb,var(--accent,#0EA5B7) 40%,transparent);
+  border-bottom:1px solid color-mix(in srgb,var(--accent,#0EA5B7) 40%,transparent)}
+body.dock-left #dockCoach::after,#dockCoach.no-arrow::after{display:none}
+@keyframes coachIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ #dockCoach{animation:none} }
 
 /* ============================ COMPANION ============================ */
 /* The Magna mark orb — a dark glass sphere carrying the animated logo.
@@ -2929,6 +3002,7 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
 <symbol id="i-mcp" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="9.5" rx="2.5"/><path d="M8 9V6.5a4 4 0 0 1 8 0V9"/><circle cx="9.5" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13.5" r="1" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-task" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 15l2.4-4 2.3 2.4L14.2 9l2.8 6"/><circle cx="7" cy="15" r="1.5" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.6 2H4.9z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/><circle cx="12" cy="5.5" r="1.5" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.4 2.5c-.7.25-1 .8-1 1.5v.5"/><circle cx="12" cy="17.1" r="1.2" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-flow" viewBox="0 0 24 24"><rect x="2.5" y="4" width="6.5" height="5" rx="1.6"/><rect x="15" y="2.6" width="6.5" height="5" rx="1.6"/><rect x="15" y="16.4" width="6.5" height="5" rx="1.6"/><path d="M9 6.5h2.6a2 2 0 0 1 2 2v1.6M13.6 13.2v3.7a2 2 0 0 0 2 2h-.6M9 6.5"/><path d="M9 6.5h6"/><path d="M13.6 10.1v4.9"/><circle cx="13.6" cy="12.5" r="1.4" fill="currentColor" stroke="none" opacity=".45"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
 <symbol id="i-api" viewBox="0 0 24 24"><circle cx="5" cy="8" r="2.5"/><circle cx="19" cy="8" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 9l3 5M17 9l-3 5"/><circle cx="12" cy="11" r="1" fill="currentColor" stroke="none"/></symbol>
@@ -3033,6 +3107,7 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
   <div id="spaces"></div>
 
   <div id="dock" role="toolbar" aria-label="Dock"></div>
+  <div id="dockCoach" role="status" hidden></div>
 
   <button id="companion" aria-label="Ask the Console companion"><svg class="m-mark" viewBox="0 0 640 440" aria-hidden="true"><path d="M60 386 L577 33 L577 370"/><path d="M32 380 L32 35 L285 213"/></svg></button>
   <div id="compPanel" role="dialog" aria-label="Companion"></div>
@@ -5295,7 +5370,49 @@ var APPS = {
 /* Dock shows the 7 core apps. Running/contextual apps are appended with a
    separator, and renderDock shrinks --dk so the bar never overflows —
    everything else stays on the desktop and in Spotlight. */
-var DOCK_PINNED = ["chat","brain","code","mail","files","agents","workflow","settings","trash"];
+var DOCK_PINNED = ["helper","chat","code","agents","mail","brain","files","workflow","settings","trash"];
+
+/* ---- The apps somebody should reach for first ------------------------------
+
+   Twenty apps is past the point where a dock teaches anything. These five are
+   the ones a new person actually needs, in the order they need them, and the
+   desktop marks them three ways:
+
+     the tile   — an accent ring, so they read as a group at a glance
+     the tip    — what the app is FOR, not just its name. "Mail" tells you
+                  nothing you did not already know from the envelope.
+     the beckon — a slow pulse, staggered by rank so they read left to right.
+
+   The beckon is the part that has to be got right. It runs ONLY until the app
+   has been opened once, and then stops for that app permanently: guidance that
+   keeps pulsing after you have learned it is not guidance, it is a fault light
+   nobody can turn off. `prefers-reduced-motion` drops it entirely — the ring
+   and the tip carry the same information without moving.
+
+   `hint` is deliberately a sentence about the person's work rather than the
+   app's implementation. Someone looking for "where do I put a meeting note"
+   should be able to find Tasks by reading, not by guessing. */
+var PRIMARY = {
+  helper: { rank:0, hint:"Not sure where to start? Say what you want to do." },
+  chat:   { rank:1, hint:"Ask anything. The model answers here." },
+  code:   { rank:2, hint:"Open a folder and edit it with the agent beside you." },
+  agents: { rank:3, hint:"Everything running right now — and the stop button." },
+  mail:   { rank:4, hint:"Your inbox, with the agent reading along." }
+};
+
+/* Apps the user has opened at least once, so guidance can retire itself.
+   `store` is localStorage, so it holds strings and nothing else — handing it an
+   object writes the literal "[object Object]". Encode, like mv7.dock does. */
+function openedApps(){
+  try{ return JSON.parse(store.get("mv7.opened","")) || {}; }catch(e){ return {}; }
+}
+function markOpened(id){
+  var seen = openedApps();
+  if(seen[id]) return false;
+  seen[id] = 1;
+  store.set("mv7.opened", JSON.stringify(seen));
+  return true;                                    /* changed — worth a re-render */
+}
 var DOCK_REST   = ["code","files","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
 var DESKTOP_ORDER = ["chat","brain","code","browser","terminal","files","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
 
@@ -5324,6 +5441,16 @@ window.MVHost = window.MVHost || {
     try{ renderIcons(); }catch(e){}
     try{ renderDock(); }catch(e){}
     try{ buildSpotActions(); }catch(e){}
+  },
+  /* Open an app by id, from a plugin.
+     The Console owns windows — placement, spaces, focus, z-order — so a plugin
+     asks for one rather than making one. The helper app needs exactly this and
+     nothing more: it suggests an app, and pressing the button has to actually
+     land you in it. Returns false for an id nothing registers, so a caller can
+     tell "opened" from "there is no such app". */
+  open: function(appId, params){
+    if(!appId || !APPS[appId]) return false;
+    try{ openApp(appId, params); return true; }catch(e){ return false; }
   },
   /* Hand a window back to its plugin.
 
@@ -5602,6 +5729,7 @@ function saveIconPos(appId, spaceId, x, y){
 function renderIcons(){
   var pos = iconPositions();
   var hid = desktopHidden();
+  var seen = openedApps();
   var area = iconArea(), W = area[0], H = area[1];
   SPACES.forEach(function(s){
     var layer = $('[data-icons="'+s.id+'"]'); if(!layer) return;
@@ -5611,13 +5739,16 @@ function renderIcons(){
       var a = APPS[id], key = s.id + ":" + id;
       var xy = pos[key] || getLayoutPos(i, n, W, H);
       var badge = BADGES[id] ? '<span class="badge">'+BADGES[id]+'</span>' : "";
+      var p = PRIMARY[id];
       /* negative delays desync the drift/wave/spiral animations so icons
          don't move in lockstep — easier targets, nicer motion */
-      return '<button class="dicon" data-open="'+id+'" data-app="'+id+'" '+
+      return '<button class="dicon'+(p?" dicon-key":"")+'" data-open="'+id+'" data-app="'+id+'" '+
+             (p?'data-rank="'+p.rank+'" ':"")+(p && !seen[id]?'data-beckon="1" ':"")+
              'style="left:'+xy[0]+'px;top:'+xy[1]+'px;'+
                '--float-dur:'+(5+(i%4))+'s;--float-delay:-'+(i%7)+'s;'+
                '--wave-delay:-'+((i%5)*0.3)+'s;--spiral-delay:-'+((i%4)*0.5)+'s" '+
-             'aria-label="Open '+esc(a.name)+'">'+
+             'title="'+esc(p ? p.hint : a.name)+'" '+
+             'aria-label="Open '+esc(a.name)+(p?" — "+esc(p.hint):"")+'">'+
              '<span class="tile '+a.tile+'">'+ico(a.icon)+badge+'</span>'+
              '<span class="lbl">'+esc(a.name)+'</span></button>';
     }).join("");
@@ -5653,14 +5784,21 @@ function dockPinned(){
          id once, records that it has been offered, and then leaves it alone, so
          removing it afterwards sticks. */
       var seen = store.get("mv7.dockadd", ""), changed = false;
-      ["code"].forEach(function(id){
-        if(seen.split(",").indexOf(id) >= 0) return;
-        if(v.indexOf(id) < 0 && APPS[id]){
-          var at = v.indexOf("brain");
-          v.splice(at >= 0 ? at + 1 : Math.min(2, v.length), 0, id);
+      /* `after` names the neighbour to sit behind; null means the front. */
+      [{ id:"code", after:"brain" }, { id:"helper", after:null }].forEach(function(p){
+        if(seen.split(",").indexOf(p.id) >= 0) return;
+        /* Not registered YET is not the same as not wanted. Both of these are
+           plugin apps, and the plugin list arrives after the first render — so
+           recording them as offered here would mark them offered before they
+           could possibly be added, and they would never appear. Leave them for
+           the next render instead. */
+        if(!APPS[p.id]) return;
+        if(v.indexOf(p.id) < 0){
+          var at = p.after ? v.indexOf(p.after) : -1;
+          v.splice(p.after ? (at >= 0 ? at + 1 : Math.min(2, v.length)) : 0, 0, p.id);
           changed = true;
         }
-        seen = seen ? seen + "," + id : id;
+        seen = seen ? seen + "," + p.id : p.id;
       });
       if(changed) saveDock(v);
       store.set("mv7.dockadd", seen);
@@ -5833,6 +5971,11 @@ function winById(id){ return wins.filter(function(w){ return w.id===id; })[0]; }
 
 function openApp(appId, params){
   var a = APPS[appId]; if(!a) return;
+  /* Opening an app retires its guidance. Done here rather than on the dock
+     click so it counts however the app was reached — Spotlight, a desktop
+     icon, another app, or the helper suggesting it. */
+  var learned = markOpened(appId);
+  if(learned) renderIcons();
   if(!a.multi){
     var ex = wins.filter(function(w){ return w.appId===appId; })[0];
     if(ex){
@@ -6091,11 +6234,21 @@ function contextualIds(){
   if(BADGES.mail)   out.push("mail");
   return out.slice(0,3);
 }
-function dockBtn(id, running){
-  var a = APPS[id];
-  return '<button class="dk '+a.tile+'" data-open="'+id+'" data-running="'+(running?1:0)+'" aria-label="'+esc(a.name)+'">'+
+function dockBtn(id, running, seen){
+  var a = APPS[id], p = PRIMARY[id];
+  seen = seen || openedApps();
+  /* The beckon is on only for a primary app this person has never opened. Once
+     they have, it is off for good — see the note on PRIMARY. */
+  var beckon = p && !seen[id];
+  var tip = p
+    ? '<b>'+esc(a.name)+'</b><span>'+esc(p.hint)+'</span>'
+    : esc(a.name);
+  return '<button class="dk '+a.tile+(p?" dk-key":"")+'" data-open="'+id+'" '+
+         'data-running="'+(running?1:0)+'"'+(p?' data-rank="'+p.rank+'"':"")+
+         (beckon?' data-beckon="1"':"")+
+         ' aria-label="'+esc(a.name)+(p?" — "+esc(p.hint):"")+'">'+
          ico(a.icon)+(BADGES[id]?'<span class="badge">'+BADGES[id]+'</span>':"")+
-         '<span class="run"></span><span class="dk-tip">'+esc(a.name)+'</span></button>';
+         '<span class="run"></span><span class="dk-tip'+(p?" two":"")+'">'+tip+'</span></button>';
 }
 /* Windows-style left edge dock, toggled from the desktop context menu */
 function setDockPos(p){
@@ -6114,9 +6267,10 @@ function syncCtxLabels(){
 
 function renderDock(){
   var run = runningIds(), ctx = contextualIds(), pinned = dockPinned();
+  var seen = openedApps();        /* read once — this runs on every dock rebuild */
   /* only pinned + running/contextual live in the dock; the full catalogue
      stays on the desktop and in Spotlight */
-  var html = pinned.map(function(id){ return APPS[id] ? dockBtn(id, run[id]) : ""; }).join("");
+  var html = pinned.map(function(id){ return APPS[id] ? dockBtn(id, run[id], seen) : ""; }).join("");
   /* Anything with an open window belongs in the dock whether or not it is
      pinned — a dock that hides what is running is a dock you cannot use to get
      back to it. */
@@ -6124,7 +6278,7 @@ function renderDock(){
   var extra = ctx.filter(function(id){ return pinned.indexOf(id) < 0 && APPS[id]; });
   if(extra.length){
     html += '<span class="dk-sep"></span>';
-    html += '<span class="dk-ctx">' + extra.map(function(id){ return dockBtn(id, run[id]); }).join("") + '</span>';
+    html += '<span class="dk-ctx">' + extra.map(function(id){ return dockBtn(id, run[id], seen); }).join("") + '</span>';
   }
   var dock = $("#dock");
   dock.innerHTML = html;
@@ -6145,7 +6299,81 @@ function renderDock(){
     dock.style.setProperty("--dk", size + "px");
   }
   ambRepaint();                     /* ambient light survives a dock rebuild */
+  renderCoach();
 }
+
+/* ---- The coach mark --------------------------------------------------------
+   Points at ONE app: the lowest-ranked primary app that is in the dock right
+   now and has never been opened. It is anchored to that button's real position
+   rather than to a guessed one, because the dock re-flows — it shrinks its icons
+   to fit, it moves to the left edge, and plugin apps join it after boot. A
+   callout pointing at empty space is worse than none.
+
+   It disappears the moment there is nothing left to point at, and closing it
+   is remembered for good. */
+function renderCoach(){
+  var box = $("#dockCoach");
+  if(!box) return;
+  var hide = function(){ box.hidden = true; };
+  if(store.get("mv7.coach","") === "off") return hide();
+  if(isMobile()) return hide();                    /* the mobile bar has no dock */
+
+  var seen = openedApps(), pinned = dockPinned();
+  var next = Object.keys(PRIMARY)
+    .filter(function(id){ return APPS[id] && !seen[id] && pinned.indexOf(id) >= 0; })
+    .sort(function(a, b){ return PRIMARY[a].rank - PRIMARY[b].rank; })[0];
+  if(!next) return hide();
+
+  var btn = $('#dock .dk[data-open="' + next + '"]');
+  if(!btn) return hide();                          /* not drawn yet — try next rebuild */
+
+  box.innerHTML =
+    '<b>Start here — ' + esc(APPS[next].name) + '</b>' +
+    '<button class="x" data-coachclose aria-label="Dismiss">' + ico("i-x","xs") + '</button>' +
+    '<p>' + esc(PRIMARY[next].hint) + '</p>';
+  box.hidden = false;
+
+  /* Measure after the box is visible, or offsetWidth is 0 and it lands left. */
+  var r = btn.getBoundingClientRect();
+  var w = box.offsetWidth, h = box.offsetHeight;
+  if(document.body.classList.contains("dock-left")){
+    box.style.left = Math.round(r.right + 12) + "px";
+    box.style.top  = Math.round(clamp(r.top + r.height / 2 - h / 2, barH() + 8,
+                                      window.innerHeight - h - 8)) + "px";
+    box.style.setProperty("--arrow", "50%");
+  }else{
+    var cx = r.left + r.width / 2;
+    var left = clamp(cx - w / 2, 10, Math.max(10, window.innerWidth - w - 10));
+    var top  = Math.max(barH() + 8, r.top - h - 14);
+    /* The Ask AI pill sits in this exact corner. On a narrow window the dock
+       starts far enough left that a centred callout lands on top of it — so
+       step around it: to the right if there is room, above it if there is not.
+       Checked against the live rect rather than a guessed width, because the
+       pill grows when it has something to say. */
+    var pill = $("#quickAI");
+    if(pill){
+      var q = pill.getBoundingClientRect();
+      var hits = q.width && left < q.right + 8 && left + w > q.left - 8 &&
+                            top  < q.bottom + 8 && top  + h > q.top   - 8;
+      if(hits){
+        if(q.right + 12 + w <= window.innerWidth - 10) left = q.right + 12;
+        else top = Math.max(barH() + 8, q.top - h - 10);
+      }
+    }
+    box.style.left = Math.round(left) + "px";
+    box.style.top  = Math.round(top) + "px";
+    /* The arrow tracks the button even when the box was clamped or stepped
+       aside; past the edge of the box it is hidden rather than left lying. */
+    var ax = cx - left;
+    box.style.setProperty("--arrow", Math.round(clamp(ax, 14, Math.max(14, w - 14))) + "px");
+    box.classList.toggle("no-arrow", ax < 8 || ax > w - 8 || top + h < r.top - 30);
+  }
+}
+document.addEventListener("click", function(e){
+  if(!e.target.closest("[data-coachclose]")) return;
+  store.set("mv7.coach", "off");
+  var box = $("#dockCoach"); if(box) box.hidden = true;
+});
 function renderMobileBar(){
   var open = wins.filter(function(w){ return w.spaceId === curSpace; });
   $("#mobileBar").innerHTML = open.length
@@ -7895,7 +8123,56 @@ document.addEventListener("click", function(e){
   if(e.target.classList.contains("modal-overlay")){ e.target.style.display = "none"; }
 });
 
-/* ---- THEME SYSTEM (12 themes × 2 modes, each with unique layout) ---- */
+/* ---- THEME SYSTEM (each theme × 2 modes, each with its own icon layout) ----
+
+   A theme is one CSS string holding a dark token block, a light token block and
+   a short tail of structural overrides. `applyThemeById` injects it whole and
+   lets the mode attribute pick which block wins, which is why cssD and cssL are
+   the same string for everything except the built-in `grid`.
+
+   Written out by hand that string is ~2,600 characters on one line, and the two
+   themes below that were authored that way are unreadable and unreviewable — a
+   wrong colour in the middle of one is invisible. `mkTheme` takes the same
+   thing as two palettes plus a shape, so a new theme is a table of colours you
+   can actually read down. It produces the identical shape of string, so
+   `themeTokens` (which parses the injected CSS back out to draw the picker
+   previews) keeps working unchanged.
+
+   Two constraints the builder has to respect, both learned the hard way:
+     - No `}` inside a token block. themeTokens matches with `[^}]*`, so a
+       value containing a brace silently truncates the whole palette.
+     - Every colour token must be set in BOTH modes. Anything omitted falls
+       through to the base `:root`, which is dark — so a light mode missing
+       `--tx` renders near-white text on near-white paper. */
+
+/* Shape and motion. Shared defaults; a theme overrides what it cares about. */
+var THEME_SHAPE = {
+  "r": "10px", "r-lg": "16px", "r-xl": "22px", "r-pill": "99px",
+  "menubar-h": "34px", "dock-h": "82px", "icon-stroke": "1.8", "icon-r": "5px",
+  "row-h": "32px", "blur": "saturate(1.3) blur(20px)",
+  "ar": '"SF Arabic","Segoe UI","Noto Sans Arabic","Geeza Pro",Tahoma,sans-serif',
+  "e-out": "cubic-bezier(.22,1,.3,1)", "e-in-out": "cubic-bezier(.45,0,.15,1)",
+  "t-1": "120ms", "t-2": "200ms", "t-3": "300ms", "t-4": "440ms"
+};
+function themeVars(){
+  var out = "";
+  for(var i = 0; i < arguments.length; i++){
+    var o = arguments[i];
+    if(!o) continue;
+    for(var k in o) if(Object.prototype.hasOwnProperty.call(o, k)) out += "--" + k + ":" + o[k] + ";";
+  }
+  return out;
+}
+function mkTheme(t){
+  var css =
+    ':root[data-theme="dark"]{'  + themeVars(THEME_SHAPE, t.shape, t.dark)  + "}" +
+    ':root[data-theme="light"]{' + themeVars(THEME_SHAPE, t.shape, t.light) + "}" +
+    (t.extra || "");
+  /* `dark` here is the legacy per-theme flag applyThemeById keeps in sync with
+     the mode; it is not a claim that the theme is dark-only. */
+  return { id:t.id, name:t.name, layout:t.layout, dark:true, desc:t.desc, cssD:css, cssL:css };
+}
+
 var THEMES = [
 {id:"grid",     name:"Grid",         layout:"grid",     dark:true,
    desc:"Classic column-first flow — standard desktop",
@@ -7907,7 +8184,219 @@ var THEMES = [
 {id:"suhail", name:"Suhail", layout:"floating", dark:true,
  desc:"Futurism as living system",
  cssD:":root[data-theme=\"dark\"]{--wall-1:#2A2018;--wall-2:#0A0806;--wall-glow:rgba(227,154,60,.17);--bg:#131110;--glass:rgba(31,27,24,.74);--glass-2:rgba(41,35,31,.82);--glass-3:rgba(53,46,40,.88);--glass-line:rgba(255,238,220,.10);--glass-line-2:rgba(255,238,220,.20);--chrome:rgba(19,16,15,.72);--tx:#F4EFE8;--tx-2:#B7ADA1;--tx-3:#948C82;--tx-4:#5A534C;--accent:#2FA79B;--accent-2:#4FC7B9;--accent-dim:rgba(47,167,155,.16);--signal:#2FA79B;--signal-dim:rgba(47,167,155,.16);--private:#8CC63F;--private-dim:rgba(140,198,63,.14);--public:#E39A3C;--public-dim:rgba(227,154,60,.15);--fail:#F0594B;--fail-dim:rgba(240,89,75,.15);--brand-red:#DC3232;--cyan:#2FA79B;--blue:#3B7BFF;--violet:#9B7BD8;--glow-cyan:rgba(47,167,155,.24);--glow-violet:rgba(155,123,216,.18);--shadow-win:0 34px 78px rgba(0,0,0,.56), 0 2px 0 0 rgba(255,238,220,.05) inset, 0 0 0 1px rgba(255,238,220,.07);--shadow-sm:0 2px 10px rgba(0,0,0,.42);--shadow-pop:0 24px 56px rgba(0,0,0,.5);--blur:saturate(1.45) blur(24px);--r:11px;--r-lg:18px;--r-xl:26px;--r-pill:99px;--menubar-h:36px;--dock-h:86px;--icon-stroke:1.9;--icon-r:6px;--row-h:34px;--ar:\"SF Arabic\",\"Segoe UI\",\"Noto Sans Arabic\",\"Geeza Pro\",Tahoma,sans-serif;--e-out:cubic-bezier(.22,1,.3,1);--e-in-out:cubic-bezier(.45,0,.15,1);--t-1:180ms;--t-2:280ms;--t-3:420ms;--t-4:620ms}:root[data-theme=\"light\"]{--wall-1:#F8F3EB;--wall-2:#DFD6C8;--wall-glow:rgba(196,124,32,.14);--bg:#EFE9E0;--glass:rgba(255,253,250,.80);--glass-2:rgba(255,252,247,.90);--glass-3:#F5F0E8;--glass-line:rgba(60,44,30,.13);--glass-line-2:rgba(60,44,30,.26);--chrome:rgba(255,252,247,.72);--tx:#191410;--tx-2:#4A4038;--tx-3:#6E6459;--tx-4:#9A9088;--accent:#17756D;--accent-2:#0E5B55;--accent-dim:rgba(23,117,109,.12);--private:#436A0F;--private-dim:rgba(67,106,15,.12);--public:#8F5D0E;--public-dim:rgba(143,93,14,.12);--fail:#B93124;--fail-dim:rgba(185,49,36,.11);--signal:#17756D;--signal-dim:rgba(23,117,109,.12);--brand-red:#A3241A;--cyan:#17756D;--blue:#2C5BC8;--violet:#6E4FB0;--glow-cyan:rgba(23,117,109,.16);--glow-violet:rgba(110,79,176,.12);--shadow-win:0 30px 64px rgba(74,54,34,.16), 0 0 0 1px rgba(60,44,30,.08);--shadow-sm:0 2px 10px rgba(74,54,34,.10);--shadow-pop:0 22px 48px rgba(74,54,34,.16);--blur:saturate(1.45) blur(24px);--r:11px;--r-lg:18px;--r-xl:26px;--r-pill:99px;--menubar-h:36px;--dock-h:86px;--icon-stroke:1.9;--icon-r:6px;--row-h:34px;--ar:\"SF Arabic\",\"Segoe UI\",\"Noto Sans Arabic\",\"Geeza Pro\",Tahoma,sans-serif;--e-out:cubic-bezier(.22,1,.3,1);--e-in-out:cubic-bezier(.45,0,.15,1);--t-1:180ms;--t-2:280ms;--t-3:420ms;--t-4:620ms}.dicon .tile,.dk{border-radius:29%;background-image:radial-gradient(120% 110% at 32% 12%,rgba(255,255,255,.18),transparent 64%)}.dicon .tile::after,.dk::after{background:linear-gradient(168deg,rgba(255,255,255,.16),transparent 52%)}.dk{box-shadow:0 8px 22px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.16)}@media (hover:hover){.dk:hover{transform:translateY(-15px) scale(1.34)}}.win.focused{box-shadow:var(--shadow-win),0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent),0 0 30px color-mix(in srgb,var(--accent) 16%,transparent)}#wallpaper .glow{background:radial-gradient(circle,var(--wall-glow),transparent 62%);animation-duration:34s}#wallpaper .glow.b{background:radial-gradient(circle,var(--glow-cyan),transparent 62%);animation-duration:42s}#wallMark{opacity:.09}:focus-visible{outline-color:var(--accent)}",
- cssL:":root[data-theme=\"dark\"]{--wall-1:#2A2018;--wall-2:#0A0806;--wall-glow:rgba(227,154,60,.17);--bg:#131110;--glass:rgba(31,27,24,.74);--glass-2:rgba(41,35,31,.82);--glass-3:rgba(53,46,40,.88);--glass-line:rgba(255,238,220,.10);--glass-line-2:rgba(255,238,220,.20);--chrome:rgba(19,16,15,.72);--tx:#F4EFE8;--tx-2:#B7ADA1;--tx-3:#948C82;--tx-4:#5A534C;--accent:#2FA79B;--accent-2:#4FC7B9;--accent-dim:rgba(47,167,155,.16);--signal:#2FA79B;--signal-dim:rgba(47,167,155,.16);--private:#8CC63F;--private-dim:rgba(140,198,63,.14);--public:#E39A3C;--public-dim:rgba(227,154,60,.15);--fail:#F0594B;--fail-dim:rgba(240,89,75,.15);--brand-red:#DC3232;--cyan:#2FA79B;--blue:#3B7BFF;--violet:#9B7BD8;--glow-cyan:rgba(47,167,155,.24);--glow-violet:rgba(155,123,216,.18);--shadow-win:0 34px 78px rgba(0,0,0,.56), 0 2px 0 0 rgba(255,238,220,.05) inset, 0 0 0 1px rgba(255,238,220,.07);--shadow-sm:0 2px 10px rgba(0,0,0,.42);--shadow-pop:0 24px 56px rgba(0,0,0,.5);--blur:saturate(1.45) blur(24px);--r:11px;--r-lg:18px;--r-xl:26px;--r-pill:99px;--menubar-h:36px;--dock-h:86px;--icon-stroke:1.9;--icon-r:6px;--row-h:34px;--ar:\"SF Arabic\",\"Segoe UI\",\"Noto Sans Arabic\",\"Geeza Pro\",Tahoma,sans-serif;--e-out:cubic-bezier(.22,1,.3,1);--e-in-out:cubic-bezier(.45,0,.15,1);--t-1:180ms;--t-2:280ms;--t-3:420ms;--t-4:620ms}:root[data-theme=\"light\"]{--wall-1:#F8F3EB;--wall-2:#DFD6C8;--wall-glow:rgba(196,124,32,.14);--bg:#EFE9E0;--glass:rgba(255,253,250,.80);--glass-2:rgba(255,252,247,.90);--glass-3:#F5F0E8;--glass-line:rgba(60,44,30,.13);--glass-line-2:rgba(60,44,30,.26);--chrome:rgba(255,252,247,.72);--tx:#191410;--tx-2:#4A4038;--tx-3:#6E6459;--tx-4:#9A9088;--accent:#17756D;--accent-2:#0E5B55;--accent-dim:rgba(23,117,109,.12);--private:#436A0F;--private-dim:rgba(67,106,15,.12);--public:#8F5D0E;--public-dim:rgba(143,93,14,.12);--fail:#B93124;--fail-dim:rgba(185,49,36,.11);--signal:#17756D;--signal-dim:rgba(23,117,109,.12);--brand-red:#A3241A;--cyan:#17756D;--blue:#2C5BC8;--violet:#6E4FB0;--glow-cyan:rgba(23,117,109,.16);--glow-violet:rgba(110,79,176,.12);--shadow-win:0 30px 64px rgba(74,54,34,.16), 0 0 0 1px rgba(60,44,30,.08);--shadow-sm:0 2px 10px rgba(74,54,34,.10);--shadow-pop:0 22px 48px rgba(74,54,34,.16);--blur:saturate(1.45) blur(24px);--r:11px;--r-lg:18px;--r-xl:26px;--r-pill:99px;--menubar-h:36px;--dock-h:86px;--icon-stroke:1.9;--icon-r:6px;--row-h:34px;--ar:\"SF Arabic\",\"Segoe UI\",\"Noto Sans Arabic\",\"Geeza Pro\",Tahoma,sans-serif;--e-out:cubic-bezier(.22,1,.3,1);--e-in-out:cubic-bezier(.45,0,.15,1);--t-1:180ms;--t-2:280ms;--t-3:420ms;--t-4:620ms}.dicon .tile,.dk{border-radius:29%;background-image:radial-gradient(120% 110% at 32% 12%,rgba(255,255,255,.18),transparent 64%)}.dicon .tile::after,.dk::after{background:linear-gradient(168deg,rgba(255,255,255,.16),transparent 52%)}.dk{box-shadow:0 8px 22px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.16)}@media (hover:hover){.dk:hover{transform:translateY(-15px) scale(1.34)}}.win.focused{box-shadow:var(--shadow-win),0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent),0 0 30px color-mix(in srgb,var(--accent) 16%,transparent)}#wallpaper .glow{background:radial-gradient(circle,var(--wall-glow),transparent 62%);animation-duration:34s}#wallpaper .glow.b{background:radial-gradient(circle,var(--glow-cyan),transparent 62%);animation-duration:42s}#wallMark{opacity:.09}:focus-visible{outline-color:var(--accent)}"}
+ cssL:":root[data-theme=\"dark\"]{--wall-1:#2A2018;--wall-2:#0A0806;--wall-glow:rgba(227,154,60,.17);--bg:#131110;--glass:rgba(31,27,24,.74);--glass-2:rgba(41,35,31,.82);--glass-3:rgba(53,46,40,.88);--glass-line:rgba(255,238,220,.10);--glass-line-2:rgba(255,238,220,.20);--chrome:rgba(19,16,15,.72);--tx:#F4EFE8;--tx-2:#B7ADA1;--tx-3:#948C82;--tx-4:#5A534C;--accent:#2FA79B;--accent-2:#4FC7B9;--accent-dim:rgba(47,167,155,.16);--signal:#2FA79B;--signal-dim:rgba(47,167,155,.16);--private:#8CC63F;--private-dim:rgba(140,198,63,.14);--public:#E39A3C;--public-dim:rgba(227,154,60,.15);--fail:#F0594B;--fail-dim:rgba(240,89,75,.15);--brand-red:#DC3232;--cyan:#2FA79B;--blue:#3B7BFF;--violet:#9B7BD8;--glow-cyan:rgba(47,167,155,.24);--glow-violet:rgba(155,123,216,.18);--shadow-win:0 34px 78px rgba(0,0,0,.56), 0 2px 0 0 rgba(255,238,220,.05) inset, 0 0 0 1px rgba(255,238,220,.07);--shadow-sm:0 2px 10px rgba(0,0,0,.42);--shadow-pop:0 24px 56px rgba(0,0,0,.5);--blur:saturate(1.45) blur(24px);--r:11px;--r-lg:18px;--r-xl:26px;--r-pill:99px;--menubar-h:36px;--dock-h:86px;--icon-stroke:1.9;--icon-r:6px;--row-h:34px;--ar:\"SF Arabic\",\"Segoe UI\",\"Noto Sans Arabic\",\"Geeza Pro\",Tahoma,sans-serif;--e-out:cubic-bezier(.22,1,.3,1);--e-in-out:cubic-bezier(.45,0,.15,1);--t-1:180ms;--t-2:280ms;--t-3:420ms;--t-4:620ms}:root[data-theme=\"light\"]{--wall-1:#F8F3EB;--wall-2:#DFD6C8;--wall-glow:rgba(196,124,32,.14);--bg:#EFE9E0;--glass:rgba(255,253,250,.80);--glass-2:rgba(255,252,247,.90);--glass-3:#F5F0E8;--glass-line:rgba(60,44,30,.13);--glass-line-2:rgba(60,44,30,.26);--chrome:rgba(255,252,247,.72);--tx:#191410;--tx-2:#4A4038;--tx-3:#6E6459;--tx-4:#9A9088;--accent:#17756D;--accent-2:#0E5B55;--accent-dim:rgba(23,117,109,.12);--private:#436A0F;--private-dim:rgba(67,106,15,.12);--public:#8F5D0E;--public-dim:rgba(143,93,14,.12);--fail:#B93124;--fail-dim:rgba(185,49,36,.11);--signal:#17756D;--signal-dim:rgba(23,117,109,.12);--brand-red:#A3241A;--cyan:#17756D;--blue:#2C5BC8;--violet:#6E4FB0;--glow-cyan:rgba(23,117,109,.16);--glow-violet:rgba(110,79,176,.12);--shadow-win:0 30px 64px rgba(74,54,34,.16), 0 0 0 1px rgba(60,44,30,.08);--shadow-sm:0 2px 10px rgba(74,54,34,.10);--shadow-pop:0 22px 48px rgba(74,54,34,.16);--blur:saturate(1.45) blur(24px);--r:11px;--r-lg:18px;--r-xl:26px;--r-pill:99px;--menubar-h:36px;--dock-h:86px;--icon-stroke:1.9;--icon-r:6px;--row-h:34px;--ar:\"SF Arabic\",\"Segoe UI\",\"Noto Sans Arabic\",\"Geeza Pro\",Tahoma,sans-serif;--e-out:cubic-bezier(.22,1,.3,1);--e-in-out:cubic-bezier(.45,0,.15,1);--t-1:180ms;--t-2:280ms;--t-3:420ms;--t-4:620ms}.dicon .tile,.dk{border-radius:29%;background-image:radial-gradient(120% 110% at 32% 12%,rgba(255,255,255,.18),transparent 64%)}.dicon .tile::after,.dk::after{background:linear-gradient(168deg,rgba(255,255,255,.16),transparent 52%)}.dk{box-shadow:0 8px 22px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.16)}@media (hover:hover){.dk:hover{transform:translateY(-15px) scale(1.34)}}.win.focused{box-shadow:var(--shadow-win),0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent),0 0 30px color-mix(in srgb,var(--accent) 16%,transparent)}#wallpaper .glow{background:radial-gradient(circle,var(--wall-glow),transparent 62%);animation-duration:34s}#wallpaper .glow.b{background:radial-gradient(circle,var(--glow-cyan),transparent 62%);animation-duration:42s}#wallMark{opacity:.09}:focus-visible{outline-color:var(--accent)}"},
+
+/* ── Mishkat ─────────────────────────────────────────────────────────────────
+   The lamp niche. Indigo ground, emerald as the working accent, gold reserved
+   for anything that leaves the machine — so "public" and a focused window read
+   as the same warning colour, and ornament carries meaning instead of sitting
+   on top of it. */
+mkTheme({
+  id:"mishkat", name:"Mishkat", layout:"masonry",
+  desc:"Ornament as structure — indigo, emerald, gold",
+  shape:{ "r":"8px","r-lg":"14px","r-xl":"20px","icon-r":"6px","dock-h":"84px" },
+  dark:{
+    "wall-1":"#1A1B3A","wall-2":"#07081A","wall-glow":"rgba(212,162,76,.13)","bg":"#0B0C1C",
+    "glass":"rgba(23,26,50,.80)","glass-2":"rgba(31,35,64,.88)","glass-3":"rgba(41,46,80,.92)",
+    "glass-line":"rgba(212,180,120,.13)","glass-line-2":"rgba(212,180,120,.26)",
+    "chrome":"rgba(11,12,28,.82)",
+    "tx":"#F0EDE4","tx-2":"#B4B0C6","tx-3":"#8C88A2","tx-4":"#585470",
+    "accent":"#1FAE7E","accent-2":"#3FD3A0","accent-dim":"rgba(31,174,126,.16)",
+    "signal":"#1FAE7E","signal-dim":"rgba(31,174,126,.16)",
+    "private":"#1FAE7E","private-dim":"rgba(31,174,126,.14)",
+    "public":"#D4A24C","public-dim":"rgba(212,162,76,.15)",
+    "fail":"#E4574E","fail-dim":"rgba(228,87,78,.15)","brand-red":"#DC3232",
+    "cyan":"#1FAE7E","blue":"#5B7BE8","violet":"#A87BD8",
+    "glow-cyan":"rgba(31,174,126,.20)","glow-violet":"rgba(212,162,76,.16)",
+    "shadow-win":"0 28px 64px rgba(0,0,0,.58), 0 0 0 1px rgba(212,180,120,.10)",
+    "shadow-sm":"0 2px 8px rgba(0,0,0,.44)","shadow-pop":"0 20px 46px rgba(0,0,0,.50)"
+  },
+  light:{
+    "wall-1":"#F4F2FA","wall-2":"#DDD8EC","wall-glow":"rgba(154,110,31,.12)","bg":"#EDEBF5",
+    "glass":"rgba(255,255,255,.86)","glass-2":"#FBFAFE","glass-3":"#F1EFF8",
+    "glass-line":"rgba(40,32,70,.13)","glass-line-2":"rgba(40,32,70,.26)",
+    "chrome":"rgba(255,255,255,.86)",
+    "tx":"#141230","tx-2":"#413C5E","tx-3":"#655F80","tx-4":"#948EAC",
+    "accent":"#0B7A57","accent-2":"#065C42","accent-dim":"rgba(11,122,87,.12)",
+    "signal":"#0B7A57","signal-dim":"rgba(11,122,87,.12)",
+    "private":"#0B7A57","private-dim":"rgba(11,122,87,.12)",
+    "public":"#8A5E14","public-dim":"rgba(138,94,20,.12)",
+    "fail":"#B5312A","fail-dim":"rgba(181,49,42,.11)","brand-red":"#A3241A",
+    "cyan":"#0B7A57","blue":"#3350B8","violet":"#6B45A8",
+    "glow-cyan":"rgba(11,122,87,.14)","glow-violet":"rgba(154,110,31,.12)",
+    "shadow-win":"0 24px 52px rgba(30,22,60,.15), 0 0 0 1px rgba(40,32,70,.10)",
+    "shadow-sm":"0 1px 4px rgba(30,22,60,.10)","shadow-pop":"0 18px 40px rgba(30,22,60,.16)"
+  },
+  extra:
+    ".dicon .tile,.dk{background-image:conic-gradient(from 22deg at 50% 50%," +
+      "rgba(255,255,255,.12) 0 12%,transparent 12% 25%,rgba(255,255,255,.12) 25% 37%," +
+      "transparent 37% 50%,rgba(255,255,255,.12) 50% 62%,transparent 62% 75%," +
+      "rgba(255,255,255,.12) 75% 87%,transparent 87%)}" +
+    ".win.focused{box-shadow:var(--shadow-win),0 0 0 1px color-mix(in srgb,var(--public) 46%,transparent)}" +
+    "#wallMark{opacity:.08}:focus-visible{outline-color:var(--accent)}"
+}),
+
+/* ── Sabkha ──────────────────────────────────────────────────────────────────
+   The salt flat. The one theme with no accent hue at all: the accent token IS
+   the text colour, so nothing on screen competes with what you are reading.
+   Colour survives only where it carries state — private, public, failed — which
+   makes those three the only saturated things in view. For long writing days. */
+mkTheme({
+  id:"sabkha", name:"Sabkha", layout:"rows",
+  desc:"No accent, no glow — colour only where it means something",
+  shape:{
+    "r":"2px","r-lg":"3px","r-xl":"4px","r-pill":"3px","menubar-h":"28px","dock-h":"64px",
+    "icon-stroke":"1.4","icon-r":"1px","row-h":"24px","blur":"none",
+    "e-out":"cubic-bezier(.2,.7,.3,1)","t-1":"70ms","t-2":"110ms","t-3":"150ms","t-4":"200ms"
+  },
+  dark:{
+    "wall-1":"#151515","wall-2":"#050505","wall-glow":"rgba(255,255,255,.04)","bg":"#0A0A0A",
+    "glass":"#111111","glass-2":"#161616","glass-3":"#1E1E1E",
+    "glass-line":"rgba(255,255,255,.10)","glass-line-2":"rgba(255,255,255,.22)",
+    "chrome":"rgba(8,8,8,.94)",
+    "tx":"#EDECE8","tx-2":"#A6A49E","tx-3":"#7C7A74","tx-4":"#4E4C48",
+    "accent":"#EDECE8","accent-2":"#FFFFFF","accent-dim":"rgba(237,236,232,.12)",
+    "signal":"#EDECE8","signal-dim":"rgba(237,236,232,.12)",
+    "private":"#8FA88C","private-dim":"rgba(143,168,140,.12)",
+    "public":"#B39C6E","public-dim":"rgba(179,156,110,.12)",
+    "fail":"#C97B72","fail-dim":"rgba(201,123,114,.14)","brand-red":"#C4443C",
+    "cyan":"#EDECE8","blue":"#8A9BB0","violet":"#9B90AE",
+    "glow-cyan":"rgba(0,0,0,0)","glow-violet":"rgba(0,0,0,0)",
+    "shadow-win":"0 16px 36px rgba(0,0,0,.66), 0 0 0 1px rgba(255,255,255,.08)",
+    "shadow-sm":"0 1px 2px rgba(0,0,0,.60)","shadow-pop":"0 10px 26px rgba(0,0,0,.60)"
+  },
+  light:{
+    "wall-1":"#FAFAF7","wall-2":"#E6E5DF","wall-glow":"rgba(0,0,0,.03)","bg":"#F2F1EC",
+    "glass":"#FFFFFF","glass-2":"#FBFAF6","glass-3":"#F0EFE9",
+    "glass-line":"rgba(20,20,16,.14)","glass-line-2":"rgba(20,20,16,.28)",
+    "chrome":"rgba(255,255,255,.95)",
+    "tx":"#141410","tx-2":"#3C3B36","tx-3":"#605E58","tx-4":"#8E8C85",
+    "accent":"#141410","accent-2":"#000000","accent-dim":"rgba(20,20,16,.09)",
+    "signal":"#141410","signal-dim":"rgba(20,20,16,.09)",
+    "private":"#3F5A3C","private-dim":"rgba(63,90,60,.10)",
+    "public":"#6E5A28","public-dim":"rgba(110,90,40,.10)",
+    "fail":"#9B2F26","fail-dim":"rgba(155,47,38,.10)","brand-red":"#8F2018",
+    "cyan":"#141410","blue":"#2E4460","violet":"#4A3E5E",
+    "glow-cyan":"rgba(0,0,0,0)","glow-violet":"rgba(0,0,0,0)",
+    "shadow-win":"0 12px 28px rgba(20,20,16,.12), 0 0 0 1px rgba(20,20,16,.12)",
+    "shadow-sm":"0 1px 2px rgba(20,20,16,.09)","shadow-pop":"0 8px 22px rgba(20,20,16,.13)"
+  },
+  extra:
+    ".dicon .tile,.dk{--tile:var(--tx-2);background:var(--glass-2);background-image:none;" +
+      "border:1px solid var(--glass-line-2);box-shadow:none}" +
+    ".dicon .tile::after,.dk::after{display:none}" +
+    ".dicon:hover .tile{transform:none;box-shadow:0 0 0 1px var(--glass-line-2)}" +
+    ".dicon:hover .tile .ico,.dk:hover .ico,.mb-btn:hover .ico,.tab:hover .ico{filter:none}" +
+    ".dk:hover{transform:none}.win{backdrop-filter:none}.dicon .lbl{text-shadow:none}" +
+    "#wallpaper .glow{display:none}#neural{display:none}#wallMark{opacity:.035}" +
+    ":focus-visible{outline-color:var(--accent)}"
+}),
+
+/* ── Tayf ────────────────────────────────────────────────────────────────────
+   Phosphor. Zero radius, monospaced chrome, a scanline over the wallpaper. The
+   light mode is not an inversion but its own thing — green ink on paper tape —
+   because a phosphor screen turned inside out is just a bad green page. */
+mkTheme({
+  id:"tayf", name:"Tayf", layout:"columns",
+  desc:"Phosphor and scanline — the terminal, everywhere",
+  shape:{
+    "r":"0px","r-lg":"0px","r-xl":"0px","r-pill":"0px","menubar-h":"26px","dock-h":"62px",
+    "icon-stroke":"1.6","icon-r":"0px","row-h":"22px","blur":"none",
+    "e-out":"cubic-bezier(.2,0,.4,1)","t-1":"60ms","t-2":"100ms","t-3":"140ms","t-4":"190ms"
+  },
+  dark:{
+    "wall-1":"#04170D","wall-2":"#010402","wall-glow":"rgba(53,245,140,.10)","bg":"#020604",
+    "glass":"#07120A","glass-2":"#0B1A0F","glass-3":"#112616",
+    "glass-line":"rgba(53,245,140,.16)","glass-line-2":"rgba(53,245,140,.32)",
+    "chrome":"rgba(2,6,4,.92)",
+    "tx":"#C6F7D8","tx-2":"#6FD69A","tx-3":"#4AA872","tx-4":"#2C6A47",
+    "accent":"#35F58C","accent-2":"#7DFFBB","accent-dim":"rgba(53,245,140,.14)",
+    "signal":"#35F58C","signal-dim":"rgba(53,245,140,.14)",
+    "private":"#35F58C","private-dim":"rgba(53,245,140,.13)",
+    "public":"#F5D035","public-dim":"rgba(245,208,53,.14)",
+    "fail":"#FF5F56","fail-dim":"rgba(255,95,86,.15)","brand-red":"#FF3B30",
+    "cyan":"#35F58C","blue":"#35D8F5","violet":"#A78BFA",
+    "glow-cyan":"rgba(53,245,140,.26)","glow-violet":"rgba(53,216,245,.16)",
+    "shadow-win":"0 0 0 1px rgba(53,245,140,.24), 0 18px 44px rgba(0,0,0,.72)",
+    "shadow-sm":"0 1px 3px rgba(0,0,0,.70)","shadow-pop":"0 14px 34px rgba(0,0,0,.70)"
+  },
+  light:{
+    "wall-1":"#EDF4EE","wall-2":"#D3E3D8","wall-glow":"rgba(10,122,69,.10)","bg":"#E9F1EB",
+    "glass":"#FFFFFF","glass-2":"#F6FAF7","glass-3":"#EAF2EC",
+    "glass-line":"rgba(6,48,26,.16)","glass-line-2":"rgba(6,48,26,.32)",
+    "chrome":"rgba(255,255,255,.92)",
+    "tx":"#04240F","tx-2":"#1E5233","tx-3":"#3A7350","tx-4":"#6D9C80",
+    "accent":"#0A7A45","accent-2":"#065C33","accent-dim":"rgba(10,122,69,.12)",
+    "signal":"#0A7A45","signal-dim":"rgba(10,122,69,.12)",
+    "private":"#0A7A45","private-dim":"rgba(10,122,69,.12)",
+    "public":"#8A6A05","public-dim":"rgba(138,106,5,.12)",
+    "fail":"#B3271E","fail-dim":"rgba(179,39,30,.11)","brand-red":"#8F2018",
+    "cyan":"#0A7A45","blue":"#0A5F7A","violet":"#5B3FA8",
+    "glow-cyan":"rgba(10,122,69,.14)","glow-violet":"rgba(10,95,122,.10)",
+    "shadow-win":"0 0 0 1px rgba(6,48,26,.20), 0 14px 32px rgba(6,48,26,.13)",
+    "shadow-sm":"0 1px 2px rgba(6,48,26,.10)","shadow-pop":"0 10px 26px rgba(6,48,26,.14)"
+  },
+  extra:
+    ".dicon .tile,.dk{background-image:none;box-shadow:none}" +
+    ".dicon .tile::after,.dk::after{display:none}" +
+    '.dk-tip,.dicon .lbl,.win .title{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.01em}' +
+    "#wallpaper::after{content:\"\";position:absolute;inset:0;pointer-events:none;" +
+      "background:repeating-linear-gradient(to bottom,rgba(53,245,140,.05) 0 1px,transparent 1px 3px)}" +
+    ".win{backdrop-filter:none}#wallMark{opacity:.07}:focus-visible{outline-color:var(--accent)}"
+}),
+
+/* ── Sadu ────────────────────────────────────────────────────────────────────
+   The Bedouin weave: black ground, and red, orange and cream in bands. The one
+   theme where Magna's own red is the working accent rather than a reserved
+   brand colour, and the tile pattern is the weave's diagonal rather than a
+   gloss highlight. */
+mkTheme({
+  id:"sadu", name:"Sadu", layout:"diagonal",
+  desc:"The weave — black ground, red and cream in bands",
+  shape:{
+    "r":"4px","r-lg":"6px","r-xl":"8px","r-pill":"4px","menubar-h":"32px","dock-h":"78px",
+    "icon-r":"3px","blur":"saturate(1.2) blur(12px)"
+  },
+  dark:{
+    "wall-1":"#1C0E0C","wall-2":"#080404","wall-glow":"rgba(220,50,50,.14)","bg":"#0D0807",
+    "glass":"#171010","glass-2":"#1F1615","glass-3":"#2A1E1C",
+    "glass-line":"rgba(240,225,205,.12)","glass-line-2":"rgba(240,225,205,.26)",
+    "chrome":"rgba(13,8,7,.90)",
+    "tx":"#F5EADA","tx-2":"#C0AF9C","tx-3":"#96877A","tx-4":"#5E534A",
+    "accent":"#DC3232","accent-2":"#F05A4A","accent-dim":"rgba(220,50,50,.16)",
+    "signal":"#DC3232","signal-dim":"rgba(220,50,50,.16)",
+    "private":"#7FA84A","private-dim":"rgba(127,168,74,.14)",
+    "public":"#E8862A","public-dim":"rgba(232,134,42,.15)",
+    "fail":"#FF4D3D","fail-dim":"rgba(255,77,61,.16)","brand-red":"#DC3232",
+    "cyan":"#DC3232","blue":"#C56A2E","violet":"#B8593F",
+    "glow-cyan":"rgba(220,50,50,.20)","glow-violet":"rgba(232,134,42,.16)",
+    "shadow-win":"0 26px 58px rgba(0,0,0,.62), 0 0 0 1px rgba(240,225,205,.09)",
+    "shadow-sm":"0 2px 8px rgba(0,0,0,.48)","shadow-pop":"0 18px 42px rgba(0,0,0,.54)"
+  },
+  light:{
+    "wall-1":"#FBF4E8","wall-2":"#E5D8C4","wall-glow":"rgba(163,36,26,.12)","bg":"#F4EDE1",
+    "glass":"#FFFCF6","glass-2":"#FAF4E9","glass-3":"#F0E7D7",
+    "glass-line":"rgba(50,28,20,.14)","glass-line-2":"rgba(50,28,20,.28)",
+    "chrome":"rgba(255,252,246,.90)",
+    "tx":"#1C0F0A","tx-2":"#4A3A2E","tx-3":"#6E5C4C","tx-4":"#9C8B7A",
+    "accent":"#A3241A","accent-2":"#7E1810","accent-dim":"rgba(163,36,26,.12)",
+    "signal":"#A3241A","signal-dim":"rgba(163,36,26,.12)",
+    "private":"#4E6B22","private-dim":"rgba(78,107,34,.12)",
+    "public":"#9A5A0E","public-dim":"rgba(154,90,14,.12)",
+    "fail":"#A3241A","fail-dim":"rgba(163,36,26,.11)","brand-red":"#A3241A",
+    "cyan":"#A3241A","blue":"#8A4A18","violet":"#7E3A2A",
+    "glow-cyan":"rgba(163,36,26,.14)","glow-violet":"rgba(154,90,14,.10)",
+    "shadow-win":"0 22px 48px rgba(60,34,20,.16), 0 0 0 1px rgba(50,28,20,.11)",
+    "shadow-sm":"0 1px 4px rgba(60,34,20,.11)","shadow-pop":"0 16px 38px rgba(60,34,20,.17)"
+  },
+  extra:
+    ".dicon .tile,.dk{background-image:repeating-linear-gradient(135deg," +
+      "rgba(255,255,255,.10) 0 3px,transparent 3px 7px)}" +
+    ".dicon .tile::after,.dk::after{background:linear-gradient(180deg,rgba(255,255,255,.10),transparent 55%)}" +
+    "#dock{box-shadow:0 -2px 0 0 var(--accent),var(--shadow-pop)}" +
+    ".win.focused{box-shadow:var(--shadow-win),0 0 0 1px color-mix(in srgb,var(--accent) 50%,transparent)}" +
+    "#wallMark{opacity:.10}:focus-visible{outline-color:var(--accent)}"
+})
 ];
 
 /* ---- LAYOUT POSITIONING ENGINE ---- */

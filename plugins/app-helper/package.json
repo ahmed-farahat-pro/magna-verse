@@ -1,0 +1,27 @@
+{
+  "name": "@magna/app-helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Describe what you want to do and be pointed at the app that does it.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["lib", "client"],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "helper",
+    "title": "What can I do?",
+    "publisher": "Magna",
+    "permissions": { "grant": [], "deny": ["fs:write", "net:egress"] },
+    "category": "System",
+    "tagline": "Say what you are trying to do; it names the app for it, and offers to install one you do not have.",
+    "glyph": "◐"
+  }
+}

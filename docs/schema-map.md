@@ -15,7 +15,7 @@ saving anything — every one of them is under 1.3 MB.
 The saving worth having is not a schema, it is a **container**. `edge_runtime` was
 26 MB of Deno for a feature nothing in this project calls; it is now
 `enabled = false` in [`supabase/config.toml`](../supabase/config.toml) and goes
-away on the next `bash scripts/db-up.sh`.
+away on the next `bash harness/scripts/db-up.sh`.
 
 ---
 

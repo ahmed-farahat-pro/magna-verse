@@ -13,7 +13,7 @@ work. No proxy, no second server.
 
 ```bash
 dsh plugin --profile web add ./packages/os
-./scripts/link-harness.sh
+../../harness/scripts/link-harness.sh
 ```
 
 Then restart `dsh web` and open <http://127.0.0.1:3080/desktop>.
