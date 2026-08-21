@@ -501,13 +501,34 @@
       "#mvPop .res[data-local='false']{color:var(--public,#E0A33C)}" +
       "#mvPop .foot{padding:8px 10px 6px;margin-top:4px;font-size:10.5px;line-height:1.5;" +
         "color:var(--tx-4,#75757d);border-top:1px solid var(--glass-line,rgba(255,255,255,.085))}" +
-      "#mvPop .add{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;margin-top:4px;" +
+      /* Pinned to the bottom, for the same reason the filter is pinned to the
+         top: with 319 models in the list, anything appended after the rows is
+         319 rows down and might as well not exist. It was — the button existed,
+         rendered correctly, and nobody could reach it.
+
+         Sticky rather than moved to the top, because the common act is choosing
+         from what is already here, and a list whose first row is "add something
+         else" reads as a list that does not have what you want.
+
+         The same opaque composite as #mvFind: rows scroll UNDER this, and a
+         translucent footer shows the list through the button. */
+      "#mvAdd{position:sticky;bottom:-6px;z-index:1;margin:4px -6px -6px;padding:8px 10px 6px;" +
+        "background:linear-gradient(var(--glass,rgba(19,23,33,.96)),var(--glass,rgba(19,23,33,.96)))," +
+          "var(--bg,#0B0E12);" +
+        "border-top:1px solid var(--glass-line,rgba(255,255,255,.085))}" +
+      "#mvPop .add{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;" +
         "border:1px dashed var(--glass-line-2,rgba(255,255,255,.17));border-radius:8px;" +
-        "background:transparent;color:var(--tx-3,#8B93A1);font:inherit;font-size:11.5px;" +
+        "background:transparent;color:var(--tx-2,#A8AEBA);font:inherit;font-size:11.5px;" +
         "cursor:pointer;text-align:left}" +
-      "#mvPop .add:hover{color:var(--tx,#EAEDF2);border-style:solid;" +
+      "#mvPop .add:hover{color:var(--tx,#EAEDF2);border-style:solid;border-color:var(--cyan,#4C86FF);" +
         "background:var(--glass-3,rgba(255,255,255,.07))}" +
-      "#mvPop .add .plus{font-size:13px;line-height:1;width:12px;flex:none;text-align:center}" +
+      "#mvPop .add .plus{font-size:15px;line-height:1;width:13px;flex:none;text-align:center;" +
+        "color:var(--cyan,#4C86FF)}" +
+      "#mvPop .add .lbl{display:flex;flex-direction:column;gap:1px;min-width:0;text-align:left}" +
+      "#mvPop .add .lbl b{font-weight:600;font-size:12px;color:var(--tx-2,#A8AEBA)}" +
+      "#mvPop .add:hover .lbl b{color:var(--tx,#EAEDF2)}" +
+      "#mvPop .add .lbl i{font-style:normal;font-size:10.5px;color:var(--tx-4,#75757d);line-height:1.35}" +
+      "#mvAdd .foot{padding:6px 2px 0;margin:0;border-top:0}" +
 
       /* ---- the add-a-model sheet ------------------------------------------
          Its own overlay rather than a wider popover: it has two tabs, eight
@@ -969,25 +990,33 @@
       inp.addEventListener("keydown", function (e) { if (e.key === "Escape" && inp.value) e.stopPropagation(); });
     }
 
-    /* Bring your own. Placed at the end rather than the top: the common act is
-       choosing from what is here, and a list whose first row is "add something
-       else" reads as a list that does not have what you want. */
+    /* Bring your own, and the residency line, in one bar pinned to the bottom.
+       Both were plain children before, which put them below 319 rows of models
+       — present, correct, and unreachable. */
+    var bar = document.createElement("div");
+    bar.id = "mvAdd";
+
     var add = document.createElement("button");
     add.type = "button";
     add.className = "add";
-    add.innerHTML = '<span class="plus">+</span><span>Add a model &mdash; a provider key, or one on this machine</span>';
+    /* Two lines rather than one: the popover is 340px at its widest, and the
+       whole sentence on one line wraps mid-phrase into something that reads
+       like a mistake. */
+    add.innerHTML = '<span class="plus">+</span><span class="lbl"><b>Add a model</b>' +
+                    '<i>a provider key, or one on this machine</i></span>';
     add.addEventListener("click", function () {
       close();
       openAddModel(function () { injectPicker(MVDsh.groups); });
     });
-    pop.appendChild(add);
+    bar.appendChild(add);
 
     var foot = document.createElement("p");
     foot.className = "foot";
     foot.textContent = localCount === total
       ? "All " + total + " models run on this machine. Nothing leaves."
       : localCount + " of " + total + " run on this machine; the rest send your prompt to a vendor.";
-    pop.appendChild(foot);
+    bar.appendChild(foot);
+    pop.appendChild(bar);
 
     function paint() {
       var local = isLocal(MVDsh.model.provider);
