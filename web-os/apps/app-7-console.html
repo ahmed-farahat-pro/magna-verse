@@ -3608,16 +3608,19 @@ var TS = { log:[], hideT:0, seen:0, lastIdle:null };
 /* Idle thoughts only. Anything an agent actually did arrives from the bus, so
    these lines must never restate a feed event under a second agent name —
    that was the third voice in the duplicate-event bug. */
-var TS_SCRIPT = [
-  ["Brain","consolidating today’s reads into the C2 cluster"],
-  ["Brain","re-ranking the C2 neighbourhood — recall held at 0.94"],
-  ["Memory","Monday’s desktop arrangement archived"],
-  ["VS core","voice patterns stable — clap threshold re-calibrated"],
-  ["Index","vector store compacted — 0.4% smaller, same recall"],
-  ["Egress guard","boundary quiet — 0 bytes left Riyadh today"],
-  ["Retrieval","reranker warm — first token under 200 ms"],
-  ["Scheduler","nothing overdue — next sweep at the top of the hour"]
-];
+/* There is no TS_SCRIPT any more, and that is the point.
+ *
+ * It held eight invented status lines — "re-ranking the C2 neighbourhood —
+ * recall held at 0.94", "vector store compacted — 0.4% smaller, same recall",
+ * "boundary quiet — 0 bytes left Riyadh today" — pushed on an 11-second timer
+ * into the SAME stream that carries real agent events from the bus. Every
+ * number in them was invented. A reader had no way to tell which lines were
+ * measurements and which were decoration, which makes the real ones worth less
+ * too.
+ *
+ * An idle system should look idle. What replaces it below is not a quieter
+ * script but a genuine read: how many sessions are actually live, and whether
+ * every seam is up. When there is nothing to say, it says nothing. */
 function tsTime(){ var d = new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
 function tsPush(who, what, silent){
   var e = { t:tsTime(), who:who, what:what };
@@ -3647,63 +3650,72 @@ document.addEventListener("click", function(e){
     $("#tsDeep").classList.remove("on");
 });
 /* rotating inner monologue */
+/* A real heartbeat, on a slow timer, and only when it has something true to
+   report. `Math.random() < .65` used to decide whether to invent a thought;
+   what decides now is whether the count actually changed. */
+var TS_LAST = { sessions: null, seams: null };
 setInterval(function(){
   if(document.hidden || !document.body.matches('[data-stage="os"]')) return;
-  if(Math.random() < .65){
-    /* never draw the same idle thought twice in a row — a repeated line reads
-       as a duplicated event, which is exactly what this pass removed */
-    var e, guard = 0;
-    do { e = TS_SCRIPT[Math.floor(Math.random()*TS_SCRIPT.length)]; }
-    while(TS.lastIdle === e[1] && ++guard < 8);
-    TS.lastIdle = e[1];
-    tsPush(e[0], e[1]);
-    /* the acting agent lights its dock icon */
-    dockActivity(e[0].indexOf("Brain") > -1 ? "brain" : "agents", "working", 2400);
-  }
-}, 11000);
-setTimeout(function(){ if(document.body.matches('[data-stage="os"]')) tsPush("VS core","all agents reporting — nothing needs you yet"); }, 4000);
+  if(!window.MVDsh || !MVDsh.rpc) return;
+
+  MVDsh.rpc("session.list", {}).then(function(v){
+    var live = (v.sessions || []).filter(function(s){ return s.status === "running"; }).length;
+    if(TS_LAST.sessions === null){ TS_LAST.sessions = live; return; }
+    if(live === TS_LAST.sessions) return;          /* nothing changed: say nothing */
+    var was = TS_LAST.sessions;
+    TS_LAST.sessions = live;
+    tsPush("Sessions", live === 0
+      ? "all " + was + " agent turn" + (was === 1 ? "" : "s") + " finished — nothing running"
+      : live + " agent turn" + (live === 1 ? "" : "s") + " running");
+    dockActivity("agents", "working", 2400);
+  }).catch(function(){ /* signed out, or the harness is restarting */ });
+}, 20000);
 
 /* ---- Dream Mode: the OS dreams when idle ---- */
 var DREAM = { t:0, on:false, last:Date.now(), learned:[] };
-var DREAM_LINES = [
-  "replaying today — you opened <b>Chat</b> first, 19 days running",
-  "the <b>C2 cluster</b> grew 14 edges since breakfast",
-  "consolidating: standby cost outranks the LD cap in your edits",
-  "archiving Monday’s arrangement — <b>Desktop memory</b> updated",
-  "the fabricator quote and the Chat answer agree — linking them",
-  "two agents finished overnight work — summaries drafted",
-  "nothing urgent survived triage — tomorrow is board prep"
-];
+/* DREAM_LINES is gone, and it was the worst of the invented data because of
+ * what it claimed to be. Seven sentences — "you opened Chat first, 19 days
+ * running", "the C2 cluster grew 14 edges since breakfast", "two agents
+ * finished overnight work — summaries drafted" — were pushed as things the OS
+ * had LEARNED about you while idle, then surfaced in a toast on wake
+ * ("While you were away: …") and written into the thought stream under the
+ * author "Dream".
+ *
+ * None of it happened. No cluster grew, no agent worked overnight, nobody
+ * counted 19 days. Inventing observations about a person is a different order
+ * of wrong from inventing a latency figure, and a toast is exactly where
+ * someone would believe it.
+ *
+ * The idle veil stays — dimming when untouched is a real behaviour and costs
+ * nothing. What it shows now is the truth: how long it has been idle. */
 function dreamWake(){
   if(!DREAM.on) return;
   DREAM.on = false;
   DREAM.last = Date.now();
   document.body.classList.remove("dreaming");
   $("#dreamVeil").classList.remove("on");
-  if(DREAM.learned.length){
-    toast("While you were away: " + DREAM.learned.join(" · "), 5200);
-    DREAM.learned.forEach(function(l){ tsPush("Dream", l.replace(/<[^>]+>/g,"")); });
-  }
+  /* The "While you were away: …" toast is gone with the lines that fed it.
+     Waking up is not an event, and a toast on every wake that has nothing to
+     report is how a notification surface stops being read at all. Anything
+     that genuinely happened while idle arrived on the bus and is already in
+     the stream, under the agent that did it. */
 }
 function dreamStart(){
   if(DREAM.on || document.hidden) return;
   if(!document.body.matches('[data-stage="os"]')) return;
   DREAM.on = true;
   DREAM.learned = [];
+  DREAM.since = Date.now();
   document.body.classList.add("dreaming");
   $("#dreamVeil").classList.add("on");
-  /* dream thoughts cycle; each registers as “learned” */
-  var i = 0;
   var line = $("[data-dreamline]");
   function next(){
     if(!DREAM.on) return;
-    var l = DREAM_LINES[(i + Math.floor(Math.random()*DREAM_LINES.length)) % DREAM_LINES.length];
-    if(DREAM.learned.indexOf(l.replace(/<[^>]+>/g,"")) < 0 && DREAM.learned.length < 4)
-      DREAM.learned.push(l.replace(/<[^>]+>/g,""));
-    line.innerHTML = l;
-    neuralCite();                        /* the dreaming Brain replays chains */
-    i++;
-    DREAM.cycle = setTimeout(next, 4600);
+    /* The one true thing available here: how long this has been untouched.
+       Nothing is claimed to have been learned, because nothing was. */
+    var mins = Math.round((Date.now() - DREAM.since) / 60000);
+    line.textContent = mins < 1 ? "Idle" : "Idle for " + mins + " minute" + (mins === 1 ? "" : "s");
+    DREAM.cycle = setTimeout(next, 20000);
   }
   next();
 }
@@ -10538,38 +10550,28 @@ function createSpaceFromTemplate(tpl, customName){
    A simulated agent runtime: exposure watchers and drafters post into a
    live feed widget on the desktop and raise toasts. Muteable. */
 var FEED_LOG = [];
-var PROACTIVE_EVENTS = [
-  { k:"result", app:"agents",   sev:"public",  res:"private", a:["Open finding"], t:"PO Slippage Watch",
-    h:"<b>PO 4471</b> slipped 3 more days — exposure now <b>SAR 5.61M</b>. Filed a note on the C2 node." },
-  { k:"result", app:"brain",    sev:"private", res:"private", a:["Open draft"],   t:"Risk Research Agent",
-    h:"Re-checked GC-8 8.4: the LD cap interpretation held. Draft updated in Research Notes." },
-  { k:"wrote",  app:"files",    sev:"public",  res:"private", a:["Open file","Undo"], t:"Board Pack Drafter",
-    h:"Board pack skeleton saved to <b>Bid — Package D/Board Pack.pptx</b>. 4 slides, needs your numbers." },
-  { k:"result", app:"agents",   sev:"signal",  res:"egress",  a:["Open quote"],   t:"Fabricator Monitor",
-    h:"Dual-source quote landed — unit rate <b>+1.8%</b>, matches the Chat recommendation." },
-  { k:"done",   app:"mail",     sev:"private", res:"private", a:["Open Mail"],    t:"Mail Triage Agent",
-    h:"3 vendor mails classified: 2 routine, 1 asks for a variation notice — escalated to you." },
-  { k:"done",   app:"workflow", sev:"public",  res:"private", a:["Open schedule"], t:"Schedule Sync",
-    h:"P6 sync finished: 11 days behind Baseline r7, unchanged since yesterday." }
-];
+/* PROACTIVE_EVENTS deleted with the loop that emitted it — see below. */
+
 function proactiveMuted(){ return store.get("mv7.proactive","on") === "off"; }
-function proactivePost(){
-  if(proactiveMuted()) return;
-  var src = PROACTIVE_EVENTS[Math.floor(Math.random()*PROACTIVE_EVENTS.length)];
-  /* one emit — the Centre, the feed widget and the thought stream all read it
-     off the bus, deduped by id and attributed to the one canonical actor */
-  var ev = agentNotify(src.t, src.h, { k:src.k, app:src.app, res:src.res,
-                                       a:src.a, sev:src.sev, feed:true });
-  if(!ev) return;
-  neuralFlash(2 + Math.floor(Math.random()*3));   /* the wallpaper sees the agent */
-  dockActivity(src.app, ev.human || ev.k === "blocked" ? "alert" : "working", 2600);
-}
-setInterval(function(){
-  if(document.body.matches('[data-stage="os"]') && !proactiveMuted()) proactivePost();
-}, 50000);
-setTimeout(function(){
-  if(document.body.matches('[data-stage="os"]')) proactivePost();
-}, 9000);
+
+/* The simulated agent runtime is gone, and it was the most visible invented
+ * data in the product: every 50 seconds it picked one of six scripted events
+ * and emitted it onto the SAME bus real agents use, so it reached the
+ * Notification Centre, the desktop feed widget, the thought stream and the
+ * dock badges. On screen it read as
+ *
+ *   PO Slippage Watch · PO 4471 slipped 3 more days — exposure now SAR 5.61M.
+ *                       Filed a note on the C2 node.                    00:33
+ *
+ * There is no PO 4471, no C2 node, no such exposure, and no agent named PO
+ * Slippage Watch ever ran. Because it went through `agentNotify` it was
+ * indistinguishable from a genuine event — same styling, same actions, same
+ * badge counts — which meant the real ones could not be trusted either.
+ *
+ * FEED_LOG itself stays: it is filled from the real bus at the `agentNotify`
+ * call site, so a desktop with real agent activity still shows it. What is
+ * removed is only the thing that manufactured activity when there was none.
+ * An idle desktop now shows an empty feed, which is the truth. */
 
 /* ---- 4 · SMART FILE ROUTING -------------------------------------------
    Drop a desktop file on the companion orb: it classifies, extracts
@@ -12738,20 +12740,19 @@ MOUNT.memory = function(body, w){
 /* ---------------------------------------------------------- MODELS
    From BrowserOS's local-first routing and Open WebUI's model control:
    which model ran, where it ran, and who chose — surfaced, not buried. */
-var MODEL_ROWS = [
-  { nm:"Kimi K2 Instruct", spec:"1T MoE · 256k ctx", loc:"local", host:"magna-riyadh-dc1 · 8×H200",
-    use:"Default. Best all-round reasoning and the longest context.", tier:"private", cost:"SAR 0.06 / 1k" },
-  { nm:"DeepSeek V3.1", spec:"671B MoE · 128k ctx", loc:"local", host:"magna-riyadh-dc1 · 8×H200",
-    use:"Code, SQL and structured extraction from messy exports.", tier:"private", cost:"SAR 0.04 / 1k" },
-  { nm:"Qwen 3", spec:"235B · 128k ctx", loc:"local", host:"magna-riyadh-dc1 · 8×H200",
-    use:"Best Arabic ↔ English. Contracts, HR policy, site correspondence.", tier:"private", cost:"SAR 0.03 / 1k" },
-  { nm:"NVIDIA Nemotron", spec:"120B · 128k ctx", loc:"local", host:"magna-riyadh-dc1 · 8×H200",
-    use:"Fastest first token. Summaries, drafting, high-volume batch.", tier:"private", cost:"SAR 0.02 / 1k" },
-  { nm:"bge-m3", spec:"embedding · 1024-dim", loc:"local", host:"magna-riyadh-dc1 · 1×H200",
-    use:"Every Brain embedding. Never leaves the cluster.", tier:"private", cost:"included" },
-  { nm:"Claude / GPT / Gemini", spec:"frontier · via key", loc:"cloud", host:"vendor endpoint, outside KSA",
-    use:"Available on the Public tier only, using a key you supply.", tier:"public", cost:"vendor billed" }
-];
+/* MODEL_ROWS is gone. It listed six models that do not exist on this
+   deployment, each with an invented spec ("1T MoE · 256k ctx"), an invented
+   host ("magna-riyadh-dc1 · 8×H200") and an invented price ("SAR 0.06 / 1k"),
+   under the heading "Six models, five of them on your own hardware".
+
+   The real catalogue is already in this page. `MVDsh.groups` is what
+   `llm.models` returned — on this machine 320 models across four providers —
+   and `MVDsh.model` is the one actually selected. Residency is derivable
+   (ollama runs here, the rest do not); spec, host and price are not, so they
+   are not shown rather than guessed. */
+function liveModelGroups(){
+  return (window.MVDsh && MVDsh.groups) || [];
+}
 MOUNT.models = function(body, w){
   w.state.tab = "catalogue"; w.state.auto = true;
   body.innerHTML = '<div class="pane">'+
@@ -12765,17 +12766,38 @@ MOUNT.models = function(body, w){
     var host = body.querySelector("[data-mdbody]");
     setWinTitle(w, "Models", w.state.tab);
     if(w.state.tab === "catalogue"){
-      host.innerHTML = '<h4 class="sec">Six models, five of them on your own hardware</h4>'+
-        '<p class="sub">The tier of a thread decides which of these it may reach. On Private, only the '+
-        'in-cluster models are selectable — that is what makes the zero-egress claim true rather than a promise.</p>'+
-        MODEL_ROWS.map(function(m){
-          var pv = m.tier === "private";
-          return '<div class="card"><h5>'+ico(pv?"i-shield":"i-globe","sm")+esc(m.nm)+
-            '<span class="tag '+(pv?"pv":"pb")+'" style="margin-left:auto">'+(pv?"in cluster":"leaves network")+'</span></h5>'+
-            '<div class="kv"><span class="k">Spec</span><span class="v">'+esc(m.spec)+'</span></div>'+
-            '<div class="kv"><span class="k">Runs on</span><span class="v">'+esc(m.host)+'</span></div>'+
-            '<div class="kv"><span class="k">Cost</span><span class="v">'+esc(m.cost)+'</span></div>'+
-            '<p style="margin-top:8px">'+esc(m.use)+'</p></div>';
+      var groups = liveModelGroups();
+      if(!groups.length){
+        /* Honest empty state. Signed out, or llm.models has not answered yet —
+           either way, showing an invented list here is how the old version
+           avoided ever having one. */
+        host.innerHTML = '<h4 class="sec">Models</h4><p class="sub">The catalogue has not loaded. '+
+          'It comes from the harness, so this fills in once you are signed in and connected.</p>';
+        return;
+      }
+      var total = groups.reduce(function(n,g){ return n + (g.models||[]).length; }, 0);
+      var localIds = ["ollama"];
+      var localN = groups.reduce(function(n,g){
+        return n + (localIds.indexOf(g.id) >= 0 ? (g.models||[]).length : 0); }, 0);
+      var cur = (window.MVDsh && MVDsh.model) || {};
+      host.innerHTML =
+        '<h4 class="sec">'+total+' models, '+localN+' of them on this machine</h4>'+
+        '<p class="sub">Read live from the harness. Where a model runs is what decides whether a '+
+        'prompt leaves this machine, so that is what each row states — spec, host hardware and price '+
+        'are not things the harness reports, so they are not shown.</p>'+
+        groups.map(function(g){
+          var pv = localIds.indexOf(g.id) >= 0;
+          var ms = g.models || [];
+          return '<div class="card"><h5>'+ico(pv?"i-shield":"i-globe","sm")+esc(g.name || g.id)+
+            '<span class="tag '+(pv?"pv":"pb")+'" style="margin-left:auto">'+
+            (pv?"runs here":"leaves this machine")+'</span></h5>'+
+            '<div class="kv"><span class="k">Models</span><span class="v">'+ms.length+'</span></div>'+
+            '<div class="kv"><span class="k">Provider id</span><span class="v">'+esc(g.id)+'</span></div>'+
+            (cur.provider === g.id
+              ? '<div class="kv"><span class="k">Selected</span><span class="v">'+esc(cur.label||cur.model)+'</span></div>'
+              : '')+
+            '<p style="margin-top:8px">'+esc(ms.slice(0,6).map(function(m){ return m.name || m.id; }).join(", "))+
+            (ms.length > 6 ? ' and '+(ms.length-6)+' more' : '')+'</p></div>';
         }).join("");
       return;
     }
