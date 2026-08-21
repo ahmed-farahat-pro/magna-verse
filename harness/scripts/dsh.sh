@@ -32,7 +32,11 @@ set -euo pipefail
 
 PORT="${MAGNA_DSH_PORT:-3080}"
 LOG="${MAGNA_DSH_LOG:-/tmp/magna-dsh.log}"
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# One deeper than it looks: this script lives in harness/scripts/, so the repo
+# root is two levels up. dsh is launched with the repo root as its cwd, and
+# that cwd becomes consoleRoot — which is what finds web-os/apps, plugins/
+# and .env. Getting it wrong starts a server that serves nothing.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Take the action off the front FIRST, then parse flags. The earlier version
 # looped on "$2" and used `shift 2`, which discarded the action along with the

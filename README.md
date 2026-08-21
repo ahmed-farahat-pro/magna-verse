@@ -37,12 +37,16 @@ cannot log an action in another app's name.
 
 | Path | What it is |
 |---|---|
-| **`packages/os/`** | **Layer 2.** The MagnaVERSE OS — one Cordis plugin. Owns the app registry, the command bus, the action journal, sign-in (`lib/auth.js`), and the HTTP routes under `/desktop`. |
-| **`packages/app-*/`** | **Layer 3.** Thirteen app plugins. Each has a `lib/` host half and a `client/` browser half. Install and remove them at runtime. |
+| **`backend/`** | The database. Numbered migrations for the `app` and `rag` schemas — the only place a schema is defined. |
+| **`web-os/`** | The desktop: layer 2 (`os/`), the Console it serves (`apps/`), and the vendored editor (`vendor/`). |
+| **`plugins/`** | Layer 3. One directory per app. |
+| **`harness/`** | How the DeepSeek Harness is composed and driven — the start script and the module linker. dsh itself is an npm dependency, not vendored here. |
+| **`web-os/os/`** | **Layer 2.** The MagnaVERSE OS — one Cordis plugin. Owns the app registry, the command bus, the action journal, sign-in (`lib/auth.js`), and the HTTP routes under `/desktop`. |
+| **`plugins/app-*/`** | **Layer 3.** Nineteen app plugins. Each has a `lib/` host half and a `client/` browser half. Install and remove them at runtime. |
 | **`apps/`** | The Console — the desktop UI itself (`app-7-console.html`), plus standalone app mockups. Served by the OS at `/desktop/console/`. |
 | **`docs/`** | Every design deliverable, brief and research note. Start at [`docs/system-status.html`](docs/system-status.html). |
 | **`scripts/`** | `link-harness.sh` — links the harness's own modules into each package (see [Why the link script exists](#why-the-link-script-exists)). `db-up.sh` — brings PostgreSQL and the auth service up and writes `.env`. |
-| **`supabase/migrations/`** | The `app` and `rag` schemas, as numbered SQL files applied in order. Never a schema edited by hand — the next environment must be reproducible from the repo alone. |
+| **`backend/supabase/migrations/`** | The `app` and `rag` schemas, as numbered SQL files applied in order. Never a schema edited by hand — the next environment must be reproducible from the repo alone. |
 | **`vendor/` `assets/`** | Self-hosted third-party code (Monaco, MIT) and static assets. Nothing loads from a CDN. |
 | `index.html` | The deliverables gallery. |
 
@@ -60,15 +64,15 @@ You need Node 20+ and [Ollama](https://ollama.com) if you want a local model.
 npm install -g @deepseek-ai/dsh
 
 # 2. Register the OS as a profile layer (once)
-dsh plugin --profile web add ./packages/os
+dsh plugin --profile web add ./web-os/os
 
 # 3. Link the harness's own modules into each package (see below — this is required)
-bash scripts/link-harness.sh
+bash harness/scripts/link-harness.sh
 
 # 4. Install the apps you want
 for p in docs sheets mail workflow api connections brain market \
          approvals ledger models terminal trajectory; do
-  dsh plugin --profile web add ./packages/app-$p
+  dsh plugin --profile web add ./plugins/app-$p
 done
 
 # 5. Run
@@ -105,7 +109,7 @@ kill $(pgrep -f "dsh web" | head -1) && npx @deepseek-ai/dsh web   # ← don't
 spawned. Both match that pattern, `head -1` usually picks the wrapper, and npm
 forwards the signal to its child only sometimes. So the kill looks successful,
 the shell moves straight to the `&&`, and the new process dies on a port that
-was never released. [`scripts/dsh.sh`](scripts/dsh.sh) targets the *port* —
+was never released. [`harness/scripts/dsh.sh`](harness/scripts/dsh.sh) targets the *port* —
 the resource actually in contention — and waits for it to be released before
 starting.
 
@@ -138,7 +142,7 @@ graph TB
 **Serving the shell is not serving the system.** A signed-out visitor gets the
 Console's HTML and its assets, because that is where the form lives. Everything
 that can *do* something — `/desktop/__os/*` and `/desktop/plugins/*` — answers 401
-until the cookie is real. `needsSession()` in `packages/os/lib/http.js` is written
+until the cookie is real. `needsSession()` in `web-os/os/lib/http.js` is written
 as a list of what is **public**, so a route added next month is guarded by default
 rather than exposed by default.
 
@@ -153,12 +157,12 @@ still has full harness privilege. Keep dsh on loopback; do not publish the port.
 
 ### Why the link script exists
 
-`dsh plugin add ./packages/os` installs a local directory with pnpm's `link:` protocol.
+`dsh plugin add ./web-os/os` installs a local directory with pnpm's `link:` protocol.
 The package therefore stays where it is in this repo, and Node resolves its imports by
 walking up from *here* — it never reaches the profile's module farm at
 `$DSH_HOME/profiles/node_modules`.
 
-`scripts/link-harness.sh` bridges that gap by symlinking the harness's own copies in.
+`harness/scripts/link-harness.sh` bridges that gap by symlinking the harness's own copies in.
 Linking rather than installing a second copy is deliberate: **two copies of Cordis would
 mean two `Service` base classes**, and a service registered against one would be
 invisible to code holding the other.
@@ -227,7 +231,7 @@ because the browser only ever knows directories.
 ## Writing an app plugin
 
 An app is a manifest, a command handler, a browser half, and some tools.
-`packages/app-docs/` is the smallest complete example. The host half:
+`plugins/app-docs/` is the smallest complete example. The host half:
 
 ```js
 export const name = "magna-app-notes";
@@ -350,7 +354,7 @@ cannot be removed: [`docs/schema-map.md`](docs/schema-map.md).
 
 Read out of the running database, not from the migration files — so this is what
 is actually there. Source of truth remains
-[`supabase/migrations/`](supabase/migrations/); never edit a schema by hand in
+[`backend/supabase/migrations/`](backend/supabase/migrations/); never edit a schema by hand in
 the dashboard, because the next environment has to be reproducible from the repo
 alone.
 

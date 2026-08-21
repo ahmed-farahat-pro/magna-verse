@@ -42,7 +42,7 @@ function validateTarget(target, repoRoot) {
   }
   if (target.startsWith("/") || target.startsWith(".")) {
     if (!repoRoot) throw new Error("market: no workspace root configured, so a path cannot be validated");
-    const base = resolve(repoRoot, "packages");
+    const base = resolve(repoRoot, "plugins");
     const abs = resolve(repoRoot, target);
     if (abs !== base && !abs.startsWith(base + sep)) {
       throw new Error("market: refusing a path outside this workspace's packages directory");
@@ -86,13 +86,13 @@ export async function catalogue(repoRoot, running, profileDir) {
   const out = [];
   let dirs = [];
   try {
-    dirs = await readdir(join(repoRoot, "packages"), { withFileTypes: true });
+    dirs = await readdir(join(repoRoot, "plugins"), { withFileTypes: true });
   } catch {
     return [];
   }
   for (const d of dirs) {
     if (!d.isDirectory()) continue;
-    const dir = join(repoRoot, "packages", d.name);
+    const dir = join(repoRoot, "plugins", d.name);
     let pkg;
     try {
       pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));

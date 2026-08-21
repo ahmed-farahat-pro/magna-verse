@@ -374,21 +374,24 @@ export function createDesktopHandler(opts) {
         return;
       }
       if (rel === "console/" || rel === "console/index.html") {
-        await serveFrom(join(consoleRoot, "apps"), "app-7-console.html", req, res);
+        await serveFrom(join(consoleRoot, "web-os", "apps"), "app-7-console.html", req, res);
         return;
       }
       if (rel.startsWith("console/")) {
-        await serveFrom(join(consoleRoot, "apps"), rel.slice("console/".length), req, res);
+        await serveFrom(join(consoleRoot, "web-os", "apps"), rel.slice("console/".length), req, res);
         return;
       }
       if (rel.startsWith("vendor/")) {
-        await serveFrom(join(consoleRoot, "vendor"), rel.slice("vendor/".length), req, res);
+        await serveFrom(join(consoleRoot, "web-os", "vendor"), rel.slice("vendor/".length), req, res);
         return;
       }
-      if (rel.startsWith("assets/")) {
-        await serveFrom(join(consoleRoot, "assets"), rel.slice("assets/".length), req, res);
-        return;
-      }
+        /* The `assets/` route went with the folder. It served the design
+           prototypes, nothing in the Console ever requested it, and a route
+           pointing at a directory that no longer exists is worse than none:
+           it answers 404 in a way that reads like a missing file rather than
+           a removed feature. `needsSession()` still lists `assets/` as public,
+           which is deliberately left — that list is deny-by-default, so a
+           stale ALLOW for a path nothing serves grants nothing.            */
     }
 
     if (rel === "" || rel === "index.html") rel = "index.html";
