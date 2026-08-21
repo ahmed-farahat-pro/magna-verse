@@ -3,6 +3,7 @@ import { dirname, resolve, join, relative, sep, basename } from "node:path";
 import { realpath, stat, mkdir, readFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { z } from "zod";
+import { makeDevices } from "./devices.js";
 
 /**
  * Code — a layer-3 app plugin.
@@ -281,6 +282,7 @@ const GIT_ENV = {
 
 export async function apply(ctx) {
   const os = ctx.magnaOS;
+  const devices = makeDevices(os);
 
   let domain = null;
   try { domain = await ctx.storageDomain.open(SPEC); }
@@ -1195,6 +1197,69 @@ export async function apply(ctx) {
       case "modelInfo":
         return os.sys.modalities(Array.isArray(args.models) ? args.models : []);
 
+      /* ---- devices ---------------------------------------------------------
+         One interface, two sources — see lib/devices.js. `source` travels on
+         every call rather than being stored as server state, so two windows
+         can watch different sources at once and neither can change the other's
+         out from under it. */
+
+      case "deviceSources": {
+        const [l, r] = await Promise.all([devices.local.available(), devices.remote.available()]);
+        return {
+          sources: [
+            { kind: "local", name: "On this Mac", ready: !!(l.ios || l.android), ...l },
+            { kind: "remote", name: "Remote device farm", ready: false, ...r },
+          ],
+        };
+      }
+
+      case "deviceList":
+        return { devices: await devices.pick(args.source).list() };
+
+      case "deviceBoot":
+        return devices.pick(args.source).boot(String(args.id || ""));
+
+      case "deviceShutdown":
+        return devices.pick(args.source).shutdown(String(args.id || ""));
+
+      case "deviceFrame":
+        return devices.pick(args.source).frame(String(args.id || ""), args.width);
+
+      case "deviceTap":
+        return devices.pick(args.source).tap(String(args.id || ""), args.x, args.y);
+
+      case "deviceText":
+        return devices.pick(args.source).text(String(args.id || ""), args.text);
+
+      case "deviceKey":
+        return devices.pick(args.source).key(String(args.id || ""), String(args.name || ""));
+
+      /* ---- a persistent shell ----------------------------------------------
+         Not `run` above. `run` is one command in a fresh process, so `cd ios`
+         changes the working directory of something that has already exited and
+         every command starts from the same place forever. A PTY is one live
+         bash: cd sticks, export sticks, and a build that asks a question gets
+         to receive the answer. Simulator work is full of both. */
+
+      case "termOpen": {
+        const root = await rootOf(args);
+        const sid = String(args.sessionId || "");
+        if (!sid) throw new Error("code: a terminal needs the window's agent session");
+        return os.sys.terminalOpen(sid, { cwd: root, name: args.name || "code" });
+      }
+
+      case "termSend":
+        return os.sys.terminalSend(String(args.sessionId || ""), String(args.id || ""),
+                                   String(args.data == null ? "" : args.data),
+                                   { waitMs: Math.min(Number(args.waitMs) || 1200, 15000) });
+
+      case "termRead":
+        return os.sys.terminalRead(String(args.sessionId || ""), String(args.id || ""),
+                                   Number(args.offset) || 0);
+
+      case "termClose":
+        return os.sys.terminalClose(String(args.sessionId || ""), String(args.id || ""));
+
       case "write": {
         const root = await rootOf(args);
         const file = await within(root, args.path);
@@ -1601,7 +1666,10 @@ export async function apply(ctx) {
                  "tree", "read", "readImage", "bundle", "modelInfo", "write", "run",
                  "claim", "release", "pending", "decide",
                  "find", "grep", "gitStatus", "gitHead", "gitStage", "gitUnstage",
-                 "gitCommit", "history"],
+                 "gitCommit", "history",
+                 "deviceSources", "deviceList", "deviceBoot", "deviceShutdown",
+                 "deviceFrame", "deviceTap", "deviceText", "deviceKey",
+                 "termOpen", "termSend", "termRead", "termClose"],
       /* `browse` reads directory names and nothing else, and `cloneStatus` is
          polled every second — neither should fill the journal with entries
          nobody asked for. The clone itself is journalled, once, when it lands.
@@ -1611,9 +1679,14 @@ export async function apply(ctx) {
          swamp the journal with the fact that a window is open. The three
          commands that CHANGE the repository are deliberately absent from this
          list: staging and committing are exactly what a journal is for. */
+      /* `deviceFrame` and `termRead` are the two that matter most here: one
+         runs three times a second and the other every few hundred milliseconds.
+         Journalling either would bury every real entry under the fact that a
+         window is open. */
       readOnly: ["recent", "browse", "tree", "read", "readImage", "bundle", "modelInfo",
                  "cloneStatus", "pending",
-                 "find", "grep", "gitStatus", "gitHead", "history"],
+                 "find", "grep", "gitStatus", "gitHead", "history",
+                 "deviceSources", "deviceList", "deviceFrame", "termRead"],
     },
     clientRoot: resolve(HERE, "..", "client"),
     clientEntry: "app.js",
