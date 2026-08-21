@@ -1868,6 +1868,62 @@ export function mount(host, root, win) {
    * Handing it the current contents removes the guessing entirely. It also
    * helps a model that CAN call tools, by saving it a read.
    */
+  /* ---- the project brief ---------------------------------------------------
+     Sent once per session, ahead of the first message.
+
+     Written after watching a turn fail four ways at once. Asked to build a
+     Flutter app, the agent proposed `emulator -avd YOUR_AVD_NAME` (the real
+     ones are mafesh_api26/api34/pixel), then `cd ~/Desktop/magna_starter`
+     (outside the project, so the sandbox refuses it), calling `flutter`
+     (not installed on this machine) — and its first command was rejected for
+     length, so the folder the second one cd'd into never existed.
+
+     None of that was unknowable. The device rail had every device name on
+     screen. The point is that it was on screen for the PERSON, and the agent
+     had `tools: []`. Discovering an environment by running commands and reading
+     the errors is a slow, expensive way to learn what one cheap call states.
+  ------------------------------------------------------------------------- */
+  let briefed = false;
+
+  async function projectBrief() {
+    if (briefed || !project) return "";
+    let e;
+    try { e = await host.invoke("env", { root: project.root }); }
+    catch { briefed = true; return ""; }
+    briefed = true;
+
+    const lines = ["Facts about this machine and this project. Use them instead of guessing:", ""];
+    lines.push("Project root: " + e.root);
+    lines.push("Writes are confined to that folder. A path outside it is refused by the " +
+               "sandbox, not by the command — do not propose one.");
+    lines.push("");
+    if (e.toolchains) {
+      lines.push("Installed: " + (e.toolchains.present.join(", ") || "none of the usual build tools"));
+      /* The absent list matters more than the present one. It is the half that
+         stops a plan being built on a tool that is not there. */
+      lines.push("NOT installed: " + (e.toolchains.absent.join(", ") || "—") +
+                 ". Do not write commands that call these; say they are missing instead.");
+      lines.push("");
+    }
+    const ios = (e.devices || []).filter((d) => d.platform === "ios");
+    const dro = (e.devices || []).filter((d) => d.platform === "android");
+    if (dro.length) {
+      lines.push("Android emulators (exact -avd names): " +
+                 dro.map((d) => d.avdName + (d.state === "booted" ? " [running]" : "")).join(", "));
+    }
+    if (ios.length) {
+      const booted = ios.filter((d) => d.state === "booted");
+      lines.push("iOS simulators: " + ios.length + " available" +
+                 (booted.length ? "; booted now: " + booted.map((d) => d.name + " (" + d.udid + ")").join(", ")
+                                : "; none booted"));
+    }
+    if (!ios.length && !dro.length) lines.push("No simulators were found on this machine.");
+    lines.push("");
+    lines.push("One command per step, and use your write/edit tools for file contents rather " +
+               "than shell heredocs — a step over 16000 characters is refused.");
+    return lines.join("\n");
+  }
+
   function withOpenFile(text) {
     if (!openPath) return text;
     /* Not when it is already in the tray. Attaching the open file and then
@@ -2708,10 +2764,13 @@ export function mount(host, root, win) {
     try {
       await ensureSession();
 
-      /* Build the turn. Order is deliberate: context, then pictures, then the
-         instruction last, so the thing being asked is the most recent text the
-         model sees rather than being buried under 40k characters of files. */
+      /* Build the turn. Order is deliberate: the brief, then context, then
+         pictures, then the instruction last, so the thing being asked is the
+         most recent text the model sees rather than being buried under 40k
+         characters of files. */
       const blocks = [];
+      const brief = await projectBrief();
+      if (brief) blocks.push({ type: "text", text: brief });
       const paths = attached.filter((a) => a.kind !== "image").map((a) => a.path);
       if (paths.length) {
         /* Re-bundled at send time even when the meter already measured it: the

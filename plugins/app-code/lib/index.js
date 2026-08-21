@@ -1197,6 +1197,63 @@ export async function apply(ctx) {
       case "modelInfo":
         return os.sys.modalities(Array.isArray(args.models) ? args.models : []);
 
+      /**
+       * What is actually on this machine, and where writes may land.
+       *
+       * This exists because of a specific failure. Asked to build a Flutter app
+       * for iOS and Android, the agent emitted:
+       *
+       *     emulator -avd YOUR_AVD_NAME &
+       *     cd ~/Desktop/magna_starter && flutter run -d all
+       *
+       * Every part of that was a guess, and every guess was wrong. The real
+       * AVDs are named `mafesh_api26`, `mafesh_api34` and `mafesh_pixel`;
+       * Flutter is not installed at all; and `~/Desktop/magna_starter` is
+       * outside the open project, so the sandbox refuses to create it —
+       * "Operation not permitted".
+       *
+       * It guessed because nothing told it otherwise. The device rail knows
+       * every one of these facts and shows them to the PERSON; the agent was
+       * given `tools: []`. Discovering the environment by running commands and
+       * reading the errors is a slow, expensive way to learn what one cheap
+       * call can state.
+       */
+      case "env": {
+        const root = await rootOf(args);
+        /* One shell, not a dozen spawns: this runs on every session start and
+           twelve process launches to answer twelve yes/no questions is a
+           visible pause on the first message. */
+        const names = ["flutter", "dart", "node", "npm", "pnpm", "yarn", "python3",
+                       "xcodebuild", "swift", "pod", "gradle", "java", "go", "cargo"];
+        const probe = await os.sys.shell(
+          names.map((n) => 'command -v ' + n + ' >/dev/null 2>&1 && echo "' + n + '"').join("; "),
+          { cwd: root, timeoutMs: 20000 },
+        );
+        const found = new Set((probe.stdout || "").split("\n").map((s) => s.trim()).filter(Boolean));
+
+        let devs = [];
+        try { devs = await devices.local.list(); } catch { devs = []; }
+
+        return {
+          root,
+          /* Named exactly as the sandbox sees it. An agent that knows the fence
+             stops proposing paths outside it. */
+          writableRoot: root,
+          toolchains: {
+            present: names.filter((n) => found.has(n)),
+            absent: names.filter((n) => !found.has(n)),
+          },
+          devices: devs.map((d) => ({
+            name: d.name, platform: d.platform, state: d.state,
+            /* The exact token a command needs. `avd:` is our prefix; the
+               emulator wants the bare name, and that distinction is precisely
+               where YOUR_AVD_NAME came from. */
+            avdName: d.platform === "android" ? d.name : undefined,
+            udid: d.platform === "ios" ? d.id : undefined,
+          })),
+        };
+      }
+
       /* ---- devices ---------------------------------------------------------
          One interface, two sources — see lib/devices.js. `source` travels on
          every call rather than being stored as server state, so two windows
@@ -1387,7 +1444,22 @@ export async function apply(ctx) {
         const root = await rootOf(args);
         const command = String(args.command || "").trim();
         if (!command) throw new Error("code: no command given");
-        if (command.length > 4000) throw new Error("code: that command is too long to be one step");
+        /* Was 4000, and it refused a legitimate step: a heredoc that writes a
+           source file is long by nature, and the one it rejected was the
+           `flutter create` that would have made the project the NEXT command
+           tried to cd into. So one refusal produced two failures, and the
+           second one — "No such file or directory" — pointed at the wrong
+           cause entirely.
+
+           Raised, and the refusal now says what to do instead. A cap still
+           exists: a step nobody can read in the approval card is a step nobody
+           is really approving, which is the whole point of the gate. */
+        if (command.length > 16000) {
+          throw new Error(
+            "code: that command is " + command.length + " characters, over the 16000 limit for one " +
+            "step. Write files with the write/edit tools rather than heredocs, and run one thing " +
+            "at a time — a step too long to read in the approval card is a step nobody is approving.");
+        }
 
         const r = await os.sys.shell(command, {
           cwd: root,
@@ -1404,10 +1476,21 @@ export async function apply(ctx) {
           actor: "user", verb: "run", target: command.slice(0, 120),
           summary: (r.exitCode === 0 ? "ran: " : "failed: ") + command.slice(0, 120),
         });
+        /* The sandbox refuses a write outside the open project with the kernel's
+           own words — "Operation not permitted" — which names the symptom and
+           not the cause. An agent reading that concludes its syntax was wrong
+           and tries again with a different flag. Saying which fence it hit, and
+           where the fence is, turns a retry loop into one correct next step. */
+        const fenced = /Operation not permitted|Read-only file system|file access denied/i
+          .test(r.stderr || "");
         return {
           command, exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr,
           ms: r.ms, timedOut: !!r.timedOut,
           sandbox: r.sandbox || null,
+          hint: fenced
+            ? "That was refused by the sandbox, not by the command. Writes are confined to " +
+              root + " — work inside the open project, or open the other folder as a project first."
+            : null,
         };
       }
 
@@ -1666,7 +1749,7 @@ export async function apply(ctx) {
                  "tree", "read", "readImage", "bundle", "modelInfo", "write", "run",
                  "claim", "release", "pending", "decide",
                  "find", "grep", "gitStatus", "gitHead", "gitStage", "gitUnstage",
-                 "gitCommit", "history",
+                 "gitCommit", "history", "env",
                  "deviceSources", "deviceList", "deviceBoot", "deviceShutdown",
                  "deviceFrame", "deviceTap", "deviceText", "deviceKey",
                  "termOpen", "termSend", "termRead", "termClose"],
@@ -1685,7 +1768,7 @@ export async function apply(ctx) {
          window is open. */
       readOnly: ["recent", "browse", "tree", "read", "readImage", "bundle", "modelInfo",
                  "cloneStatus", "pending",
-                 "find", "grep", "gitStatus", "gitHead", "history",
+                 "find", "grep", "gitStatus", "gitHead", "history", "env",
                  "deviceSources", "deviceList", "deviceFrame", "termRead"],
     },
     clientRoot: resolve(HERE, "..", "client"),
