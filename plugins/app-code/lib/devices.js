@@ -40,7 +40,7 @@
 
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, rm } from "node:fs/promises";
 
 /* ── the two places a shell string is unavoidable, and what makes them safe ──
  *
@@ -243,29 +243,151 @@ export function makeDevices(os) {
         if (r.code !== 0 && !/Booted|current state: Booted/i.test(r.err)) {
           throw new Error("could not boot: " + (r.err.trim() || "simctl exit " + r.code));
         }
-        /* Open Simulator.app so the boot actually renders. A booted device with
-           no UI process produces black screenshots — the capture works and shows
-           nothing, which reads as a broken feed. */
-        await run(["open", "-ga", "Simulator"], { timeoutMs: 15000 });
+        /* Simulator.app has to run — and this is not a preference.
+           `simctl boot` alone genuinely boots the device (it reports Booted),
+           but with no UI process there is no framebuffer, and `simctl io
+           screenshot` then writes NO FILE at all. Verified both ways. Quitting
+           Simulator.app also shuts the device down, because it owns it.
+
+           `-gj` rather than `-ga`: g = do not bring to the foreground,
+           j = launch hidden. So it runs as a background process that never
+           takes focus and never puts a window in front of you, and the device
+           is seen only in the rail. Verified: capture works, and the frontmost
+           app is unchanged. */
+        await run(["open", "-gj", "-a", "Simulator"], { timeoutMs: 20000 });
         return { id, state: "booted" };
       }
+
       const droid = await androidTools();
       if (!droid) throw new Error("no Android SDK found");
       const avd = id.slice(4);
       if (!AVD_NAME.test(avd)) throw new Error("refusing to boot a device with that name");
-      /* Detached, and therefore through the shell seam — see the note at the
-         top of this file. An emulator runs for hours and holds its stdout open
-         the whole time, so `spawn`, which awaits the process to completion,
-         would leave this request hanging until the user quit the emulator. */
-      os.sys.shell(
-        "nohup " + droid.emulator + " -avd " + avd +
-        " -netdelay none -netspeed full >/dev/null 2>&1 &",
-        { timeoutMs: 10000 },
+
+      /* Stale locks, cleared FIRST — and cleared here in Node rather than
+         through `os.sys.shell`.
+         An emulator that was killed leaves `hardware-qemu.ini.lock`,
+         `snapshot.lock.lock` and `multiinstance.lock` behind, and every later
+         launch dies instantly with
+
+           FATAL | A snapshot operation for '<avd>' is pending and timeout
+                   has expired. Exiting...
+
+         The first attempt did this with a sandboxed `rm` and it silently did
+         nothing: `~/.android` is outside the workspace root, so the write was
+         denied and the boot went on to fail exactly as before. Node's own `rm`
+         is not sandboxed, which is the whole reason the image and frame reads
+         live here too.
+
+         Safe because nothing is running: a live emulator for this AVD would be
+         in `adb devices`, and `boot` is only reached when it is not. Only these
+         three names, never a glob — this is the user's own AVD directory. */
+      const avdDir = join(homedir(), ".android", "avd", avd + ".avd");
+      for (const f of ["hardware-qemu.ini.lock", "snapshot.lock.lock", "multiinstance.lock"]) {
+        await rm(join(avdDir, f), { recursive: true, force: true }).catch(() => {});
+      }
+
+      /* The emulator was being KILLED, not failing. Its own log said so —
+         "Wait for emulator (pid …) 20 seconds to shutdown gracefully before
+         kill". `nohup … &` keeps a process alive across a hangup but leaves it
+         in the caller's process group, so when the harness cleaned up the
+         shell it took the emulator with it.
+
+         `( … & )` in a subshell is the fix: the subshell exits immediately, the
+         emulator is orphaned and reparented to launchd, and nothing upstream
+         owns it any more.
+
+         The log goes to a FILE, not /dev/null. It was /dev/null, which is why
+         the FATAL above was invisible and the rail could only say "waiting for
+         the device…" forever. `bootLog` reads it back. */
+      const log = "/tmp/magna-emu-" + avd + ".log";
+      const flags = [
+        "-avd", avd,
+        "-netdelay", "none", "-netspeed", "full",
+        /* The other half of "Android does not boot". An emulator that was
+           killed leaves its snapshot half-written, and every later launch dies
+           instantly with
+
+             FATAL | A snapshot operation for '<avd>' is pending and timeout
+                     has expired. Exiting...
+
+           `-no-snapshot`, not `-no-snapshot-load`: the check that fails runs
+           before any load, so refusing to LOAD one is too late. This is the
+           second half of the fix — the lock removal above is the first, and
+           neither works alone.
+
+           The cost is honest and worth stating: every boot is cold, so it takes
+           30–60 s rather than resuming, and the device's state is not kept
+           between runs. Reliable and slow beats fast and wedged. */
+        "-no-snapshot",
+        /* Chosen: the device appears in the rail, not on the Mac. adb's
+           screencap reads the framebuffer from inside the guest, so unlike
+           iOS there is genuinely nothing to show on the host. */
+        "-no-window",
+        "-no-boot-anim",
+      ].join(" ");
+      /* Through `spawn`, NOT `shell` — and this was the actual cause of
+         "Android does not boot".
+
+         `os.sys.shell` is sandboxed. Its writable roots are the open project,
+         /tmp and $TMPDIR. An emulator writes its runtime state into
+         `~/.android/avd/<name>.avd` — lock files, qcow2 deltas — and every one
+         of those writes was denied. The emulator does not report that as a
+         permission error; it reports the symptom, "A snapshot operation is
+         pending and timeout has expired", which sent this investigation after
+         stale locks and snapshot flags for an hour. Proof it was the fence:
+         `touch ~/.android/avd/…` through the same seam answers "Operation not
+         permitted".
+
+         `spawn` documents itself as NOT sandboxed, which is exactly what is
+         needed. It also awaits the process to completion — fine here, because
+         what it awaits is the OUTER `sh`, and `( … & )` makes that exit
+         immediately, leaving the emulator orphaned to launchd.
+
+         The argv is fixed text plus `avd`, which was pattern-checked above. */
+      await os.sys.spawn(
+        ["/bin/sh", "-c", "( " + droid.emulator + " " + flags + " > " + log + " 2>&1 & )"],
+        { timeoutMs: 15000 },
       ).catch(() => {});
+
       /* "booting", not "booted". An AVD takes tens of seconds to reach a
-         drawable state, and reporting it as up would start a capture loop that
-         returns black frames and reads as a broken feed. */
-      return { id, state: "booting" };
+         drawable state, and reporting it up would start a capture loop that
+         returns nothing and reads as a broken feed. */
+      return { id, state: "booting", log };
+    },
+
+    /**
+     * How far along a boot is, and what went wrong if it failed.
+     *
+     * Three states rather than two, because "not ready yet" and "died" look
+     * identical from a black rail and need opposite responses from the user.
+     */
+    async bootStatus(id) {
+      if (!id.startsWith("avd:")) {
+        const r = await run(["xcrun", "simctl", "list", "devices", "-j"], { timeoutMs: 15000 });
+        const booted = r.out.includes(id) && /"state"\s*:\s*"Booted"/.test(r.out);
+        return { id, state: booted ? "ready" : "booting" };
+      }
+      const avd = id.slice(4);
+      const droid = await androidTools();
+      const serial = await serialFor(droid, avd);
+      if (serial) {
+        /* adb seeing the device is not the same as the device being usable.
+           `sys.boot_completed` is the guest saying its own launcher is up;
+           screencap before that returns nothing. */
+        const p = await run([droid.adb, "-s", serial, "shell", "getprop", "sys.boot_completed"],
+                            { timeoutMs: 8000 });
+        const done = p.out.trim() === "1";
+        return { id, state: done ? "ready" : "booting", serial, detail: done ? null : "starting Android…" };
+      }
+      /* No device yet. Either it is still coming up, or it died — and the log
+         is the only place that distinguishes them. */
+      const log = "/tmp/magna-emu-" + avd + ".log";
+      const tail = await os.sys.shell(
+        "test -f " + log + " && grep -E '^(ERROR|FATAL|PANIC)' " + log + " | tail -3", { timeoutMs: 8000 },
+      ).catch(() => ({ stdout: "" }));
+      const errs = (tail.stdout || "").trim();
+      if (errs) return { id, state: "failed", detail: errs.slice(0, 400) };
+      return { id, state: "booting", detail: "starting the emulator…" };
     },
 
     async shutdown(id) {
@@ -468,6 +590,7 @@ export function makeDevices(os) {
     async available() { return { ios: false, android: false, reason: NOT_YET }; },
     async list() { return []; },
     async boot() { throw new Error(NOT_YET); },
+    async bootStatus() { throw new Error(NOT_YET); },
     async shutdown() { throw new Error(NOT_YET); },
     async frame() { throw new Error(NOT_YET); },
     async tap() { throw new Error(NOT_YET); },

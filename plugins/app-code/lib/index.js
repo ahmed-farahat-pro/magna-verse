@@ -1276,6 +1276,9 @@ export async function apply(ctx) {
       case "deviceBoot":
         return devices.pick(args.source).boot(String(args.id || ""));
 
+      case "deviceBootStatus":
+        return devices.pick(args.source).bootStatus(String(args.id || ""));
+
       case "deviceShutdown":
         return devices.pick(args.source).shutdown(String(args.id || ""));
 
@@ -1750,7 +1753,7 @@ export async function apply(ctx) {
                  "claim", "release", "pending", "decide",
                  "find", "grep", "gitStatus", "gitHead", "gitStage", "gitUnstage",
                  "gitCommit", "history", "env",
-                 "deviceSources", "deviceList", "deviceBoot", "deviceShutdown",
+                 "deviceSources", "deviceList", "deviceBoot", "deviceBootStatus", "deviceShutdown",
                  "deviceFrame", "deviceTap", "deviceText", "deviceKey",
                  "termOpen", "termSend", "termRead", "termClose"],
       /* `browse` reads directory names and nothing else, and `cloneStatus` is
@@ -1769,7 +1772,7 @@ export async function apply(ctx) {
       readOnly: ["recent", "browse", "tree", "read", "readImage", "bundle", "modelInfo",
                  "cloneStatus", "pending",
                  "find", "grep", "gitStatus", "gitHead", "history", "env",
-                 "deviceSources", "deviceList", "deviceFrame", "termRead"],
+                 "deviceSources", "deviceList", "deviceFrame", "deviceBootStatus", "termRead"],
     },
     clientRoot: resolve(HERE, "..", "client"),
     clientEntry: "app.js",

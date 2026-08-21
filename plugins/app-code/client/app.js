@@ -2494,9 +2494,31 @@ export function mount(host, root, win) {
     canvas.addEventListener("click", (e) => tapDevice(rec, e));
 
     if (d.state !== "booted") {
-      note(rec, "booting…");
+      note(rec, "starting…");
       try { await host.invoke("deviceBoot", { source: devSource, id: d.id }); }
       catch (err) { note(rec, err.message, true); return; }
+      /* Wait for READY, not for the boot call to return. An AVD answers adb
+         long before its launcher is up, and capturing in between returns
+         nothing — which the rail used to render as "waiting for the device…"
+         forever, with no way to tell a slow boot from a dead one. `bootStatus`
+         distinguishes booting / ready / failed, and a failure carries the
+         emulator's own FATAL line. */
+      const readyOrDead = await (async () => {
+        for (let i = 0; i < 60; i++) {
+          if (rec.stopped) return null;
+          let s;
+          try { s = await host.invoke("deviceBootStatus", { source: devSource, id: d.id }); }
+          catch { s = null; }
+          if (s && s.state === "ready") return s;
+          if (s && s.state === "failed") { note(rec, s.detail || "the device failed to start", true); return null; }
+          note(rec, (s && s.detail) || "starting…  " + (i * 3) + "s");
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+        note(rec, "gave up after 3 minutes — check the emulator log", true);
+        return null;
+      })();
+      if (!readyOrDead) return;
+      rec.canInput = readyOrDead.canInput !== undefined ? readyOrDead.canInput : rec.canInput;
     }
     frameLoop(rec);
   }
