@@ -1,0 +1,38 @@
+{
+  "name": "@magna/app-agents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A task manager that reports what is actually running: live agent sessions and their measured token usage.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client",
+    "cordis.patch.yml"
+  ],
+  "magna": {
+    "appId": "agents",
+    "title": "Task Manager",
+    "publisher": "Magna",
+    "permissions": {
+      "grant": [
+        "sessions:read"
+      ],
+      "deny": [
+        "sessions:write",
+        "net:egress"
+      ]
+    },
+    "category": "See what happened",
+    "tagline": "The agents running right now, with the tokens they have actually spent.",
+    "glyph": "\u25a3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  }
+}

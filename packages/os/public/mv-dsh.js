@@ -138,11 +138,45 @@
       });
     },
 
-    session: function (winKey) {
+    /**
+     * @param winKey  stable key for the calling window
+     * @param opts    optional {cwd, agentPreset}
+     *
+     * `cwd` is not a convenience. It becomes SessionHeader.cwd, which becomes
+     * the sandbox's workspaceRoot, which is what bash / read / write / edit /
+     * glob / grep resolve paths against — so "the agent cannot leave this
+     * folder" is enforced by the harness rather than by us filtering strings.
+     *
+     * `agentPreset` is named explicitly because the inherited default is
+     * `cordis`, the preset-AUTHORING agent. A session created without naming
+     * one gets that, which is not what any app here wants.
+     */
+    session: function (winKey, opts) {
       if (sessions[winKey] && sessions[winKey].id) return Promise.resolve(sessions[winKey].id);
       sessions[winKey] = sessions[winKey] || {};
       if (sessions[winKey].pending) return sessions[winKey].pending;
-      var p = rpc("session.create", {}).then(function (v) {
+      var header = {};
+      if (opts && opts.cwd) header.cwd = opts.cwd;
+      /* `standard` unless a caller asks for something else.
+
+         Naming it is not a preference, it is a bug fix. The deployment default
+         is `cordis` — the preset for AUTHORING presets — and on this profile it
+         does not even mount:
+
+           preset "cordis" failed to mount: failed to apply loader entry
+           tool-cordis: Host Cordis inspect provider "Service" is already
+           registered
+
+         because `dsh-tool-cordis` is already composed at the host plane and the
+         preset tries to compose it again inside the agent realm. Every window
+         that did not name a preset inherited that, so Chat could not send at
+         all. `standard` composes no tool-cordis and is the full coding and
+         reasoning agent — which is what someone opening a chat wants anyway.
+
+         Left overridable: app-code passes `standard` explicitly and something
+         later may legitimately want `minimal`. */
+      header.agentPreset = (opts && opts.agentPreset) || "standard";
+      var p = rpc("session.create", header).then(function (v) {
         sessions[winKey].id = v.sessionId;
         /* create ignores a model field, so select explicitly or the session
            quietly runs on the deployment default. */
@@ -172,7 +206,7 @@
      * @param onDone  called with (reason, ms)
      * @param onTick  called after each token, for scroll-following
      */
-    send: function (winKey, text, node, onDone, onTick) {
+    send: function (winKey, text, node, onDone, onTick, opts) {
       var t0 = Date.now();
       var out = document.createElement("div");
       out.className = "mv-stream";
@@ -226,7 +260,7 @@
         }
       });
 
-      return MVDsh.session(winKey).then(function (sid) {
+      return MVDsh.session(winKey, opts).then(function (sid) {
         /* Resolves on acceptance, not completion. Everything arrives on the
            mux above. */
         return rpc("session.prompt", {
@@ -250,66 +284,279 @@
      surface stays with the harness bridge. It styles itself from the active
      theme's own custom properties, so it follows every theme without knowing
      any of them. */
-  function injectPicker(groups) {
-    var bar = document.getElementById("menubar");
-    if (!bar || document.getElementById("mvModelWrap")) return;
+  /* ---- the model picker ---------------------------------------------------
+     A native <select> was the first version and it was the wrong control here.
+     It could not show which models run on your own hardware and which leave the
+     machine — the one fact this product exists to make legible — because an
+     <option> renders as plain text with no room for a badge. So the residency
+     of the CURRENT model sat in a separate pill beside the select, and the
+     residency of every OTHER model was invisible until you had already picked
+     it. You had to change model to find out where it would run.
 
+     This is a popover instead: every row carries its own residency, so the
+     choice is informed before it is made rather than after.
+  ------------------------------------------------------------------------ */
+  var pickerStyled = false;
+
+  function pickerCss() {
+    if (pickerStyled) return;
+    pickerStyled = true;
     var css = document.createElement("style");
     css.textContent =
-      "#mvModelWrap{display:inline-flex;align-items:center;gap:7px;margin:0 8px}" +
-      "#mvModel{font:inherit;font-size:11.5px;max-width:190px;padding:3px 7px;border-radius:7px;" +
-        "border:1px solid var(--glass-line, rgba(255,255,255,.16));background:var(--glass-2, rgba(255,255,255,.05));" +
-        "color:var(--tx,inherit);cursor:pointer}" +
-      "#mvLoc{font-size:10px;letter-spacing:.02em;padding:2px 7px;border-radius:999px;border:1px solid;white-space:nowrap}" +
-      "#mvLoc[data-local='true']{color:var(--private,#3FCF95);border-color:currentColor}" +
-      "#mvLoc[data-local='false']{color:var(--public,#E0A33C);border-color:currentColor}" +
-      "#mvLink{width:7px;height:7px;border-radius:50%;background:var(--tx-4,#888);flex:none}" +
-      "#mvLink[data-s='live']{background:var(--private,#3FCF95)}" +
-      "#mvLink[data-s='reconnecting']{background:var(--public,#E0A33C)}";
+      "#mvModelWrap{position:relative;display:inline-flex;align-items:center;margin:0 6px}" +
+
+      "#mvModelBtn{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 9px;" +
+        "border-radius:7px;border:1px solid transparent;background:transparent;color:var(--tx-2,#A8AEBA);" +
+        "font:inherit;font-size:11.5px;font-weight:560;cursor:pointer;max-width:230px;" +
+        "transition:background 140ms,color 140ms,border-color 140ms}" +
+      "#mvModelBtn:hover{background:var(--glass-2,rgba(255,255,255,.05));color:var(--tx,#EAEDF2)}" +
+      "#mvModelBtn[aria-expanded='true']{background:var(--glass-2,rgba(255,255,255,.06));" +
+        "border-color:var(--glass-line-2,rgba(255,255,255,.17));color:var(--tx,#EAEDF2)}" +
+      "#mvModelName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      "#mvModelBtn .chev{width:8px;height:8px;flex:none;opacity:.5}" +
+
+      /* The link dot doubles as the residency light: green when the answer",
+         stays on this machine, amber when it does not. One mark, two facts,",
+         and they are the two facts that belong together. */
+      "#mvLink{width:7px;height:7px;border-radius:50%;flex:none;background:var(--tx-4,#888);" +
+        "box-shadow:0 0 0 0 transparent;transition:background 200ms,box-shadow 200ms}" +
+      "#mvLink[data-s='live'][data-local='true']{background:var(--private,#3FCF95);" +
+        "box-shadow:0 0 0 2.5px rgba(63,207,149,.18)}" +
+      "#mvLink[data-s='live'][data-local='false']{background:var(--public,#E0A33C);" +
+        "box-shadow:0 0 0 2.5px rgba(224,163,60,.18)}" +
+      "#mvLink[data-s='reconnecting']{background:var(--public,#E0A33C)}" +
+      "#mvLink[data-s='down']{background:var(--fail,#FF5A52)}" +
+
+      /* min-width has to yield on a narrow window or the popover runs off the
+         right edge — the menu bar starts near x=0, so there is nowhere to slide
+         it back to. */
+      "#mvPop{position:absolute;top:30px;left:0;z-index:600;" +
+        "width:max-content;min-width:min(290px,calc(100vw - 24px));max-width:min(340px,calc(100vw - 24px));" +
+        "max-height:min(62vh,460px);overflow-y:auto;overscroll-behavior:contain;padding:6px;" +
+        "border-radius:12px;" +
+        "background:linear-gradient(var(--glass,rgba(19,23,33,.96)),var(--glass,rgba(19,23,33,.96)))," +
+          "var(--bg,#0B0E12);" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.17));" +
+        "box-shadow:var(--shadow-pop,0 14px 34px rgba(0,0,0,.6));" +
+        "backdrop-filter:var(--blur,saturate(1.05) blur(14px))}" +
+      "#mvPop[hidden]{display:none}" +
+      /* The filter is sticky, so rows scroll UNDER it — it needs the same
+         opaque composite or the list shows through the search box. */
+      "#mvFind{position:sticky;top:-6px;z-index:1;margin:-6px -6px 4px;padding:9px 10px;" +
+        "background:linear-gradient(var(--glass,rgba(19,23,33,.96)),var(--glass,rgba(19,23,33,.96)))," +
+          "var(--bg,#0B0E12);" +
+        "border-bottom:1px solid var(--glass-line,rgba(255,255,255,.085))}" +
+      "#mvFind input{width:100%;height:29px;padding:0 9px;border-radius:7px;font:inherit;font-size:12px;" +
+        "color:var(--tx,#EAEDF2);background:var(--glass-3,rgba(255,255,255,.06));" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.17));outline:none}" +
+      "#mvFind input:focus{border-color:var(--cyan,#4C86FF)}" +
+      "#mvPop .none{padding:14px 10px;font-size:12px;color:var(--tx-4,#75757d)}" +
+      "#mvPop .g{padding:9px 10px 5px;font-size:9.5px;font-weight:700;letter-spacing:.13em;" +
+        "text-transform:uppercase;color:var(--tx-4,#75757d)}" +
+      "#mvPop .r{display:flex;align-items:center;gap:9px;width:100%;padding:7px 9px;border:0;" +
+        "border-radius:8px;background:transparent;color:var(--tx-2,#A8AEBA);font:inherit;" +
+        "font-size:12.5px;text-align:left;cursor:pointer}" +
+      "#mvPop .r:hover{background:var(--glass-3,rgba(255,255,255,.07));color:var(--tx,#EAEDF2)}" +
+      "#mvPop .r[aria-checked='true']{color:var(--tx,#EAEDF2)}" +
+      "#mvPop .r .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      "#mvPop .r .tick{width:12px;flex:none;opacity:0;font-size:11px}" +
+      "#mvPop .r[aria-checked='true'] .tick{opacity:1}" +
+      "#mvPop .res{font-size:9.5px;letter-spacing:.02em;padding:2px 7px;border-radius:999px;" +
+        "border:1px solid currentColor;white-space:nowrap;flex:none}" +
+      "#mvPop .res[data-local='true']{color:var(--private,#3FCF95)}" +
+      "#mvPop .res[data-local='false']{color:var(--public,#E0A33C)}" +
+      "#mvPop .foot{padding:8px 10px 6px;margin-top:4px;font-size:10.5px;line-height:1.5;" +
+        "color:var(--tx-4,#75757d);border-top:1px solid var(--glass-line,rgba(255,255,255,.085))}" +
+      "@media (prefers-reduced-motion: reduce){#mvModelBtn,#mvLink{transition:none}}";
     document.head.appendChild(css);
+  }
+
+  /** Is this provider's inference on the user's own hardware? */
+  function isLocal(providerId) {
+    return providerId === "ollama" || providerId === "llamacpp" || providerId === "vllm";
+  }
+
+  function injectPicker(groups) {
+    var bar = document.getElementById("menubar");
+    if (!bar) return false;
+
+    /* Re-injectable: signing in re-runs this, and a stale picker built from an
+       empty model list has to give way to the real one. */
+    var old = document.getElementById("mvModelWrap");
+    if (old) old.remove();
+    if (!groups || !groups.length) return false;
+
+    pickerCss();
 
     var wrap = document.createElement("span");
     wrap.id = "mvModelWrap";
+
     var dot = document.createElement("i");
     dot.id = "mvLink";
     dot.setAttribute("data-s", linkState);
-    dot.title = "Harness connection";
 
-    var sel = document.createElement("select");
-    sel.id = "mvModel";
-    sel.setAttribute("aria-label", "Model");
-    for (var i = 0; i < groups.length; i++) {
-      var og = document.createElement("optgroup");
-      og.label = groups[i].name || groups[i].id;
-      for (var j = 0; j < groups[i].models.length; j++) {
-        var m = groups[i].models[j];
-        var o = document.createElement("option");
-        o.value = groups[i].id + " " + m.id;
-        o.textContent = m.name || m.id;
-        og.appendChild(o);
-      }
-      sel.appendChild(og);
-    }
+    var btn = document.createElement("button");
+    btn.id = "mvModelBtn";
+    btn.type = "button";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    var nameEl = document.createElement("span");
+    nameEl.id = "mvModelName";
+    btn.appendChild(dot);
+    btn.appendChild(nameEl);
+    btn.insertAdjacentHTML("beforeend",
+      '<svg class="chev" viewBox="0 0 10 6" aria-hidden="true">' +
+      '<path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" ' +
+      'stroke-linecap="round" stroke-linejoin="round"/></svg>');
 
-    var loc = document.createElement("span");
-    loc.id = "mvLoc";
+    var pop = document.createElement("div");
+    pop.id = "mvPop";
+    pop.hidden = true;
+    pop.setAttribute("role", "listbox");
+    pop.setAttribute("aria-label", "Model");
 
-    function paint() {
-      var local = MVDsh.model.provider === "ollama";
-      loc.textContent = local ? "on this machine" : "leaves machine";
-      loc.setAttribute("data-local", String(local));
-      sel.value = MVDsh.model.provider + " " + MVDsh.model.model;
-    }
+    var localCount = 0, total = 0;
 
-    sel.addEventListener("change", function () {
-      var sp = sel.value.split(" ");
-      var label = sel.options[sel.selectedIndex].textContent;
-      MVDsh.setModel(sp[0], sp.slice(1).join(" "), label).then(paint);
+    /* Local providers first. The whole product claim is that inference can
+       stay on your hardware; burying the two models that make that true under
+       three hundred that do not is an ordering that argues against itself. */
+    var ordered = groups.slice().sort(function (a, b) {
+      return (isLocal(b.id) ? 1 : 0) - (isLocal(a.id) ? 1 : 0);
     });
 
-    wrap.appendChild(dot);
-    wrap.appendChild(sel);
-    wrap.appendChild(loc);
+    ordered.forEach(function (g) {
+      var head = document.createElement("div");
+      head.className = "g";
+      /* Some providers report a display name, some only an id. Left alone the
+         headings read "DeepSeek, openrouter, openai" — a list that looks
+         half-finished because it is. */
+      var gname = g.name || g.id;
+      if (gname === gname.toLowerCase()) gname = gname.charAt(0).toUpperCase() + gname.slice(1);
+      head.textContent = gname + (isLocal(g.id) ? "" : "");
+      pop.appendChild(head);
+
+      (g.models || []).forEach(function (m) {
+        total++;
+        var local = isLocal(g.id);
+        if (local) localCount++;
+        var row = document.createElement("button");
+        row.type = "button";
+        row.className = "r";
+        row.setAttribute("role", "option");
+        row.dataset.provider = g.id;
+        row.dataset.model = m.id;
+        row.dataset.label = m.name || m.id;
+
+        var tick = document.createElement("span");
+        tick.className = "tick";
+        tick.textContent = "\u2713";
+        var nm = document.createElement("span");
+        nm.className = "nm";
+        nm.textContent = m.name || m.id;
+        var res = document.createElement("span");
+        res.className = "res";
+        res.setAttribute("data-local", String(local));
+        res.textContent = local ? "this machine" : "leaves machine";
+
+        row.appendChild(tick); row.appendChild(nm); row.appendChild(res);
+        row.addEventListener("click", function () {
+          MVDsh.setModel(row.dataset.provider, row.dataset.model, row.dataset.label)
+            .then(function () { paint(); close(); });
+        });
+        pop.appendChild(row);
+      });
+    });
+
+    /* A filter, but only past the point where scanning stops working. Below
+       that it is a control asking to be used for no reason. */
+    var find = null;
+    if (total > 12) {
+      find = document.createElement("div");
+      find.id = "mvFind";
+      var inp = document.createElement("input");
+      inp.type = "search";
+      inp.placeholder = "Filter " + total + " models…";
+      inp.setAttribute("aria-label", "Filter models");
+      find.appendChild(inp);
+      pop.insertBefore(find, pop.firstChild);
+
+      var none = document.createElement("p");
+      none.className = "none";
+      none.hidden = true;
+      none.textContent = "No model matches that.";
+
+      inp.addEventListener("input", function () {
+        var q = inp.value.trim().toLowerCase();
+        var shown = 0;
+        pop.querySelectorAll(".r").forEach(function (r) {
+          var hit = !q || (r.dataset.label + " " + r.dataset.provider).toLowerCase().indexOf(q) >= 0;
+          r.hidden = !hit;
+          if (hit) shown++;
+        });
+        /* Hide a group heading whose every row is filtered out, or the list
+           reads as a column of headings with nothing under them. */
+        pop.querySelectorAll(".g").forEach(function (h) {
+          var any = false;
+          for (var n = h.nextElementSibling; n && !n.classList.contains("g"); n = n.nextElementSibling) {
+            if (n.classList.contains("r") && !n.hidden) { any = true; break; }
+          }
+          h.hidden = !any;
+        });
+        none.hidden = shown > 0;
+      });
+      /* Stop Escape-to-clear from also closing the popover. */
+      inp.addEventListener("keydown", function (e) { if (e.key === "Escape" && inp.value) e.stopPropagation(); });
+    }
+
+    var foot = document.createElement("p");
+    foot.className = "foot";
+    foot.textContent = localCount === total
+      ? "All " + total + " models run on this machine. Nothing leaves."
+      : localCount + " of " + total + " run on this machine; the rest send your prompt to a vendor.";
+    pop.appendChild(foot);
+
+    function paint() {
+      var local = isLocal(MVDsh.model.provider);
+      nameEl.textContent = MVDsh.model.label || MVDsh.model.model || "Pick a model";
+      dot.setAttribute("data-local", String(local));
+      btn.title = (MVDsh.model.label || MVDsh.model.model) +
+        (local ? " — runs on this machine" : " — sends your prompt off this machine");
+      var rows = pop.querySelectorAll(".r");
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].setAttribute("aria-checked",
+          String(rows[i].dataset.provider === MVDsh.model.provider &&
+                 rows[i].dataset.model === MVDsh.model.model));
+      }
+    }
+
+    function open() {
+      pop.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      var cur = pop.querySelector('.r[aria-checked="true"]');
+      if (cur) cur.scrollIntoView({ block: "nearest" });
+      var fi = pop.querySelector("#mvFind input");
+      if (fi) fi.focus();
+      /* Nudge back on-screen if the button sits far enough right that even a
+         clamped popover would overflow. CSS alone cannot know the offset. */
+      pop.style.left = "0px";
+      var over = pop.getBoundingClientRect().right - (window.innerWidth - 8);
+      if (over > 0) pop.style.left = (-over) + "px";
+      document.addEventListener("mousedown", onOutside, true);
+      document.addEventListener("keydown", onKey, true);
+    }
+    function close() {
+      pop.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("mousedown", onOutside, true);
+      document.removeEventListener("keydown", onKey, true);
+    }
+    function onOutside(e) { if (!wrap.contains(e.target)) close(); }
+    function onKey(e) { if (e.key === "Escape") { close(); btn.focus(); } }
+
+    btn.addEventListener("click", function () { pop.hidden ? open() : close(); });
+
+    wrap.appendChild(btn);
+    wrap.appendChild(pop);
 
     /* Before the spacer, so it sits with the app name rather than crowding the
        clock and sovereignty pill on the right. */
@@ -319,6 +566,7 @@
 
     document.addEventListener("mv:link", function (e) { dot.setAttribute("data-s", e.detail); });
     document.addEventListener("mv:model", paint);
+    return true;
   }
 
   /* ---- MVApps: layer-3 apps inside Console windows ------------------------
@@ -670,6 +918,205 @@
   MVApps.confirm = confirmSheet;
   window.MVConfirm = confirmSheet;
 
+  /* ---- questions the agent asks -----------------------------------------
+     `ask_user_question` works, and has all along. What was missing is a
+     listener.
+
+     The provider slot on `ctx.userQuestions` is already claimed — by the
+     api-gateway (`dsh-host-apiproxy`), which registers unconditionally at
+     startup. Registering our own would throw DUPLICATE_PROVIDER, so the
+     instinct to "add a provider" is exactly wrong here. That provider pushes a
+     `question/requested` envelope onto the SAME mux this file already
+     subscribes to, then waits.
+
+     So the frames were arriving all along and nothing was listening — the same
+     shape as the tool/call diffs the Code app used to discard, and the same
+     shape as the approval bar in `app.js`, a working implementation the Console
+     never script-tags. The agent could always ask; nobody was in the room.
+
+     Answering is a `client-response` posted back with the frame's own rpcId. */
+  var Questions = {
+    live: {},                     /* rpcId -> node, for replay de-duplication */
+
+    css: function () {
+      if (document.getElementById("mvq-css")) return;
+      var s = document.createElement("style");
+      s.id = "mvq-css";
+      /* Literal fallbacks on every colour: this can appear before a theme
+         stylesheet has applied, and a bare var() would render invisible. */
+      s.textContent =
+        ".mvq{position:fixed;inset:0;z-index:420;display:flex;align-items:center;" +
+        "justify-content:center;padding:20px;background:rgba(6,8,11,.55)}" +
+        ".mvq-box{width:min(520px,100%);max-height:100%;overflow-y:auto;border-radius:13px;" +
+        "padding:18px 20px;background:var(--bg-2,#14171c);color:var(--tx,#fff);" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.14));box-shadow:0 18px 50px rgba(0,0,0,.5)}" +
+        ".mvq-h{font-size:11px;text-transform:uppercase;letter-spacing:.09em;" +
+        "color:var(--tx-4,#6d7480);margin-bottom:12px}" +
+        ".mvq-q{font-size:14.5px;font-weight:600;line-height:1.45;margin:0 0 4px}" +
+        ".mvq-d{font-size:12.5px;line-height:1.55;color:var(--tx-3,#9aa1ad);margin:0 0 10px}" +
+        ".mvq-opts{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}" +
+        ".mvq-opt{display:flex;gap:9px;align-items:flex-start;padding:9px 11px;border-radius:9px;" +
+        "cursor:pointer;border:1px solid var(--glass-line,rgba(255,255,255,.11));" +
+        "background:var(--glass-1,rgba(255,255,255,.03))}" +
+        ".mvq-opt:hover{background:var(--glass-3,rgba(255,255,255,.09))}" +
+        ".mvq-opt[aria-checked=true]{border-color:var(--accent,#3b82f6)}" +
+        ".mvq-opt b{font-size:13px;font-weight:600;display:block}" +
+        ".mvq-opt span{font-size:12px;color:var(--tx-3,#9aa1ad);line-height:1.45}" +
+        ".mvq-other{width:100%;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;" +
+        "background:var(--glass-1,rgba(255,255,255,.04));color:var(--tx,#fff);" +
+        "border:1px solid var(--glass-line-2,rgba(255,255,255,.14));margin-bottom:14px}" +
+        ".mvq-foot{display:flex;gap:8px;justify-content:flex-end}" +
+        ".mvq-foot button{min-height:32px;padding:0 15px;font:inherit;font-size:12.5px;" +
+        "border-radius:8px;cursor:pointer;border:1px solid var(--glass-line-2,rgba(255,255,255,.14));" +
+        "background:var(--glass-2,rgba(255,255,255,.06));color:var(--tx-2,#c6cad2)}" +
+        ".mvq-foot button.p{background:var(--accent,#3b82f6);border-color:transparent;color:#fff}";
+      document.head.appendChild(s);
+    },
+
+    show: function (rpcId, p) {
+      if (Questions.live[rpcId]) return;            /* the host replays on reconnect */
+      Questions.css();
+      var questions = p.questions || [];
+      if (!questions.length) return;
+
+      var wrap = document.createElement("div");
+      wrap.className = "mvq";
+      wrap.setAttribute("role", "dialog");
+      wrap.setAttribute("aria-modal", "true");
+      var box = document.createElement("div");
+      box.className = "mvq-box";
+      var h = document.createElement("div");
+      h.className = "mvq-h";
+      h.textContent = "The agent is asking";
+      box.appendChild(h);
+
+      /* One answer object per question, built as the user picks. `selected`
+         holds option LABELS, not indices — the harness matches on the label. */
+      var state = questions.map(function (q) { return { id: q.id, selected: [], custom: "" }; });
+
+      questions.forEach(function (q, qi) {
+        var qt = document.createElement("p");
+        qt.className = "mvq-q";
+        qt.textContent = q.question || "";
+        box.appendChild(qt);
+        if (q.detail) {
+          var d = document.createElement("p");
+          d.className = "mvq-d";
+          d.textContent = q.detail;
+          box.appendChild(d);
+        }
+        var opts = document.createElement("div");
+        opts.className = "mvq-opts";
+        (q.options || []).forEach(function (o) {
+          var b = document.createElement("div");
+          b.className = "mvq-opt";
+          b.setAttribute("role", q.multiSelect ? "checkbox" : "radio");
+          b.setAttribute("aria-checked", "false");
+          b.setAttribute("tabindex", "0");
+          var lab = document.createElement("b");
+          lab.textContent = o.label;
+          b.appendChild(lab);
+          if (o.description) {
+            var ds = document.createElement("span");
+            ds.textContent = o.description;
+            b.appendChild(ds);
+          }
+          var pick = function () {
+            var s = state[qi];
+            if (q.multiSelect) {
+              var at = s.selected.indexOf(o.label);
+              if (at >= 0) s.selected.splice(at, 1); else s.selected.push(o.label);
+            } else {
+              s.selected = [o.label];
+              /* Single-select: clear the siblings so the radio reads true. */
+              for (var n = 0; n < opts.children.length; n++) {
+                opts.children[n].setAttribute("aria-checked", "false");
+              }
+            }
+            b.setAttribute("aria-checked", String(s.selected.indexOf(o.label) >= 0));
+          };
+          b.addEventListener("click", pick);
+          b.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); }
+          });
+          opts.appendChild(b);
+        });
+        box.appendChild(opts);
+
+        /* Free text is always offered. A question with no options is free-text
+           only, and even with options the harness supports `custom` — refusing
+           to offer it would make some questions unanswerable. */
+        var other = document.createElement("input");
+        other.className = "mvq-other";
+        other.placeholder = (q.options || []).length ? "Or answer in your own words…" : "Your answer…";
+        other.setAttribute("aria-label", q.question || "Answer");
+        other.addEventListener("input", function () { state[qi].custom = other.value; });
+        box.appendChild(other);
+      });
+
+      var foot = document.createElement("div");
+      foot.className = "mvq-foot";
+      var skip = document.createElement("button");
+      skip.type = "button";
+      skip.textContent = "Skip";
+      var send = document.createElement("button");
+      send.type = "button";
+      send.className = "p";
+      send.textContent = "Answer";
+      foot.appendChild(skip);
+      foot.appendChild(send);
+      box.appendChild(foot);
+      wrap.appendChild(box);
+      document.body.appendChild(wrap);
+      Questions.live[rpcId] = wrap;
+
+      var reply = function (answers) {
+        send.disabled = skip.disabled = true;
+        fetch("/api/respond", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            type: "client-response",
+            rpcId: rpcId,
+            result: { ok: true, value: { sessionId: p.sessionId, answer: { answers: answers } } },
+          }),
+        }).catch(function () { /* the resolved frame, or a retry, settles this */ })
+          .then(function () { Questions.close(rpcId); });
+      };
+
+      send.addEventListener("click", function () {
+        reply(state.map(function (s) {
+          var a = { id: s.id, selected: s.selected };
+          /* Single-select with free text: `custom` stands in for the choice,
+             which is why it is only sent when it has content. */
+          if (s.custom) a.custom = s.custom;
+          return a;
+        }));
+      });
+      /* A skipped question is preserved as {id, selected: []} rather than
+         dropped — the harness expects one answer item per question. */
+      skip.addEventListener("click", function () {
+        reply(state.map(function (s) { return { id: s.id, selected: [] }; }));
+      });
+    },
+
+    close: function (rpcId) {
+      var n = Questions.live[rpcId];
+      if (n) { n.remove(); delete Questions.live[rpcId]; }
+    },
+  };
+
+  MVDsh.on(function (kind, p, frame) {
+    if (kind === "question/requested") Questions.show(frame && frame.rpcId, p);
+    /* The host emits this when the question is answered, cancelled, or claimed
+       elsewhere — including by another tab. Close on it rather than only on our
+       own reply, or a question answered in one window lingers in another. */
+    if (kind === "question/resolved") {
+      Object.keys(Questions.live).forEach(function (id) { Questions.close(id); });
+    }
+  });
+
+  window.MVQuestions = Questions;
   window.MVApps = MVApps;
   window.MVDsh = MVDsh;
   connect();
@@ -683,13 +1130,55 @@
       else if (++tries > 100) clearInterval(t);
     }, 200);
   })();
-  MVDsh.init().then(function (groups) {
-    /* The Console builds its menubar inside its own closure after boot, so
-       wait for it to exist rather than racing it. */
-    var tries = 0;
-    var t = setInterval(function () {
-      if (document.getElementById("menubar")) { injectPicker(groups); clearInterval(t); }
-      else if (++tries > 100) clearInterval(t);
-    }, 200);
-  }).catch(function (e) { console.error("MVDsh.init", e); });
+  /* ---- bringing the picker up ---------------------------------------------
+     This used to be a single init() at page load, and that was the bug behind
+     "the models are missing until I refresh".
+
+     The desktop no longer starts at page load — it starts when someone signs
+     in, without navigating. So one attempt at load runs while the boot screen
+     is still up, and if it fails or returns nothing there is no second chance:
+     signing in changes no URL, fires no load event, and re-fetches nothing.
+
+     So: try at load (harmless, and right when a session cookie is already
+     present), and expose a retry the Console calls after sign-in.
+  ------------------------------------------------------------------------ */
+  var modelsReady = false;
+
+  function bringUpPicker() {
+    return MVDsh.init().then(function (groups) {
+      modelsReady = injectPicker(groups);
+      return modelsReady;
+    }).catch(function (e) {
+      /* Signed out this is expected, so it is not an error the user should see.
+         It becomes one only if it still fails after sign-in. */
+      console.debug("MVDsh.init deferred:", e.message);
+      return false;
+    });
+  }
+
+  /** Called by the Console once a session exists. Safe to call repeatedly. */
+  MVDsh.refresh = function () {
+    /* The app list has the SAME problem the picker had, and fixing only the
+       picker left it in place: `MVApps.refresh()` runs at load, while the boot
+       screen is still up, so `/desktop/__os/apps` answers 401, the catch
+       swallows it, and `installed` stays empty for the rest of the session.
+       Every plugin then failed `MVApps.has()`, every window fell through to the
+       Console's built-in demo mount, and all thirteen apps silently showed
+       mock data — the marketplace's invented listings were this bug.
+
+       So re-scan here too. Unconditional, unlike the picker's `modelsReady`
+       short-circuit: apps can be installed and removed while signed in, and
+       this is also the path the marketplace calls after an install. */
+    var apps = MVApps.refresh().then(function (list) {
+      /* A window opened before the list arrived is showing the built-in. It
+         cannot fix itself — content mounts exactly once — so remount it now
+         that the plugin is known. */
+      if (window.MVHost && window.MVHost.remount) window.MVHost.remount();
+      return list;
+    });
+    if (modelsReady) return apps.then(function () { return true; });
+    return apps.then(bringUpPicker);
+  };
+
+  bringUpPicker();
 })();

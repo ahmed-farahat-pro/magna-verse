@@ -6,6 +6,24 @@
 # bundles, and they inject `magnaOS` so Cordis holds them until this one is up.
 
 - insert:
+    # ---- capabilities the web profile ships but does not compose -----------
+    #
+    # dsh-base and dsh-web-app leave these out. They are not disabled, not
+    # gated and not experimental — the web profile simply has no caller for
+    # them, and adding a row is the entire cost of having one.
+    #
+    # Composed here rather than in ~/.dsh/profiles/web/cordis.patch.yml so the
+    # capability travels with this repository. A row in the machine-local patch
+    # file works on exactly one laptop and is invisible to anyone you invite.
+
+    # A real PTY for the Terminal app. `dsh-terminal` is the seam
+    # (ctx.terminals); `dsh-terminal-bash` is the backend that actually spawns.
+    # Composing the seam alone gives you a registry with nothing in it.
+    - id: terminals
+      name: '@deepseek-ai/dsh-terminal'
+    - id: terminal-bash
+      name: '@deepseek-ai/dsh-terminal-bash'
+
     - id: magna-os
       name: '@magna/os'
       config:

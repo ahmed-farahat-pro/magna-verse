@@ -15,6 +15,22 @@ import { SYS } from "./sys.js";
  * counts from a `base` constant multiplied by a per-type `ratio`, and its
  * durations were the argument to setTimeout.
  *
+ * ── Why this is not `ctx.workflowEngine` ───────────────────────────────────
+ * The harness ships a seam called `workflowEngine`, which sounds decisive
+ * until you read what it executes: "a model-written orchestration script that
+ * can fan out subagents". Its request shape is `{meta, script, args, parent,
+ * subagentProvider, maxTotalAgents}` — a JavaScript program the model wrote,
+ * isolated in a worker thread, spawning child agents.
+ *
+ * This file executes something else entirely: a DAG a PERSON drew, of typed
+ * nodes with declared parameters, topologically ordered, with an approval gate
+ * between the graph and anything that writes. There is no script, no model
+ * authorship and no subagent.
+ *
+ * Neither substitutes for the other, and adopting the seam would mean throwing
+ * away the palette, the gate and the graph to gain a subagent runner nothing
+ * here asks for.
+ *
  * @module @magna/app-workflow/run
  */
 
@@ -134,6 +150,7 @@ export class Run {
     this.exec = opts.exec;              /* tool / app-command dispatcher */
     this.model = opts.model;            /* ai.prompt dispatcher, may be null */
     this.code = opts.code;              /* codeRuntime dispatcher, may be null */
+    this.sys = opts.sys;                /* the OS's shell/fs/web surface */
     this.onEvent = opts.onEvent || (() => {});
     this.trigger = opts.trigger || "manual";
     this.id = opts.id;
@@ -336,7 +353,10 @@ export class Run {
     }
 
     /* Shell, filesystem, HTTP — implemented in this package. */
-    if (SYS[type]) return { value: await SYS[type].run(params, { input: main }) };
+    /* Shell, filesystem, HTTP — descriptors here, executed by the harness
+       through the OS. The gate above has already run; this is only who does
+       the work after it says yes. */
+    if (SYS[type]) return { value: await SYS[type].run(params, { input: main, sys: this.sys }) };
 
     /* User JavaScript. */
     if (type === "code.transform") {

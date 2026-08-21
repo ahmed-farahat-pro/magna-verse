@@ -1,0 +1,39 @@
+{
+  "name": "@magna/app-notes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Notes for the MagnaVERSE desktop - quick capture, kept in Postgres, searchable by the agent.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "notes",
+    "title": "Notes",
+    "publisher": "Magna",
+    "permissions": {
+      "grant": [
+        "notes:read",
+        "notes:write"
+      ],
+      "deny": [
+        "fs:write",
+        "net:egress"
+      ]
+    },
+    "category": "Work with the agent",
+    "tagline": "Capture a thought in one keystroke; the agent files and recalls them.",
+    "glyph": "◩"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@magna/app-tasks",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tasks for the MagnaVERSE desktop - meeting notes you own, action items only you can promote, and Jira issues that re-sync instead of duplicating.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "tasks",
+    "title": "Tasks",
+    "publisher": "Magna",
+    "permissions": {
+      "grant": [
+        "tasks:read",
+        "tasks:write"
+      ],
+      "deny": [
+        "fs:write",
+        "net:egress"
+      ]
+    },
+    "category": "Work with the agent",
+    "tagline": "A board over app.tasks. Meeting notes stay notes until you promote a line into a task.",
+    "glyph": "◪"
+  }
+}

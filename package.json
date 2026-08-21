@@ -1,0 +1,28 @@
+{
+  "name": "magnaverse",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A sovereign AI desktop: the MagnaVERSE OS and its app plugins, on the DeepSeek Harness.",
+  "type": "module",
+  "//": [
+    "This file exists for its scripts, not for its dependencies — the plugins live",
+    "in packages/* and the harness is resolved from the profile's own module farm.",
+    "",
+    "`npm start` rather than `npx @deepseek-ai/dsh web` because the raw command",
+    "cannot tell 'already running' from 'crashed': both surface as EADDRINUSE with",
+    "a forty-line Cordis stack trace. scripts/dsh.sh checks the port first and",
+    "answers the question the caller actually asked."
+  ],
+  "scripts": {
+    "start": "bash scripts/dsh.sh start",
+    "restart": "bash scripts/dsh.sh restart",
+    "stop": "bash scripts/dsh.sh stop",
+    "status": "bash scripts/dsh.sh status",
+    "logs": "tail -f /tmp/magna-dsh.log",
+    "db": "bash scripts/db-up.sh",
+    "link": "bash scripts/link-harness.sh",
+    "capabilities": "curl -s -b /tmp/magna-session.txt http://127.0.0.1:3080/desktop/__os/capabilities || echo 'sign in first: the OS guards this route'"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

@@ -11,7 +11,23 @@
    workflow that calls `mail_search`, remove the Mail plugin, and reopen it: the
    node cannot be hydrated, so it renders as a missing node rather than as a
    normal one that would fail at run time. The Console's version stored the
-   picture, which meant a saved graph kept looking runnable forever. */
+   picture, which meant a saved graph kept looking runnable forever.
+
+   ── What changed, and why ─────────────────────────────────────────────────
+   This canvas is real and it draws 136 node types, and that combination was
+   the whole problem: there was no answer to "what do I do first". Three things
+   answer it now, in ascending order of how much the person already knows.
+
+     - The empty canvas offers TEMPLATES: four shapes that cover most of what
+       anybody builds, checked against the live catalogue before being offered.
+     - Above them sits DESCRIBE, which sends a sentence and the real catalogue
+       to a model and places what comes back — validated, never run.
+     - The sidebar is grouped by what a node DOES rather than by which package
+       shipped it, because nobody opens this app wanting a Sheets node.
+
+   And underneath all three, the validation strip: every problem in the graph,
+   each one naming the node it is on, checked while you type rather than
+   discovered four nodes into a run that has already sent something. */
 
 import { NGraph } from "./ngraph.js";
 import { STYLE } from "./style.js";
@@ -25,6 +41,14 @@ const ico = (id, cls) => '<svg class="ico ' + (cls || "") + '"><use href="#' + i
 
 /** Access classes that must not run without someone saying yes. */
 const NEEDS_OK = { write: 1, exec: 1 };
+
+/** How many entries a palette group shows before "+N more". */
+const GROUP_PREVIEW = 7;
+
+/** Quiet time after the last edit before the graph is re-checked. */
+const CHECK_DEBOUNCE = 450;
+
+const toast = (m) => { if (typeof window.toast === "function") window.toast(m); else console.log("[workflow] " + m); };
 
 export function mount(host, root) {
   root.innerHTML = "";
@@ -40,18 +64,22 @@ export function mount(host, root) {
     <div class="wf-top">
       <button class="wf-btn" data-open title="Open a saved workflow">${ico("i-folder")}<span>Open</span></button>
       <input class="wf-nm" data-name value="Untitled workflow" aria-label="Workflow name">
+      <span class="wf-store" data-store hidden></span>
       <button class="wf-btn" data-new title="New workflow">${ico("i-plus")}</button>
+      <button class="wf-btn mag" data-describe title="Describe a workflow in words">${ico("i-spark")}<span>Describe</span></button>
       <button class="wf-btn" data-save>${ico("i-check")}<span>Save</span></button>
       <button class="wf-btn" data-trigger title="Trigger and permissions">${ico("i-clock")}<span>Trigger</span></button>
       <button class="wf-btn pri" data-run>${ico("i-play")}<span>Run</span></button>
     </div>
     <div class="wf-main">
       <div class="wf-pal">
-        <input data-pq placeholder="Search nodes…" aria-label="Search nodes">
+        <input data-pq placeholder="Search all nodes…" aria-label="Search nodes">
         <div class="list" data-plist></div>
       </div>
       <div class="wf-canvas">
         <div class="wf-cv" data-cv></div>
+        <div class="wf-note" data-review hidden></div>
+        <div class="wf-check" data-check hidden></div>
         <div class="wf-run" data-runbar hidden></div>
       </div>
       <div class="wf-insp" data-insp></div>
@@ -63,19 +91,39 @@ export function mount(host, root) {
   const plist = $("[data-plist]");
   const insp = $("[data-insp]");
   const cv = $("[data-cv]");
+  const review = $("[data-review]");
+  const checkBar = $("[data-check]");
+  const storeChip = $("[data-store]");
 
   /** The live palette. Refetched on every mount, never cached across them. */
   let PAL = {};
-  let durable = true;
+  /** The intent headings, in the order the host wants them shown. */
+  let GROUPS = [];
+  /** Where workflows are being kept, and the honest sentence about it. */
+  let STORE = { kind: "local", durable: true, where: "" };
+  /** Starting shapes, each already checked against this machine's catalogue. */
+  let TEMPLATES = [];
+  /** What the generator can aim at, and which models it could use. */
+  let GEN = null;
+
   let currentId = null;
   let dirty = false;
+  /** Palette groups the user has expanded past the preview. */
+  const expanded = {};
 
   const G = NGraph(cv, {
     quickAdd: true,
-    emptyHTML: "Drag a node from the left to start.<br>Every node here is something this machine can actually do.",
-    onChange: () => { dirty = true; },
+    emptyHTML: "Loading…",
+    onChange: () => { dirty = true; checkSoon(); },
     onSelect: (n) => drawInspector(n),
   });
+
+  /* The empty-canvas layer is where a new user actually lands, so it carries
+     the templates and the Describe button rather than a sentence about
+     dragging. The engine rewrites its innerHTML on every render, so the
+     listeners go on the element itself — which persists — and never on its
+     children, which do not. */
+  const emptyEl = cv.querySelector("[data-empty]");
 
   /* ---- definition <-> picture ------------------------------------------ */
 
@@ -144,42 +192,83 @@ export function mount(host, root) {
     });
   }
 
-  /* ---- palette sidebar -------------------------------------------------- */
+  /* ---- palette sidebar --------------------------------------------------
+     Grouped by what a node DOES. The old grouping was by package — "Mail",
+     "Sheets", "Tools", "Harness" — which is the right answer for whoever
+     installed the plugins and useless to everybody else, because nobody arrives
+     wanting a Sheets node. They arrive wanting to put something somewhere.
+
+     The package name did not go away: it is the second line on every entry. */
+
+  function paletteItem(type, p) {
+    const acc = NEEDS_OK[p.access]
+      ? '<span class="acc ' + esc(p.access) + '">' + esc(p.access === "exec" ? "exec" : "write") + "</span>"
+      : (p.egress ? '<span class="acc eg">net</span>' : "");
+    const unavailable = p.unavailable ? ' data-off="1"' : "";
+    return '<button class="wf-pi" draggable="true" data-type="' + esc(type) + '"' + unavailable +
+      ' title="' + esc(p.unavailable || p.why || p.desc || "") + '">' +
+      ico(p.icon || "i-cube") +
+      '<span class="nm">' + esc(p.name) + '<i>' + esc(p.g) + "</i></span>" + acc + "</button>";
+  }
 
   function drawPalette(filter) {
     const q = String(filter || "").trim().toLowerCase();
-    const groups = new Map();
+    const buckets = new Map();
     for (const type of Object.keys(PAL)) {
       const p = PAL[type];
-      if (q && (p.name + " " + type + " " + (p.desc || "")).toLowerCase().indexOf(q) < 0) continue;
-      if (!groups.has(p.g)) groups.set(p.g, []);
-      groups.get(p.g).push([type, p]);
+      if (q) {
+        /* The group label is searchable too, so typing "send" finds the whole
+           heading and not only the nodes with "send" in their name. */
+        const label = (GROUPS.find((g) => g.k === p.does) || {}).l || "";
+        const hay = (p.name + " " + type + " " + (p.desc || "") + " " + p.g + " " + label).toLowerCase();
+        if (hay.indexOf(q) < 0) continue;
+      }
+      /* `does` comes from the host. Falling back keeps a node VISIBLE if a
+         future palette ever omits it — an unbucketed node would otherwise
+         vanish from the sidebar entirely, which is the one thing this list
+         must never do. */
+      const k = p.does || "other";
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push([type, p]);
     }
-    if (!groups.size) {
-      plist.innerHTML = '<div class="wf-grp">No match</div>';
+
+    if (!buckets.size) {
+      plist.innerHTML = '<div class="wf-grp">No node matches "' + esc(q) + '"</div>' +
+        '<p class="wf-none">Every node here is something this machine can actually do, so if it is ' +
+        "not listed, nothing installed provides it.</p>";
       return;
     }
-    /* Triggers first, then Logic and AI, then everything the harness and the
-       installed apps contribute, alphabetically. */
-    /* Docs sits with the built-ins rather than alphabetically among the app
-       groups: writing the model's answer into a document is the commonest thing
-       anyone builds here, and it was below the fold. */
-    const order = ["Triggers", "Logic", "AI", "Docs", "System"];
-    const keys = [...groups.keys()].sort((a, b) => {
-      const ia = order.indexOf(a), ib = order.indexOf(b);
-      if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-      return a.localeCompare(b);
-    });
-    plist.innerHTML = keys.map((g) =>
-      '<div class="wf-grp">' + esc(g) + "</div>" +
-      groups.get(g).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([type, p]) => {
-        const acc = NEEDS_OK[p.access]
-          ? '<span class="acc ' + esc(p.access) + '">' + esc(p.access === "exec" ? "exec" : "write") + "</span>"
-          : (p.egress ? '<span class="acc eg">net</span>' : "");
-        return '<button class="wf-pi" draggable="true" data-type="' + esc(type) + '" title="' + esc(p.why || p.desc || "") + '">' +
-          ico(p.icon || "i-cube") + '<span class="nm">' + esc(p.name) + "</span>" + acc + "</button>";
-      }).join(""),
-    ).join("");
+
+    /* The host's headings first, in its order; then anything left over under a
+       plain label. The leftover pass is what makes an unknown bucket — or a
+       host that sent no headings at all — degrade to an ugly sidebar instead of
+       an empty one. */
+    const headings = GROUPS.concat(
+      [...buckets.keys()]
+        .filter((k) => !GROUPS.some((g) => g.k === k))
+        .map((k) => ({ k, l: "Other", blurb: "" })),
+    );
+
+    let html = "";
+    for (const g of headings) {
+      const items = buckets.get(g.k);
+      if (!items || !items.length) continue;
+      items.sort((a, b) => a[1].name.localeCompare(b[1].name));
+      /* A search shows everything it matched — collapsing results would hide
+         the thing somebody just went looking for. */
+      const all = !!q || expanded[g.k];
+      const shown = all ? items : items.slice(0, GROUP_PREVIEW);
+      html += '<div class="wf-grp" title="' + esc(g.blurb) + '">' + esc(g.l) +
+        '<span class="ct">' + items.length + "</span></div>";
+      html += shown.map(([type, p]) => paletteItem(type, p)).join("");
+      if (items.length > shown.length) {
+        html += '<button class="wf-more" data-more="' + esc(g.k) + '">+ ' +
+          (items.length - shown.length) + " more</button>";
+      } else if (all && !q && items.length > GROUP_PREVIEW) {
+        html += '<button class="wf-more" data-more="' + esc(g.k) + '">Show fewer</button>';
+      }
+    }
+    plist.innerHTML = html;
   }
 
   function addNodeAt(type, x, y) {
@@ -192,6 +281,13 @@ export function mount(host, root) {
   }
 
   plist.addEventListener("click", (e) => {
+    const more = e.target.closest("[data-more]");
+    if (more) {
+      const k = more.getAttribute("data-more");
+      expanded[k] = !expanded[k];
+      drawPalette($("[data-pq]").value);
+      return;
+    }
     const b = e.target.closest("[data-type]");
     if (!b) return;
     /* Click adds at the middle of the visible canvas rather than at 0,0, so a
@@ -221,14 +317,357 @@ export function mount(host, root) {
 
   $("[data-pq]").addEventListener("input", (e) => drawPalette(e.target.value));
 
+  /* ---- the empty canvas --------------------------------------------------
+     Four shapes and a text box, because "drag a node from the left" next to a
+     list of 136 things is an instruction about the mechanic and not about the
+     shape, and the shape is the part that is hard. */
+
+  function startHTML() {
+    const cards = TEMPLATES.map((t) =>
+      '<button class="tpl" data-tpl="' + esc(t.id) + '"' + (t.available ? "" : " disabled") + '>' +
+        '<b>' + esc(t.name) + "</b>" +
+        '<span class="steps">' + t.steps.map((s) => esc(s)).join(" → ") + "</span>" +
+        '<span class="blurb">' + esc(t.available ? t.blurb
+          : "Needs " + t.missing.join(", ") + ", which this deployment does not have.") + "</span>" +
+      "</button>").join("");
+
+    return '<div class="wf-start">' +
+      "<h3>Start from a shape, or describe what you want</h3>" +
+      '<button class="wf-btn mag big" data-start-describe>' + ico("i-spark") +
+        "<span>Describe it in words</span></button>" +
+      '<div class="tpls">' + cards + "</div>" +
+      '<p class="foot">Or drag a node from the left. Everything in that list is something this ' +
+      "machine can actually do — remove a plugin and its nodes stop existing.</p>" +
+      "</div>";
+  }
+
+  function refreshEmpty() {
+    /* `opts` is the same object NGraph closed over, so writing through it is
+       what makes the next render pick this up. */
+    G.opts.emptyHTML = startHTML();
+    if (!G.nodes.length) G.render();
+  }
+
+  /* The empty layer sits over the canvas, so a pointerdown inside it would
+     otherwise start a pan behind the buttons. */
+  emptyEl.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) e.stopPropagation();
+  });
+  emptyEl.addEventListener("click", (e) => {
+    if (e.target.closest("[data-start-describe]")) { openDescribe(); return; }
+    const t = e.target.closest("[data-tpl]");
+    if (t) applyTemplate(t.getAttribute("data-tpl"));
+  });
+
+  async function applyTemplate(id) {
+    let def;
+    try {
+      def = await host.invoke("template", { id });
+    } catch (e) {
+      toast(e.message);
+      return;
+    }
+    /* A template is a NEW workflow, never an overwrite of whatever was open. */
+    currentId = null;
+    nameEl.value = def.name;
+    loadDefinition(def);
+    dirty = true;
+    hideReview();
+    checkSoon(0);
+    /* A template deliberately leaves the answers only the user has — a folder,
+       a URL — empty rather than inventing plausible ones. The strip along the
+       bottom names each one, so the blanks are a checklist and not a surprise
+       four nodes into a run. */
+    toast("Placed the template. Nothing is saved or running — the strip below names anything still to fill in.");
+  }
+
+  /* ---- describe it in words ---------------------------------------------
+     The headline. A sentence plus the REAL catalogue goes to the model; what
+     comes back is checked against that same catalogue node by node before a
+     single thing is drawn. It is placed as an unsaved draft and it never runs
+     — see lib/generate.js for why that line is where it is. */
+
+  const EXAMPLES = [
+    "Every weekday at 7am, list my Downloads folder and write a summary into a document.",
+    "Fetch our status page, ask a model whether anything looks wrong, and only record a note if it does.",
+    "When a webhook is called, run a shell command in my project and save the output.",
+  ];
+
+  async function openDescribe() {
+    if (!GEN) {
+      try { GEN = await host.invoke("generator"); }
+      catch (e) { toast("Could not check the generator: " + e.message); return; }
+    }
+
+    const cov = GEN.coverage || { total: 0, targetable: 0, percent: 0, excluded: [] };
+    const panel = document.createElement("div");
+    panel.className = "wf-list wf-gen";
+    panel.innerHTML =
+      '<div class="wf-top" style="border:0;padding:0 0 12px;background:none">' +
+        '<div style="flex:1;font-weight:660">Describe a workflow</div>' +
+        '<button class="wf-btn" data-close>' + ico("i-x") + "</button></div>" +
+
+      '<p class="why">Say what you want to happen. The request goes to the model together with the ' +
+      "node types this machine actually has, and whatever comes back is checked against that same " +
+      "list before it reaches the canvas. Nothing is saved and nothing runs.</p>" +
+
+      '<div class="wf-f"><label for="wf-gen-q">What should it do?</label>' +
+        '<textarea id="wf-gen-q" data-q rows="4" placeholder="Every Monday morning…"></textarea></div>' +
+
+      '<div class="wf-ex">' + EXAMPLES.map((x, i) =>
+        '<button data-ex="' + i + '">' + esc(x) + "</button>").join("") + "</div>" +
+
+      (GEN.models && GEN.models.length
+        ? '<div class="wf-f"><label for="wf-gen-m">Model</label><select id="wf-gen-m" data-model>' +
+          GEN.models.map((m) => '<option' + (m === GEN.model ? " selected" : "") + ">" + esc(m) + "</option>").join("") +
+          "</select></div>"
+        : '<div class="wf-warn">' + ico("i-warn") +
+          "<span>No model provider is configured, so nothing can be generated yet. " +
+          "Add one in Settings → Models, or start from a template.</span></div>") +
+
+      /* The honest number, next to the box people type into rather than in a
+         release note. A generator that quietly covers two thirds of the palette
+         while looking like it covers all of it is what teaches people to stop
+         trusting the button. */
+      '<div class="wf-cov">' +
+        "<b>" + cov.targetable + " of " + cov.total + " node types (" + cov.percent + "%)" +
+        "</b> can be used by the generator." +
+        (cov.excluded && cov.excluded.length
+          ? "<ul>" + cov.excluded.map((x) =>
+              "<li>" + x.count + " left out — " + esc(x.why) + "</li>").join("") + "</ul>"
+          : "") +
+        "<span>Anything left out is still there in the sidebar; it just has to be added by hand.</span>" +
+      "</div>" +
+
+      '<div class="wf-acts">' +
+        '<button class="wf-btn" data-close2>Cancel</button>' +
+        '<button class="wf-btn pri" data-go' + (GEN.models && GEN.models.length ? "" : " disabled") + ">" +
+          ico("i-spark") + "<span>Build the graph</span></button>" +
+      "</div>";
+
+    root.querySelector(".wf-canvas").appendChild(panel);
+    const q = panel.querySelector("[data-q]");
+    q.focus();
+
+    panel.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-close]") || e.target.closest("[data-close2]")) { panel.remove(); return; }
+      const ex = e.target.closest("[data-ex]");
+      if (ex) { q.value = EXAMPLES[Number(ex.getAttribute("data-ex"))]; q.focus(); return; }
+      if (!e.target.closest("[data-go]")) return;
+
+      const request = q.value.trim();
+      if (!request) { toast("Say what the workflow should do first."); q.focus(); return; }
+
+      const go = panel.querySelector("[data-go]");
+      go.disabled = true;
+      go.innerHTML = ico("i-spark") + "<span>Asking the model…</span>";
+      const sel = panel.querySelector("[data-model]");
+      try {
+        const res = await host.invoke("generate", { request, model: sel ? sel.value : undefined });
+        panel.remove();
+        applyGenerated(res);
+      } catch (err) {
+        go.disabled = false;
+        go.innerHTML = ico("i-spark") + "<span>Build the graph</span>";
+        /* In the panel rather than a toast: the request is still on screen and
+           the next thing to do is edit it. */
+        let bad = panel.querySelector(".wf-genfail");
+        if (!bad) {
+          bad = document.createElement("div");
+          bad.className = "wf-warn wf-genfail";
+          panel.querySelector(".wf-acts").before(bad);
+        }
+        bad.innerHTML = ico("i-warn") + "<span>" + esc(err.message) + "</span>";
+      }
+    });
+
+    /* Cmd/Ctrl+Enter submits, because this is a textarea people will write a
+       paragraph into and reaching for the mouse afterwards is a small tax. */
+    q.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") panel.querySelector("[data-go]").click();
+    });
+  }
+
+  function applyGenerated(res) {
+    /* A generated graph is always a NEW workflow. Landing it on top of whatever
+       id happened to be open would make "describe something else" a way to
+       overwrite the thing you spent the afternoon on. */
+    currentId = null;
+    nameEl.value = res.name || "Generated workflow";
+    loadDefinition(res);
+    dirty = true;
+    drawReview(res);
+    paintProblems(res.problems || [], res.errors || 0, res.warnings || 0);
+  }
+
+  function drawReview(res) {
+    const notes = res.notes || [];
+    const caps = res.capabilities || [];
+    review.hidden = false;
+    review.innerHTML =
+      '<div class="hd">' + ico("i-spark") +
+        "<b>Built " + (res.nodes || []).length + " nodes from your description</b>" +
+        '<span class="sub">' + esc(res.model || "") + " · " +
+        (res.catalogue ? res.catalogue.sent + " of " + res.catalogue.targetable + " usable node types offered" +
+          (res.catalogue.ranked ? ", the most relevant" : "") : "") + "</span>" +
+        '<button class="wf-btn" data-review-close>' + ico("i-x") + "</button>" +
+      "</div>" +
+      '<p class="why">Nothing has been saved and nothing has run. Read it, fix what is wrong, ' +
+      "then Save.</p>" +
+      (caps.length
+        ? '<div class="caps"><b>If you run this, it will be allowed to:</b>' +
+          caps.map((c) => '<div class="cap"><span class="k">' + esc(c.access) +
+            (c.egress ? " · net" : "") + '</span><span class="v">' + esc(c.summary || c.type) + "</span></div>").join("") +
+          "</div>"
+        : '<p class="why">Nothing in it writes, executes or leaves the machine.</p>') +
+      (notes.length
+        ? '<div class="notes"><b>What the model asked for that this machine could not give it:</b>' +
+          "<ul>" + notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul></div>"
+        : "");
+  }
+
+  function hideReview() {
+    review.hidden = true;
+    review.innerHTML = "";
+  }
+
+  review.addEventListener("click", (e) => {
+    if (e.target.closest("[data-review-close]")) hideReview();
+  });
+
+  /* ---- inline validation -------------------------------------------------
+     One implementation, on the host, reached through the read-only `validate`
+     command — see lib/validate.js. The alternative was a second copy here, and
+     a second copy has to be kept in step with a palette that changes whenever
+     somebody installs a plugin. */
+
+  let checkTimer = null;
+  let checkSeq = 0;
+
+  function checkSoon(delay) {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(runCheck, delay === undefined ? CHECK_DEBOUNCE : delay);
+  }
+
+  async function runCheck() {
+    const def = definition();
+    if (!def.nodes.length) {
+      paintProblems([], 0, 0);
+      return;
+    }
+    /* Sequence-guarded: a slow check must never paint over a newer one, or the
+       strip ends up describing a graph from three edits ago. */
+    const seq = ++checkSeq;
+    try {
+      const r = await host.invoke("validate", { nodes: def.nodes, edges: def.edges });
+      if (seq !== checkSeq) return;
+      paintProblems(r.problems || [], r.errors || 0, r.warnings || 0);
+    } catch {
+      if (seq === checkSeq) paintProblems([], 0, 0);
+    }
+  }
+
+  let problems = [];
+  let checkOpen = false;
+
+  /** One problem, as the inspector shows it. */
+  const probHTML = (x) => '<div class="p ' + esc(x.level) + '">' + esc(x.message) + "</div>";
+
+  /**
+   * Update the selected node's problems WITHOUT redrawing the inspector.
+   *
+   * A full redraw would be four lines shorter and would rip the focus out of
+   * the field being typed into — the check runs on a debounce, so it lands
+   * mid-sentence by design. Only the problem block and the field marks change.
+   */
+  function syncInspectorProblems() {
+    const sel = G.sel.length === 1 ? G.nodeById(G.sel[0]) : null;
+    if (!sel) return;
+    const mine = problems.filter((x) => x.nodeId === sel.id);
+    let box = insp.querySelector(".wf-probs");
+    if (mine.length) {
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "wf-probs";
+        const why = insp.querySelector("p.why");
+        if (why) why.after(box); else insp.prepend(box);
+      }
+      box.innerHTML = mine.map(probHTML).join("");
+    } else if (box) {
+      box.remove();
+    }
+    insp.querySelectorAll("[data-k]").forEach((el) => {
+      el.classList.toggle("bad", mine.some((x) => x.param === el.getAttribute("data-k")));
+    });
+  }
+
+  function paintProblems(list, errors, warnings) {
+    problems = list;
+    syncInspectorProblems();
+    if (!list.length) {
+      if (!G.nodes.length) { checkBar.hidden = true; return; }
+      checkBar.hidden = false;
+      checkBar.className = "wf-check ok";
+      checkBar.innerHTML = '<div class="hd">' + ico("i-check") +
+        "<b>Nothing wrong with this graph.</b>" +
+        '<span class="sub">Every node is installed, every required field is filled.</span></div>';
+      return;
+    }
+    checkBar.hidden = false;
+    checkBar.className = "wf-check" + (errors ? " bad" : " warn");
+    const head = errors
+      ? errors + (errors === 1 ? " problem" : " problems") + (warnings ? " and " + warnings + " warning" + (warnings === 1 ? "" : "s") : "")
+      : warnings + (warnings === 1 ? " warning" : " warnings");
+    checkBar.innerHTML =
+      '<button class="hd" data-toggle aria-expanded="' + (checkOpen ? "true" : "false") + '">' +
+        ico(errors ? "i-warn" : "i-shield") + "<b>" + head + "</b>" +
+        '<span class="sub">' + esc(list[0].message) + "</span>" +
+        '<span class="chev">' + (checkOpen ? "▾" : "▸") + "</span>" +
+      "</button>" +
+      (checkOpen
+        ? '<div class="rows">' + list.map((p, i) =>
+            '<button class="row ' + esc(p.level) + '" data-p="' + i + '">' +
+            '<span class="lv">' + (p.level === "error" ? "must fix" : "check") + "</span>" +
+            '<span class="msg">' + esc(p.message) + "</span>" +
+            (p.nodeId ? '<span class="go">show</span>' : "") +
+            "</button>").join("") + "</div>"
+        : "");
+  }
+
+  checkBar.addEventListener("click", (e) => {
+    if (e.target.closest("[data-toggle]")) {
+      checkOpen = !checkOpen;
+      paintProblems(problems, problems.filter((p) => p.level === "error").length,
+                    problems.filter((p) => p.level === "warn").length);
+      return;
+    }
+    const row = e.target.closest("[data-p]");
+    if (!row) return;
+    const p = problems[Number(row.getAttribute("data-p"))];
+    if (!p || !p.nodeId) return;
+    /* Select AND centre. A message naming a node is only half an answer when
+       the node is off-screen on a canvas the size of a city. */
+    const n = G.nodeById(p.nodeId);
+    if (!n) return;
+    G.select(p.nodeId);
+    G.centreOn(n);
+    if (p.param) {
+      const field = insp.querySelector('[data-k="' + p.param + '"]');
+      if (field) { field.focus(); field.classList.add("bad"); }
+    }
+  });
+
   /* ---- inspector -------------------------------------------------------- */
 
   function drawInspector(n) {
     if (!n) {
       insp.innerHTML =
         '<h4>Nothing selected</h4><p class="why">Pick a node to see what it does and set its parameters.</p>' +
-        (durable ? "" : '<div class="wf-warn">' + ico("i-warn") +
-          "<span>Durable storage is unavailable, so workflows are held in memory and will be lost on restart.</span></div>");
+        /* Where things are kept, said plainly. Somebody has to be able to find
+           out whether their work is in the database or on this laptop without
+           reading the source. */
+        '<div class="wf-where">' + ico(STORE.kind === "postgres" ? "i-shield" : "i-warn") +
+        "<span>" + esc(STORE.where) + "</span></div>";
       return;
     }
     const p = PAL[n.type];
@@ -242,6 +681,9 @@ export function mount(host, root) {
     }
 
     const warn = [];
+    if (p.unavailable) {
+      warn.push('<div class="wf-warn">' + ico("i-warn") + "<span>" + esc(p.unavailable) + "</span></div>");
+    }
     if (NEEDS_OK[p.access]) {
       warn.push('<div class="wf-warn">' + ico("i-warn") + "<span><b>Asks before it runs.</b> " + esc(p.why || "") + "</span></div>");
     }
@@ -253,12 +695,18 @@ export function mount(host, root) {
         "<span>Nobody has classified this tool, so it is treated as a write and will always ask first.</span></div>");
     }
 
+    /* The problems on THIS node, at the top of its own panel. The strip at the
+       bottom lists everything; this answers "what is wrong with the thing I am
+       looking at" without making anybody cross-reference. */
+    const mine = problems.filter((x) => x.nodeId === n.id);
+
     insp.innerHTML =
-      "<h4>" + esc(p.name) + "</h4>" +
+      "<h4>" + esc(p.name) + '<span class="src">' + esc(p.g) + "</span></h4>" +
       '<p class="why">' + esc(p.desc || p.why || "") + "</p>" +
+      (mine.length ? '<div class="wf-probs">' + mine.map(probHTML).join("") + "</div>" : "") +
       warn.join("") +
-      (p.params || []).map((f) => field(f, n.data ? n.data[f.k] : undefined)).join("") ||
-      '<p class="why">This node takes no parameters.</p>';
+      ((p.params || []).map((f) => field(f, n.data ? n.data[f.k] : undefined, mine)).join("") ||
+        '<p class="why">This node takes no parameters.</p>');
 
     insp.querySelectorAll("[data-k]").forEach((inp) => {
       inp.addEventListener("change", () => {
@@ -269,14 +717,18 @@ export function mount(host, root) {
         const tt = n.el && n.el.querySelector(".wfg-n-tt i");
         if (tt) tt.textContent = n.sub;
         dirty = true;
+        checkSoon();
       });
     });
   }
 
-  function field(f, value) {
+  function field(f, value, mine) {
     const v = value !== undefined ? value : f.d;
     const id = "wf-f-" + f.k;
     const hint = f.hint ? '<span class="hint">' + esc(f.hint) + "</span>" : "";
+    /* A field the validator named is marked here, so "Run a command needs
+       Command" and the empty box are the same fact in the same place. */
+    const flagged = (mine || []).some((x) => x.param === f.k) ? " bad" : "";
     if (f.t === "check") {
       return '<div class="wf-f chk"><input type="checkbox" id="' + esc(id) + '" data-k="' + esc(f.k) + '"' +
         (v ? " checked" : "") + '><label for="' + esc(id) + '">' + esc(f.l) + "</label></div>";
@@ -288,26 +740,37 @@ export function mount(host, root) {
          screen. */
       const opts = f.o || [];
       const emptyLabel = f.empty || (opts.length ? "Choose…" : "Nothing available");
-      control = '<select id="' + esc(id) + '" data-k="' + esc(f.k) + '">' +
+      control = '<select id="' + esc(id) + '" data-k="' + esc(f.k) + '" class="' + flagged.trim() + '">' +
         '<option value="">' + esc(emptyLabel) + "</option>" +
         opts.map((o) => '<option value="' + esc(o.v) + '"' +
           (String(v) === String(o.v) ? " selected" : "") + ">" + esc(o.l) + "</option>").join("") +
         "</select>";
     } else if (f.t === "sel") {
-      control = '<select id="' + esc(id) + '" data-k="' + esc(f.k) + '">' +
+      control = '<select id="' + esc(id) + '" data-k="' + esc(f.k) + '" class="' + flagged.trim() + '">' +
         (f.o || []).map((o) => '<option' + (String(v) === String(o) ? " selected" : "") + ">" + esc(o) + "</option>").join("") +
         "</select>";
     } else if (f.t === "area" || f.t === "json") {
-      control = '<textarea id="' + esc(id) + '" data-k="' + esc(f.k) + '">' + esc(v == null ? "" : v) + "</textarea>";
+      control = '<textarea id="' + esc(id) + '" data-k="' + esc(f.k) + '" class="' + flagged.trim() + '">' +
+        esc(v == null ? "" : v) + "</textarea>";
     } else if (f.t === "num") {
-      control = '<input type="number" id="' + esc(id) + '" data-k="' + esc(f.k) + '" value="' + esc(v == null ? "" : v) + '">';
+      control = '<input type="number" id="' + esc(id) + '" data-k="' + esc(f.k) + '" class="' + flagged.trim() +
+        '" value="' + esc(v == null ? "" : v) + '">';
     } else {
-      control = '<input type="text" id="' + esc(id) + '" data-k="' + esc(f.k) + '" value="' + esc(v == null ? "" : v) + '">';
+      control = '<input type="text" id="' + esc(id) + '" data-k="' + esc(f.k) + '" class="' + flagged.trim() +
+        '" value="' + esc(v == null ? "" : v) + '">';
     }
     return '<div class="wf-f"><label for="' + esc(id) + '">' + esc(f.l) + (f.req ? " *" : "") + "</label>" + control + hint + "</div>";
   }
 
   /* ---- open / save ------------------------------------------------------ */
+
+  function paintStore() {
+    if (!STORE || !STORE.where) { storeChip.hidden = true; return; }
+    storeChip.hidden = false;
+    storeChip.className = "wf-store " + (STORE.kind === "postgres" ? "on" : STORE.durable ? "" : "bad");
+    storeChip.textContent = STORE.kind === "postgres" ? "workspace" : STORE.durable ? "this machine" : "memory only";
+    storeChip.title = STORE.where;
+  }
 
   async function save() {
     const def = definition();
@@ -319,18 +782,23 @@ export function mount(host, root) {
     });
     currentId = r.id;
     dirty = false;
+    if (r.store) { STORE = r.store; paintStore(); }
+    hideReview();
     host.observe({ verb: "write", target: r.id, summary: 'saved workflow "' + r.name + '"' });
-    if (typeof window.toast === "function") window.toast("Saved " + r.name);
+    toast("Saved " + r.name + (STORE.kind === "postgres" ? " to your workspace" : ""));
   }
 
   async function openList() {
-    const { workflows } = await host.invoke("list");
+    const res = await host.invoke("list");
+    const workflows = res.workflows || [];
+    if (res.store) { STORE = res.store; paintStore(); }
     const panel = document.createElement("div");
     panel.className = "wf-list";
     panel.innerHTML =
       '<div class="wf-top" style="border:0;padding:0 0 12px;background:none">' +
       '<div style="flex:1;font-weight:660">Saved workflows</div>' +
       '<button class="wf-btn" data-close>' + ico("i-x") + "</button></div>" +
+      '<p class="why">' + esc(STORE.where) + "</p>" +
       (workflows.length
         ? workflows.map((w) =>
             '<div class="wf-row" data-id="' + esc(w.id) + '"><div class="mid">' +
@@ -368,7 +836,9 @@ export function mount(host, root) {
       nameEl.value = wf.name;
       loadDefinition(wf);
       dirty = false;
+      hideReview();
       panel.remove();
+      checkSoon(0);
     });
   }
 
@@ -385,6 +855,27 @@ export function mount(host, root) {
   const CANVAS_STATE = { queued: "queued", running: "running", ok: "ok", failed: "failed", warning: "warning" };
 
   async function startRun() {
+    /* Check before anything happens. The old order let four nodes go green and
+       the fifth fail on an empty required field — by which point a model call
+       had been paid for and a file had been read. */
+    const def = definition();
+    if (!def.nodes.length) { toast("There is nothing to run yet."); return; }
+    let check = { problems: [], errors: 0 };
+    try { check = await host.invoke("validate", { nodes: def.nodes, edges: def.edges }); }
+    catch { /* the run's own errors are still ahead of it; do not block on this */ }
+    paintProblems(check.problems || [], check.errors || 0, check.warnings || 0);
+
+    if (check.errors) {
+      const errs = (check.problems || []).filter((p) => p.level === "error");
+      const ok = await host.confirm({
+        title: errs.length + (errs.length === 1 ? " step will fail" : " steps will fail"),
+        detail: "These are wrong before the run starts. Steps ahead of them will still execute.",
+        rows: errs.slice(0, 8).map((p) => ({ k: "fix", v: p.message, tone: "bad" })),
+        danger: true, confirm: "Run anyway",
+      });
+      if (!ok) return;
+    }
+
     if (!currentId || dirty) {
       /* Running an unsaved graph would run something different from what is
          stored, and the run history would then point at a definition that
@@ -512,6 +1003,10 @@ export function mount(host, root) {
           '<select data-tz>' + ['Asia/Riyadh', 'UTC', 'Europe/London', 'America/New_York']
             .map((z) => '<option' + (t.tz === z ? ' selected' : '') + '>' + z + '</option>').join('') +
           '</select></div>' +
+        /* Said here because it is surprising: the library is in the database and
+           follows you between machines, and a schedule does not. */
+        '<p class="why">A schedule fires on the machine you approved it on — it runs there whether ' +
+        'or not anybody is signed in, and it does not follow you to another computer.</p>' +
       '</div>' +
 
       '<div data-webhook ' + (t.kind === 'webhook' ? '' : 'hidden') + '>' +
@@ -581,7 +1076,7 @@ export function mount(host, root) {
           loopbackOnly: panel.querySelector("[data-loop]") ? panel.querySelector("[data-loop]").checked : true,
         });
       } catch (err) {
-        if (typeof window.toast === "function") window.toast(err.message);
+        toast(err.message);
         return;
       }
       if (kindSel.value !== "manual") {
@@ -605,29 +1100,32 @@ export function mount(host, root) {
       }
       try {
         await host.invoke("grant", { id: currentId });
-        if (typeof window.toast === "function") window.toast("Trigger enabled.");
+        toast("Trigger enabled.");
         panel.remove();
       } catch (err) {
-        if (typeof window.toast === "function") window.toast(err.message);
+        toast(err.message);
       }
     });
   }
 
   $("[data-trigger]").addEventListener("click", () => openTrigger().catch((e) => {
-    if (typeof window.toast === "function") window.toast("Could not open: " + e.message);
-    else console.error(e);
+    toast("Could not open: " + e.message);
+  }));
+
+  $("[data-describe]").addEventListener("click", () => openDescribe().catch((e) => {
+    toast("Could not open: " + e.message);
   }));
 
   $("[data-run]").addEventListener("click", () => startRun().catch((e) => {
-    if (typeof window.toast === "function") window.toast("Could not run: " + e.message);
-    else console.error(e);
+    toast("Could not run: " + e.message);
   }));
 
   $("[data-save]").addEventListener("click", () => save().catch((e) => {
-    if (typeof window.toast === "function") window.toast("Could not save: " + e.message);
-    else console.error(e);
+    toast("Could not save: " + e.message);
   }));
-  $("[data-open]").addEventListener("click", () => openList());
+  $("[data-open]").addEventListener("click", () => openList().catch((e) => {
+    toast("Could not open the list: " + e.message);
+  }));
   $("[data-new]").addEventListener("click", async () => {
     if (dirty && !(await host.confirm({
       title: "Discard unsaved changes?",
@@ -638,6 +1136,8 @@ export function mount(host, root) {
     nameEl.value = "Untitled workflow";
     G.clear();
     dirty = false;
+    hideReview();
+    paintProblems([], 0, 0);
   });
   nameEl.addEventListener("input", () => { dirty = true; });
 
@@ -647,14 +1147,27 @@ export function mount(host, root) {
     try {
       const p = await host.invoke("palette");
       PAL = p.nodes;
-      durable = p.durable;
+      GROUPS = p.groups || [];
+      STORE = p.store || { kind: "local", durable: p.durable, where: "" };
     } catch (e) {
       plist.innerHTML = '<div class="wf-grp">Palette unavailable</div>';
       console.error("[workflow] could not load the palette:", e);
       return;
     }
+    paintStore();
     drawPalette("");
     drawInspector(null);
+
+    /* Templates come second and are allowed to fail: the app is usable without
+       them, and an empty canvas that says nothing is better than one that
+       throws. */
+    try {
+      const t = await host.invoke("templates");
+      TEMPLATES = t.templates || [];
+    } catch (e) {
+      console.error("[workflow] could not load templates:", e);
+    }
+    refreshEmpty();
 
     /* Quick-add (double-click on the canvas) draws from the same palette, so
        it can never offer a node the sidebar does not have. */
@@ -672,7 +1185,8 @@ export function mount(host, root) {
         .slice(0, 40);
       list.innerHTML = hits.map((t) =>
         '<button class="qi" data-qtype="' + esc(t) + '">' + ico(PAL[t].icon || "i-cube") +
-        "<span>" + esc(PAL[t].name) + '</span><span class="g">' + esc(PAL[t].g) + "</span></button>",
+        "<span>" + esc(PAL[t].name) + '</span><span class="g">' +
+        esc((GROUPS.find((g) => g.k === PAL[t].does) || {}).l || PAL[t].g) + "</span></button>",
       ).join("");
     }
     input.addEventListener("input", paint);
@@ -691,6 +1205,10 @@ export function mount(host, root) {
      closing the window mid-run leaves a 600ms poll hitting the host forever. */
   return function unmount() {
     stopPoll();
+    /* The debounce as well as the poll. A validate timer that fires after the
+       window is gone reaches a host.invoke whose window no longer exists. */
+    clearTimeout(checkTimer);
+    checkSeq++;
     runId = null;
   };
 }

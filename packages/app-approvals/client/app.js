@@ -19,25 +19,25 @@ export function mount(host, root) {
     /* The root rule targets the attribute, not a class: this element is the
    Console's own window body and assigning className to it wipes win-body. */
 [data-mv-app="approvals"]{height:100%;display:flex;flex-direction:column;font-size:13px;overflow:hidden}
-    .ap-bar{flex:none;padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:14px;
+[data-mv-app="approvals"] .ap-bar{flex:none;padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:14px;
       align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--tx-3)}
-    .ap-bar b{color:var(--tx);font-weight:600}
-    .ap-body{flex:1;overflow:auto;padding:12px 14px}
-    .ap-row{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:10px;padding:11px 13px;margin:0 0 9px;
+[data-mv-app="approvals"] .ap-bar b{color:var(--tx);font-weight:600}
+[data-mv-app="approvals"] .ap-body{flex:1;overflow:auto;padding:12px 14px}
+[data-mv-app="approvals"] .ap-row{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:10px;padding:11px 13px;margin:0 0 9px;
       background:var(--glass, rgba(255,255,255,.04));display:flex;gap:11px;align-items:flex-start}
-    .ap-row .pip{width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px;background:var(--tx-4)}
-    .ap-row[data-o="allowed-once"] .pip{background:var(--private,#3FCF95)}
-    .ap-row[data-o="rejected"] .pip{background:var(--accent,#FF5A60)}
-    .ap-row[data-o="pending"] .pip{background:var(--public,#E0A33C)}
-    .ap-row .b{flex:1;min-width:0}
-    .ap-row .tool{font-family:var(--mono);font-size:12.5px;color:var(--tx)}
-    .ap-row .why{color:var(--tx-3);font-size:12.5px;margin:4px 0 0}
-    .ap-row .meta{font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin:5px 0 0}
-    .ap-row .out{font-size:10.5px;padding:2px 9px;border-radius:999px;border:1px solid;flex:none}
-    .ap-row[data-o="allowed-once"] .out{color:var(--private,#3FCF95);border-color:currentColor}
-    .ap-row[data-o="rejected"] .out{color:var(--accent,#FF5A60);border-color:currentColor}
-    .ap-row[data-o="pending"] .out{color:var(--public,#E0A33C);border-color:currentColor}
-    .ap-empty{color:var(--tx-4);padding:24px 4px;max-width:58ch;line-height:1.65}
+[data-mv-app="approvals"] .ap-row .pip{width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px;background:var(--tx-4)}
+[data-mv-app="approvals"] .ap-row[data-o="allowed-once"] .pip{background:var(--private,#3FCF95)}
+[data-mv-app="approvals"] .ap-row[data-o="rejected"] .pip{background:var(--accent,#FF5A60)}
+[data-mv-app="approvals"] .ap-row[data-o="pending"] .pip{background:var(--public,#E0A33C)}
+[data-mv-app="approvals"] .ap-row .b{flex:1;min-width:0}
+[data-mv-app="approvals"] .ap-row .tool{font-family:var(--mono);font-size:12.5px;color:var(--tx)}
+[data-mv-app="approvals"] .ap-row .why{color:var(--tx-3);font-size:12.5px;margin:4px 0 0}
+[data-mv-app="approvals"] .ap-row .meta{font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin:5px 0 0}
+[data-mv-app="approvals"] .ap-row .out{font-size:10.5px;padding:2px 9px;border-radius:999px;border:1px solid;flex:none}
+[data-mv-app="approvals"] .ap-row[data-o="allowed-once"] .out{color:var(--private,#3FCF95);border-color:currentColor}
+[data-mv-app="approvals"] .ap-row[data-o="rejected"] .out{color:var(--accent,#FF5A60);border-color:currentColor}
+[data-mv-app="approvals"] .ap-row[data-o="pending"] .out{color:var(--public,#E0A33C);border-color:currentColor}
+[data-mv-app="approvals"] .ap-empty{color:var(--tx-4);padding:24px 4px;max-width:58ch;line-height:1.65}
   `;
   root.appendChild(style);
 

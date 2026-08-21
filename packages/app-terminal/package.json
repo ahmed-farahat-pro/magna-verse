@@ -1,8 +1,8 @@
 {
   "name": "@magna/app-terminal",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Run shell commands through the agent, gated by the same approval bar as everything else.",
+  "description": "A persistent PTY on the desktop - one live shell, through ctx.terminals.",
   "type": "module",
   "main": "lib/index.js",
   "license": "MIT",
@@ -28,7 +28,7 @@
       ]
     },
     "category": "Work with the agent",
-    "tagline": "Shell commands through the agent, gated by approvals.",
+    "tagline": "A real shell that remembers where you are.",
     "glyph": "\u203a_"
   },
   "peerDependencies": {

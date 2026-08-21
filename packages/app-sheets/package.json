@@ -1,8 +1,8 @@
 {
   "name": "@magna/app-sheets",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "A spreadsheet the agent can read and write, cell by cell.",
+  "description": "A spreadsheet with real formulas — SUM, AVG, MIN, MAX, COUNT, IF over A1 ranges — that the agent can read and write.",
   "type": "module",
   "main": "lib/index.js",
   "license": "MIT",
@@ -30,8 +30,8 @@
       ]
     },
     "category": "Work with the agent",
-    "tagline": "A spreadsheet the agent can read and write, cell by cell.",
-    "glyph": "\u25a6"
+    "tagline": "Formulas, ranges and a dependency graph. The agent writes =SUM(B2:B9) and your totals move.",
+    "glyph": "▦"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",

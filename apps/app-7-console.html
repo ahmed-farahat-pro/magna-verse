@@ -86,11 +86,20 @@ input,textarea{font:inherit;color:inherit}
 #sprite{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
 
 /* ============================ BOOT / SIGN IN ============================ */
+/* The card used to hold a logo and two buttons, and always fitted. With a form
+   in it, it can be taller than a short window — so the overlay scrolls, and the
+   centring gives way to top-alignment once it overflows: a centred box taller
+   than its container overflows off BOTH edges, which puts the first field and
+   the tabs above the top of the screen where no amount of scrolling reaches
+   them. */
 #boot{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:24px;
+  overflow-y:auto;overscroll-behavior:contain;
   background:radial-gradient(ellipse at 50% 30%, var(--wall-1), var(--wall-2) 70%)}
+@media (max-height:820px){ #boot{align-items:start;padding-top:28px;padding-bottom:28px} }
 body[data-stage="os"] #boot{display:none}
 .boot-card{width:100%;max-width:390px;text-align:center}
 .boot-mark{width:66px;margin:0 auto 22px;display:block}
+@media (max-height:820px){ .boot-mark{width:50px;margin-bottom:13px} }
 .boot-mark path{stroke-dasharray:1250;stroke-dashoffset:1250;animation:draw 1.5s cubic-bezier(.16,1,.3,1) forwards}
 .boot-mark path:nth-child(2){animation-delay:.18s}
 @keyframes draw{to{stroke-dashoffset:0}}
@@ -117,6 +126,44 @@ body[data-stage="os"] #boot{display:none}
 .pbtn .pmark{width:20px;height:14px}
 .boot-note{font-size:11.5px;color:var(--tx-3);margin-top:16px;line-height:1.55}
 .boot-status{font-family:var(--mono);font-size:12px;color:var(--private);margin-top:14px;min-height:18px}
+/* The status line now reports a real outcome, so it needs a failure colour —
+   it used to only ever say encouraging things on a timer.
+
+   Both take a literal fallback because --fail lives in the THEME stylesheet,
+   and no theme is applied yet while this screen is up: an undefined custom
+   property invalidates the whole declaration, so "wrong password" was being
+   rendered in the same calm grey as "Signing in…". The boot screen is always
+   dark, so one dark-appropriate pair is enough. */
+.boot-status[data-kind="bad"]{color:var(--fail,#FF5A52)}
+.boot-status[data-kind="ok"]{color:var(--private,#35D08A)}
+
+/* The form is withheld until /auth/me answers, so a returning visitor never
+   sees a sign-in screen they had already passed a second ago. */
+#boot[data-state="checking"] .boot-tabs,
+#boot[data-state="checking"] #bootForm,
+#boot[data-state="checking"] .boot-note{display:none}
+#boot[data-state="ready"] .boot-checking{display:none}
+.boot-checking{margin:22px 0 6px;font-family:var(--mono);font-size:12px;color:var(--tx-3)}
+
+/* ---- sign-in form, inside the existing boot card ---- */
+.boot-tabs{display:flex;gap:5px;padding:4px;margin:18px 0 16px;border-radius:10px;background:var(--glass-3)}
+.boot-tab{flex:1;height:31px;border:0;border-radius:7px;background:transparent;color:var(--tx-3);
+  font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background var(--t-2),color var(--t-2)}
+.boot-tab.on{background:var(--glass);color:var(--tx);box-shadow:var(--shadow-sm,0 1px 3px rgba(0,0,0,.5))}
+.boot-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;text-align:left}
+.boot-field label{font-size:11px;font-weight:620;color:var(--tx-3)}
+.boot-field input{height:38px;padding:0 12px;border-radius:9px;background:var(--glass-3);
+  border:1px solid var(--glass-line-2);color:var(--tx);font:inherit;font-size:13.5px;outline:none;
+  transition:border-color var(--t-2)}
+.boot-field input:focus{border-color:var(--cyan,#4C86FF)}
+.boot-field input:-webkit-autofill{-webkit-text-fill-color:var(--tx);
+  -webkit-box-shadow:0 0 0 40px var(--glass-3) inset}
+.boot-hint{font-size:10.5px;color:var(--tx-4)}
+#bootGo{width:100%;justify-content:center}
+#bootGo[disabled]{opacity:.55;cursor:default}
+/* [hidden] is only a UA-stylesheet display:none, so .boot-field{display:flex}
+   above would win and the name field would show on the sign-in tab. */
+#boot [hidden]{display:none !important}
 
 /* ============================ WALLPAPER ============================ */
 #wallpaper{position:fixed;inset:0;z-index:0;overflow:hidden;
@@ -1018,9 +1065,33 @@ body.dock-left #quickPanel{left:100px}
 .nc-sec{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--tx-4);font-weight:700;padding:8px 4px 2px}
 
 /* ---- Control Centre (top-right cluster) ---- */
+/* The panel is anchored under the menu bar and had no height limit, so it
+   simply grew past the bottom of the screen — on a laptop the wallpaper picker
+   and the Shut down button were unreachable. It now stops at the viewport and
+   scrolls.
+
+   `dvh` rather than `vh` because on mobile `vh` is the height with the browser
+   chrome HIDDEN, so a panel sized to it is cut off by the toolbar that is
+   actually on screen. The `vh` line before it is the fallback for browsers
+   without `dvh`, and must come first or it wins. */
 #ccPanel{position:fixed;top:calc(var(--menubar-h) + 8px);right:8px;z-index:232;width:min(340px,calc(100vw - 16px));
+  max-height:calc(100vh - var(--menubar-h) - 16px);
+  max-height:calc(100dvh - var(--menubar-h) - 16px);
+  overflow-y:auto;
+  /* Without this, scrolling past the end of the panel starts scrolling the
+     desktop behind it. */
+  overscroll-behavior:contain;
   border-radius:var(--r-xl);background:var(--glass-2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
   border:1px solid var(--glass-line-2);box-shadow:var(--shadow-pop);padding:12px;display:none}
+
+/* A thin scrollbar rather than the platform default, which on Windows is a
+   17px light-grey bar straight through the glass. */
+#ccPanel{scrollbar-width:thin;scrollbar-color:var(--glass-line-2) transparent}
+#ccPanel::-webkit-scrollbar{width:8px}
+#ccPanel::-webkit-scrollbar-track{background:transparent}
+#ccPanel::-webkit-scrollbar-thumb{background:var(--glass-line-2);border-radius:99px;
+  border:2px solid transparent;background-clip:content-box}
+#ccPanel::-webkit-scrollbar-thumb:hover{background:var(--tx-4);background-clip:content-box}
 #ccPanel.on{display:block;animation:winIn .18s ease-out}
 .cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cc-tile{border:1px solid var(--glass-line);border-radius:14px;background:var(--glass-2);padding:11px 12px}
@@ -1050,6 +1121,25 @@ body.dock-left #quickPanel{left:100px}
 .cc-act{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--tx-2);cursor:pointer}
 .cc-act:hover{border-color:var(--cyan);color:var(--tx)}
 .cc-act kbd{margin-right:auto}
+/* Shutting down is the one destructive control in this panel, so it does not
+   look like the others until you are on it. Red on hover, not red at rest:
+   a permanently red button becomes wallpaper and stops warning anyone. */
+.cc-danger{justify-content:center;color:var(--tx-3)}
+.cc-danger:hover{border-color:var(--fail,#FF5A52);color:var(--fail,#FF5A52)}
+.cc-danger[data-armed="1"]{border-color:var(--fail,#FF5A52);color:var(--fail,#FF5A52);
+  background:var(--fail-dim,rgba(255,90,82,.14))}
+
+/* Who is signed in. The desktop showed a hardcoded address in three places
+   and asked nowhere; this is the one tile that answers it. */
+.cc-who{display:flex;align-items:center;gap:11px}
+.cc-avatar{width:34px;height:34px;border-radius:var(--r-pill);flex:none;display:grid;place-items:center;
+  font-size:12.5px;font-weight:700;color:#fff;letter-spacing:.02em;
+  background:linear-gradient(150deg,var(--accent-2,#FF4A50),var(--accent,#D71920))}
+.cc-who-tx{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cc-who-tx b{font-size:12.5px;font-weight:660;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc-who-tx span{font-size:10.5px;color:var(--tx-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ccWhoSpace{color:var(--tx-3)}
+#ccPanel [hidden]{display:none !important}
 
 /* ---- Shortcuts overlay ---- */
 #keysPanel{position:fixed;inset:0;z-index:233;background:rgba(0,0,0,.55);backdrop-filter:blur(5px);
@@ -2830,6 +2920,7 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="M8 10.5l4 4 4-4"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/><circle cx="12" cy="3.5" r="1.5" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/><circle cx="12" cy="2.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="21.5" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="21.5" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.2v8.4"/><path d="M17.6 6.1a7.8 7.8 0 1 1-11.2 0"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2z"/><circle cx="20" cy="14" r="1.5" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M9 20.5h6M12 17v3.5"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20.2a7.4 7.4 0 0 1 14.4 0"/><circle cx="12" cy="8.5" r="1.5" fill="currentColor" stroke="none" opacity=".3"/></symbol>
@@ -2862,7 +2953,7 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
 </defs></svg>
 
 <!-- ============================ BOOT ============================ -->
-<div id="boot">
+<div id="boot" data-state="checking">
   <div class="boot-card">
     <svg class="boot-mark" viewBox="0 0 640 440" role="img" aria-label="Magna">
       <path d="M60 386 L577 33 L577 370" fill="none" stroke="url(#mgA)" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
@@ -2877,13 +2968,37 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
         <span class="bdg">PDPL</span><span class="bdg">NCA ECC-1</span><span class="bdg">SDAIA</span><span class="bdg">Vision 2030</span>
       </div>
     </div>
-    <button class="pbtn primary" id="bootSso">
-      <svg class="pmark" viewBox="0 0 640 440" aria-hidden="true"><use href="#i-magna"/></svg>
-      Sign in with Magna ID
-    </button>
-    <button class="pbtn" id="bootGuest">Explore as a guest</button>
-    <div class="boot-status" id="bootStatus" role="status"></div>
-    <p class="boot-note">A prototype with local dummy data. Never type a real password here — Console never asks for one.</p>
+    <p class="boot-checking">Checking your session…</p>
+
+    <div class="boot-tabs" role="tablist">
+      <button class="boot-tab on" id="tabSignin" data-mode="login" role="tab" aria-selected="true">Sign in</button>
+      <button class="boot-tab" id="tabSignup" data-mode="signup" role="tab" aria-selected="false">Create account</button>
+    </div>
+
+    <form id="bootForm" novalidate autocomplete="on">
+      <div class="boot-field" data-only="signup" hidden>
+        <label for="bootName">Your name</label>
+        <input id="bootName" type="text" autocomplete="name" placeholder="Ahmed Farahat" spellcheck="false">
+      </div>
+      <div class="boot-field">
+        <label for="bootEmail">Work email</label>
+        <input id="bootEmail" type="email" autocomplete="username" required
+               placeholder="you@magna.ai" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="boot-field">
+        <label for="bootPass">Password</label>
+        <input id="bootPass" type="password" autocomplete="current-password" required minlength="8">
+        <span class="boot-hint" data-only="signup" hidden>At least 8 characters.</span>
+      </div>
+      <button class="pbtn primary" id="bootGo" type="submit">
+        <svg class="pmark" viewBox="0 0 640 440" aria-hidden="true"><use href="#i-magna"/></svg>
+        <span id="bootGoLabel">Sign in</span>
+      </button>
+    </form>
+
+    <div class="boot-status" id="bootStatus" role="status" aria-live="polite"></div>
+    <p class="boot-note">Your password is verified by the authentication service and stored only as a
+      hash — nothing in this page can read it.</p>
   </div>
 </div>
 
@@ -2989,6 +3104,14 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
   <!-- Control Centre — every OS toggle in one cluster -->
   <div id="ccPanel" role="dialog" aria-label="Control Centre">
     <div class="cc-grid">
+      <div class="cc-tile cc-span2 cc-who" id="ccWho" hidden>
+        <span class="cc-avatar" id="ccAvatar" aria-hidden="true"></span>
+        <span class="cc-who-tx">
+          <b id="ccWhoName">—</b>
+          <span id="ccWhoMail"></span>
+          <span id="ccWhoSpace"></span>
+        </span>
+      </div>
       <div class="cc-tile cc-span2">
         <div class="cc-lbl">Appearance</div>
         <div class="cc-seg" data-ccseg="mode">
@@ -3052,6 +3175,10 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
       </div>
       <button class="cc-tile cc-act" data-ccwidgets><svg class="ico sm"><use href="#i-grid"/></svg>Edit this desktop’s widgets</button>
       <button class="cc-tile cc-act" data-cckeys><kbd>?</kbd>Keyboard shortcuts</button>
+      <button class="cc-tile cc-act cc-danger cc-span2" id="ccShutdown" hidden>
+        <svg class="ico sm"><use href="#i-power"/></svg>
+        <span id="ccShutdownLabel">Shut down</span>
+      </button>
     </div>
   </div>
 
@@ -4066,7 +4193,82 @@ function setNeuIntensity(v){
   var cv = $("#neural");
   if(cv) cv.style.opacity = (v/100 * 0.9).toFixed(2);
 }
+/* ---- who is signed in, and shutting down ----------------------------------
+   Both tiles are hidden when there is no session: in single-user mode there is
+   nobody to name and nothing to sign out of, and a "Shut down" that could only
+   reload the page would be a button that lies about what it does.
+-------------------------------------------------------------------------- */
+function ccRenderWho(){
+  var who  = $("#ccWho");
+  var down = $("#ccShutdown");
+  var signedIn = !!(MV_USER && MV_USER.user);
+  who.hidden = !signedIn;
+  down.hidden = !signedIn;
+  if(!signedIn) return;
+
+  var name = MV_USER.user.name || MV_USER.user.email;
+  $("#ccWhoName").textContent = name;
+  $("#ccWhoMail").textContent = MV_USER.user.email;
+
+  /* Name the workspace AND the role. "Personal" alone does not tell you
+     whether you can invite anyone into it. */
+  var ws = (MV_USER.workspaces || []).filter(function(w){ return w.id === MV_USER.workspaceId; })[0]
+        || (MV_USER.workspaces || [])[0];
+  $("#ccWhoSpace").textContent = ws ? (ws.name + (ws.role ? " · " + ws.role : "")) : "No workspace";
+
+  /* Initials from the display name, or the local part of the address when
+     there is no name yet — never a stock silhouette, which tells you nothing
+     about whether you are looking at your own account or someone else's. */
+  var src = (MV_USER.user.name || MV_USER.user.email.split("@")[0]).trim();
+  var parts = src.split(/[\s._-]+/).filter(Boolean);
+  $("#ccAvatar").textContent =
+    (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : src.slice(0, 2)).toUpperCase();
+
+  disarmShutdown();
+}
+
+var shutdownArmed = 0;
+function disarmShutdown(){
+  clearTimeout(shutdownArmed);
+  var b = $("#ccShutdown");
+  if(!b) return;
+  b.removeAttribute("data-armed");
+  $("#ccShutdownLabel").textContent = "Shut down";
+}
+
+$("#ccShutdown").addEventListener("click", function(){
+  var b = $("#ccShutdown");
+  /* Two steps, not a modal. Shutting down ends the session for real, so it
+     should not happen on one stray click — but a confirm dialog for something
+     this reversible (sign in again) is heavier than the risk. */
+  if(b.getAttribute("data-armed") !== "1"){
+    b.setAttribute("data-armed", "1");
+    $("#ccShutdownLabel").textContent = "Click again to shut down";
+    shutdownArmed = setTimeout(disarmShutdown, 4000);
+    return;
+  }
+  shutdown();
+});
+
+function shutdown(){
+  clearTimeout(shutdownArmed);
+  $("#ccShutdownLabel").textContent = "Shutting down…";
+  fetch(OS_BASE + "/auth/logout", { method: "POST", credentials: "same-origin" })
+    .catch(function(){ /* the cookie dies with the reload either way */ })
+    .then(function(){
+      /* Reload rather than tearing the desktop down by hand. Every open window,
+         every app's client half, every in-flight poll and every cached list
+         belongs to the person who just left; unwinding all of that correctly is
+         a list nobody keeps complete, and the one item missed is the one that
+         shows the next person somebody else's data. A reload cannot miss one.
+
+         The boot probe then finds no session and opens on the sign-in form. */
+      location.replace(OS_BASE + "/console/");
+    });
+}
+
 function ccRender(){
+  ccRenderWho();
   var mode = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
   $$("#ccPanel [data-ccmode]").forEach(function(b){
     b.classList.toggle("on", b.getAttribute("data-ccmode") === mode); });
@@ -4697,7 +4899,8 @@ var KEYS_DOC = [
   ["Global", [
     ["Desktop switcher", "⌘K"], ["Spotlight search", "⌘J"], ["Quick AI", "/"],
     ["This cheat sheet", "?"],
-    ["Close / dismiss", "Esc"], ["Sign out", "—"]]],
+    ["Close / dismiss", "Esc"],
+    ["Shut down / sign out", "Control Centre"]]],
   ["Desktops", [
     ["Mission Control", "Ctrl ↑"], ["also: two-finger swipe", "↑ / ↓"],
     ["Switch desktop", "Ctrl ← →"], ["also: two-finger swipe", "← / →"],
@@ -4835,18 +5038,169 @@ document.addEventListener("keydown", function(e){
 /* ============================================================
    1 · boot
    ============================================================ */
-var BOOT_STEPS = ["Authorising with Magna ID…","Attesting the Riyadh DC-1 enclave…","Mounting your Brain index…","Restoring 4 spaces…"];
-function boot(){
-  var i = 0, st = $("#bootStatus");
-  $("#bootSso").disabled = true; $("#bootGuest").disabled = true;
-  (function step(){
-    if(i >= BOOT_STEPS.length){ startOS(); return; }
-    st.textContent = BOOT_STEPS[i++];
-    setTimeout(step, REDUCED ? 90 : 340);
-  })();
+/* ---- sign in ---------------------------------------------------------------
+   This screen used to be theatre: two buttons calling one function, neither
+   checking anything, and a "guest" door that let anyone straight in. It now
+   posts to the gateway, which verifies the password against the authentication
+   service and answers with an httpOnly cookie the page itself cannot read.
+
+   The four "Authorising… / Attesting the enclave…" steps are gone with it.
+   They measured nothing — they were four strings on a 340 ms timer — and a
+   progress bar that invents its own progress is the same lie as a green tick
+   over a connector that was never called.
+   ------------------------------------------------------------------------- */
+var BOOT_MODE = "login";
+
+/* The OS serves this file at <mount>/console/, so its auth routes are one
+   level up at <mount>/auth/*. Deriving the mount from our own URL rather
+   than hardcoding "/desktop" means changing `mount` in the plugin config
+   does not silently break the login — it is the same file either way. */
+var OS_BASE = (function(){
+  var m = /^(.*)\/console\/?$/.exec(location.pathname.replace(/[^/]*$/, ""));
+  return m ? m[1] : "/desktop";
+})();
+
+function bootSay(text, kind){
+  var st = $("#bootStatus");
+  if(!st) return;
+  st.textContent = text || "";
+  st.setAttribute("data-kind", kind || "");
 }
-$("#bootSso").addEventListener("click", boot);
-$("#bootGuest").addEventListener("click", boot);
+
+/* The card is withheld until /auth/me answers. This is what un-withholds it. */
+function bootReveal(){
+  var el = $("#boot");
+  if(el) el.setAttribute("data-state", "ready");
+  var em = $("#bootEmail");
+  if(em && !isMobile()) em.focus();   /* not on mobile: it would raise the keyboard over the card */
+}
+
+function bootMode(mode){
+  BOOT_MODE = mode;
+  $$(".boot-tab").forEach(function(t){
+    var on = t.getAttribute("data-mode") === mode;
+    t.classList.toggle("on", on);
+    t.setAttribute("aria-selected", String(on));
+  });
+  $$("#boot [data-only]").forEach(function(el){
+    el.hidden = el.getAttribute("data-only") !== mode;
+  });
+  $("#bootGoLabel").textContent = mode === "signup" ? "Create account" : "Sign in";
+  $("#bootPass").setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
+  bootSay("");
+}
+
+$$(".boot-tab").forEach(function(t){
+  t.addEventListener("click", function(){ bootMode(t.getAttribute("data-mode")); $("#bootEmail").focus(); });
+});
+
+$("#bootForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var email = $("#bootEmail").value.trim();
+  var pass  = $("#bootPass").value;
+  var name  = $("#bootName") ? $("#bootName").value.trim() : "";
+
+  if(!email || !pass){ bootSay("Fill in both fields.", "bad"); return; }
+  if(BOOT_MODE === "signup" && pass.length < 8){ bootSay("Use at least 8 characters.", "bad"); return; }
+
+  $("#bootGo").disabled = true;
+  bootSay(BOOT_MODE === "signup" ? "Creating your account…" : "Signing in…");
+
+  fetch(OS_BASE + "/auth/" + BOOT_MODE, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email, password: pass, name: name })
+  })
+  .then(function(r){ return r.json().then(function(b){ return { ok: r.ok, body: b }; }); })
+  .then(function(res){
+    if(!res.ok){
+      bootSay(res.body.error || "That did not work.", "bad");
+      $("#bootGo").disabled = false;
+      return;
+    }
+    if(res.body.confirmRequired){
+      bootSay("Check your email to confirm the account, then sign in.", "ok");
+      $("#bootGo").disabled = false;
+      bootMode("login");
+      return;
+    }
+    MV_USER = { user: res.body.user, workspaces: res.body.workspaces || [],
+                workspaceId: (res.body.workspaces || [])[0] ? res.body.workspaces[0].id : null };
+    bootSay("Welcome, " + (res.body.user.name || res.body.user.email) + ".", "ok");
+    $("#boot").setAttribute("hidden", "");
+    startOS();
+    /* The harness bridge tried this at page load, while nobody was signed in.
+       Signing in navigates nowhere, so nothing re-fetches unless we ask. */
+    if(window.MVDsh && MVDsh.refresh) MVDsh.refresh();
+  })
+  .catch(function(){
+    /* The OS answered nothing at all — it is not running, or this file was
+       opened straight off disk. Say that, rather than blaming the password. */
+    bootSay("Cannot reach the OS. Is dsh running?", "bad");
+    $("#bootGo").disabled = false;
+  });
+});
+
+bootMode("login");
+
+/* ---- already signed in? -----------------------------------------------------
+   The form above is the sign-in surface, but a returning visitor should not
+   see it: their session cookie is sent with this very page request, so the
+   answer is already knowable before they touch anything.
+
+   Three outcomes, and they are genuinely different:
+
+     · 200 with a user  — signed in. Hide the form, open the desktop.
+     · 401              — behind the gateway, signed out. Show the form.
+     · fetch throws      — no gateway at all; someone opened dsh directly on
+                          :3080. Show the form anyway, and let the submit
+                          handler say plainly that there is no server, rather
+                          than letting them type a password into nothing.
+
+   The desktop stays hidden until one of these resolves, so the form never
+   flashes on screen for someone who was already signed in.
+   ------------------------------------------------------------------------- */
+var MV_USER = null;
+(function(){
+  fetch(OS_BASE + "/auth/me", { credentials: "same-origin" })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(me){
+      /* No database configured: single-user mode, the way this ran before
+         there was a login. Open the desktop rather than showing a form that
+         has nothing behind it. */
+      if(me && me.unconfigured){
+        var b0 = $("#boot"); if(b0) b0.setAttribute("hidden","");
+        startOS();
+        return;
+      }
+      if(!me || !me.user){ bootReveal(); return; }   /* signed out: show the form */
+      MV_USER = me;
+      var bootEl = $("#boot");
+      if(bootEl) bootEl.setAttribute("hidden","");   /* signed in: no form at all */
+      startOS();
+      if(window.MVDsh && MVDsh.refresh) MVDsh.refresh();
+      if(!isMobile()) toast("Signed in as " + (me.user.name || me.user.email) + ".", 4200);
+    })
+    .catch(function(){ bootReveal(); });             /* standalone dsh, no gateway */
+})();
+
+/** Display name for the signed-in person, or the prototype's placeholder. */
+function mvWho(){
+  return (MV_USER && MV_USER.user)
+    ? (MV_USER.user.name || MV_USER.user.email)
+    : "ahmad.farahat@magna.ai";
+}
+function mvEmail(){
+  return (MV_USER && MV_USER.user) ? MV_USER.user.email : "ahmad.farahat@magna.ai";
+}
+function mvWorkspace(){
+  if(MV_USER && MV_USER.workspaces && MV_USER.workspaces.length){
+    var active = MV_USER.workspaces.filter(function(w){ return w.id === MV_USER.workspaceId; })[0];
+    return (active || MV_USER.workspaces[0]).name;
+  }
+  return "Magna KSA";
+}
 
 function startOS(){
   document.body.setAttribute("data-stage","os");
@@ -4932,7 +5286,9 @@ var APPS = {
   slides:  { name:"Slides",      icon:"i-slides", tile:"g-slides",  w:1100,h:720, minW:600, minH:440, multi:true  },
   gantt:   { name:"Gantt",       icon:"i-task",   tile:"g-gantt",   w:1100,h:680, minW:600, minH:400, multi:true  },
   files:   { name:"Files",       icon:"i-folder", tile:"g-files",   w:960, h:640, minW:480, minH:380, multi:true  },
-  ppt:     { name:"Slides",      icon:"i-slides", tile:"g-ppt",     w:1000,h:700, minW:560, minH:420, multi:true  },
+  /* The "ppt" app is gone: it was a second entry also called "Slides", so the
+     dock and Spotlight both listed the same app twice. @magna/app-slides is
+     the one "slides" entry now, and .pptx files route to it. */
   trash:   { name:"Trash",       icon:"i-x",      tile:"g-trash",   w:700, h:520, minW:400, minH:340, multi:false },
   workflow:{ name:"Workflow",     icon:"i-flow",   tile:"g-flow",    w:1180,h:760, minW:560, minH:420, multi:true  }
 };
@@ -4940,8 +5296,8 @@ var APPS = {
    separator, and renderDock shrinks --dk so the bar never overflows —
    everything else stays on the desktop and in Spotlight. */
 var DOCK_PINNED = ["chat","brain","code","mail","files","agents","workflow","settings","trash"];
-var DOCK_REST   = ["code","files","ppt","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
-var DESKTOP_ORDER = ["chat","brain","code","browser","terminal","files","ppt","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
+var DOCK_REST   = ["code","files","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
+var DESKTOP_ORDER = ["chat","brain","code","browser","terminal","files","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
 
 /* badges that make the desktop informative rather than decorative */
 var BADGES = { mail:3, agents:2, autos:1 };
@@ -4968,6 +5324,27 @@ window.MVHost = window.MVHost || {
     try{ renderIcons(); }catch(e){}
     try{ renderDock(); }catch(e){}
     try{ buildSpotActions(); }catch(e){}
+  },
+  /* Hand a window back to its plugin.
+
+     Content mounts exactly once, so a window opened before the plugin list
+     arrived is stuck on the built-in demo for as long as it stays open. That
+     is the whole visible symptom of the sign-in race: the app looks like it
+     loaded, and shows mock data. Only windows still on a built-in are touched
+     — a plugin already in place is left alone rather than torn down and
+     rebuilt, which would throw away whatever the user had typed. */
+  remount: function(){
+    if(!window.MVApps) return;
+    wins.forEach(function(w){
+      if(!w.body || w.body.getAttribute("data-mv-app")) return;   /* already a plugin */
+      if(!MVApps.has(w.appId)) return;                            /* no plugin for it */
+      try{
+        w.body.innerHTML = "";
+        MVApps.mount(w.appId, w.body, w);
+      }catch(e){
+        w.body.innerHTML = '<div class="empty-msg">'+esc(w.appId)+' could not load: '+esc(e.message)+'</div>';
+      }
+    });
   }
 };
 
@@ -7199,7 +7576,7 @@ document.addEventListener("dblclick", function(e){
     if(ext === "docx" || ext === "doc" || ext === "txt" || ext === "md"){
       openDocument(f);
     } else if(ext === "pptx" || ext === "ppt"){
-      openApp("ppt", {fileId: f.id});
+      openDeck(f);
     } else if(ext === "xlsx" || ext === "xls" || ext === "csv"){
       openApp("sheets", {fileId: f.id});
     } else {
@@ -7754,7 +8131,7 @@ function showProps(fileId){
       '<div class="props-row"><span class="pk">Theme</span><span class="pv">'+store.get("mv7.theme","grid")+'</span></div>'+
       '<div class="props-row"><span class="pk">Layout</span><span class="pv">'+getCurrentLayout()+'</span></div>'+
       '<div class="props-row"><span class="pk">Wallpaper</span><span class="pv">'+store.get("mv7.wallpaper","default")+'</span></div>'+
-      '<div class="props-row"><span class="pk">User</span><span class="pv">ahmad.farahat@magna.ai</span></div>'+
+      '<div class="props-row"><span class="pk">User</span><span class="pv">'+esc(mvEmail())+'</span></div>'+
       '<div class="props-row"><span class="pk">Version</span><span class="pv">Console v7.0</span></div>';
   } else {
     var f = VFS.get(fileId);
@@ -8513,7 +8890,7 @@ function quickAIRun(mode, q){
   if(mode === "deck" || ((mode === "smart") && /deck|slides|present|board/i.test(q))){
     var dn = (q ? q.replace(/.*deck |.*generate |.*create /i,"").trim() : "") || "Board Pack";
     var did = qaArtifact(dn + ".pptx", "pptx", "");
-    openApp("ppt", {fileId: did});
+    openDeck(VFS.get(did));
     toast("Generated “"+dn+".pptx” — 4 slides from the current Chat thread.", 3000);
     return;
   }
@@ -9825,6 +10202,16 @@ function monacoReady(cb){
   };
   document.head.appendChild(sc);
 }
+/* Exported, because this whole file runs inside a closure and a plugin cannot
+   see anything not put on window on purpose — the same reason MVHost is
+   assigned rather than merely declared.
+
+   @magna/app-code loads its editor through this rather than bootstrapping its
+   own: two loaders on one page means two AMD registries and two copies of every
+   language contribution, and the second to load wins in ways that are hard to
+   see. Plugins that find it missing fall back to a plain textarea, so this is
+   an optimisation they can do without, not a dependency. */
+window.monacoReady = monacoReady;
 var MONACO_LANG = { js:"javascript", jsx:"javascript", mjs:"javascript", cjs:"javascript",
   ts:"typescript", tsx:"typescript", html:"html", htm:"html", css:"css", scss:"scss", less:"less",
   md:"markdown", markdown:"markdown", py:"python", rb:"ruby", go:"go", rs:"rust", php:"php",
@@ -9841,2277 +10228,38 @@ function isLightTheme(){
   if(a === "dark")  return false;
   return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
 }
-function cxBase(p){ return String(p).split("/").pop(); }
-function cxDir(p){ var i = String(p).lastIndexOf("/"); return i < 0 ? "" : String(p).slice(0, i); }
-function cxBytes(n){ return n < 1024 ? n + " B" : (n/1024).toFixed(1) + " KB"; }
-function cxComment(path){
-  var l = langFor(path);
-  if(l === "html" || l === "xml" || l === "markdown") return { a:"\x3C!-- ", b:" --\x3E" };
-  if(l === "css" || l === "scss" || l === "less") return { a:"/* ", b:" */" };
-  if(l === "python" || l === "shell" || l === "yaml" || l === "ini" || l === "ruby") return { a:"# ", b:"" };
-  if(l === "sql") return { a:"-- ", b:"" };
-  return { a:"// ", b:"" };
-}
-/* the real mark, with gradient ids unique per instance — a duplicate id
-   silently kills the second instance's paint */
-var CX_MARK_N = 0;
-function cxMark(cls, px){
-  var u = "cx" + (++CX_MARK_N);
-  return '<svg class="mk'+(cls ? " "+cls : "")+'" viewBox="0 0 640 440" role="img" aria-label="Magna"'+
-    (px ? ' style="width:'+px+'px;height:auto"' : "")+'>'+
-    '<defs><linearGradient id="mgGB-'+u+'" x1="60" y1="386" x2="577" y2="33" gradientUnits="userSpaceOnUse">'+
-      '<stop offset="0" stop-color="#2FB44A"/><stop offset=".52" stop-color="#1F8F86"/>'+
-      '<stop offset="1" stop-color="#1E50C8"/></linearGradient>'+
-    '<linearGradient id="mgR-'+u+'" x1="32" y1="35" x2="285" y2="213" gradientUnits="userSpaceOnUse">'+
-      '<stop offset="0" stop-color="#DC3232"/><stop offset="1" stop-color="#A3241A"/></linearGradient></defs>'+
-    '<path d="M60 386 L577 33 L577 370" fill="none" stroke="url(#mgGB-'+u+')" stroke-width="52" '+
-      'stroke-linecap="round" stroke-linejoin="round"/>'+
-    '<path d="M32 380 L32 35 L285 213" fill="none" stroke="url(#mgR-'+u+')" stroke-width="52" '+
-      'stroke-linecap="round" stroke-linejoin="round"/></svg>';
-}
-
-/* ---- diff: a line LCS with the common head and tail trimmed first --------- */
-function cxLcs(a, b){
-  var n = a.length, m = b.length, out = [], i, j;
-  if(!n && !m) return out;
-  if(!n || !m || n * m > 250000){
-    for(i = 0; i < n; i++) out.push({ t:"-", text:a[i] });
-    for(j = 0; j < m; j++) out.push({ t:"+", text:b[j] });
-    return out;
-  }
-  var wdt = m + 1, dp = new Int32Array((n + 1) * wdt);
-  for(i = n - 1; i >= 0; i--)
-    for(j = m - 1; j >= 0; j--)
-      dp[i*wdt+j] = a[i] === b[j] ? dp[(i+1)*wdt+j+1] + 1 : Math.max(dp[(i+1)*wdt+j], dp[i*wdt+j+1]);
-  i = 0; j = 0;
-  while(i < n && j < m){
-    if(a[i] === b[j]){ out.push({ t:" ", text:a[i] }); i++; j++; }
-    else if(dp[(i+1)*wdt+j] >= dp[i*wdt+j+1]){ out.push({ t:"-", text:a[i] }); i++; }
-    else { out.push({ t:"+", text:b[j] }); j++; }
-  }
-  while(i < n) out.push({ t:"-", text:a[i++] });
-  while(j < m) out.push({ t:"+", text:b[j++] });
-  return out;
-}
-function cxDiffRows(before, after){
-  var A = String(before).split("\n"), B = String(after).split("\n");
-  var s = 0, e = 0, n = A.length, m = B.length, i, k;
-  while(s < n && s < m && A[s] === B[s]) s++;
-  while(e < n - s && e < m - s && A[n-1-e] === B[m-1-e]) e++;
-  var rows = [];
-  for(i = 0; i < s; i++) rows.push({ t:" ", text:A[i] });
-  rows = rows.concat(cxLcs(A.slice(s, n - e), B.slice(s, m - e)));
-  for(k = 0; k < e; k++) rows.push({ t:" ", text:A[n - e + k] });
-  var la = 0, lb = 0;
-  rows.forEach(function(r){
-    if(r.t === "-"){ r.a = ++la; r.b = null; }
-    else if(r.t === "+"){ r.a = null; r.b = ++lb; }
-    else { r.a = ++la; r.b = ++lb; }
-  });
-  return rows;
-}
-function cxDiffStat(rows){
-  var add = 0, del = 0;
-  rows.forEach(function(r){ if(r.t === "+") add++; else if(r.t === "-") del++; });
-  return { add:add, del:del };
-}
-function cxCollapse(rows, pad){
-  pad = pad == null ? 3 : pad;
-  var keep = new Array(rows.length);
-  rows.forEach(function(r, i){
-    if(r.t === " ") return;
-    for(var k = Math.max(0, i - pad); k <= Math.min(rows.length - 1, i + pad); k++) keep[k] = true;
-  });
-  var out = [], run = 0;
-  rows.forEach(function(r, i){
-    if(keep[i]){
-      if(run){ out.push({ t:"~", text:"⋯ " + run + " unchanged line" + (run === 1 ? "" : "s") }); run = 0; }
-      out.push(r);
-    } else run++;
-  });
-  if(run) out.push({ t:"~", text:"⋯ " + run + " unchanged line" + (run === 1 ? "" : "s") });
-  return out;
-}
-function cxUnified(before, after){
-  var rows = cxCollapse(cxDiffRows(before, after));
-  return '<div class="dfx" dir="ltr" role="img" aria-label="Diff preview">' + rows.map(function(r){
-    if(r.t === "~") return '<div class="row skip"><span class="gut"><i></i><i></i></span>'+
-      '<span class="sgn"></span><span class="txt">'+esc(r.text)+'</span></div>';
-    var cls = r.t === "+" ? " add" : r.t === "-" ? " del" : "";
-    return '<div class="row'+cls+'"><span class="gut"><i>'+(r.a || "")+'</i><i>'+(r.b || "")+'</i></span>'+
-      '<span class="sgn">'+(r.t === " " ? "" : r.t)+'</span>'+
-      '<span class="txt">'+(r.text === "" ? "&nbsp;" : esc(r.text))+'</span></div>';
-  }).join("") + '</div>';
-}
-/* the hand-built side-by-side, used when Monaco's diff editor cannot compute */
-function cxSide(before, after){
-  var rows = cxCollapse(cxDiffRows(before, after), 2), L = [], R = [], i = 0;
-  while(i < rows.length){
-    var r = rows[i];
-    if(r.t === " " || r.t === "~"){ L.push(r); R.push(r); i++; continue; }
-    var dels = [], adds = [];
-    while(i < rows.length && rows[i].t === "-") dels.push(rows[i++]);
-    while(i < rows.length && rows[i].t === "+") adds.push(rows[i++]);
-    for(var k = 0; k < Math.max(dels.length, adds.length); k++){
-      L.push(dels[k] || { t:"pad", text:"" });
-      R.push(adds[k] || { t:"pad", text:"" });
-    }
-  }
-  function col(list, title, side){
-    return '<div class="col"><div class="colh">'+title+'</div>'+ list.map(function(r){
-      if(r.t === "~") return '<div class="row skip"><span class="txt">'+esc(r.text)+'</span></div>';
-      if(r.t === "pad") return '<div class="row"><span class="sgn"></span><span class="txt">&nbsp;</span></div>';
-      var cls = r.t === "-" ? " del" : r.t === "+" ? " add" : "";
-      var no = side === "a" ? r.a : r.b;
-      return '<div class="row'+cls+'"><span class="gut" style="width:30px"><i>'+(no || "")+'</i></span>'+
-        '<span class="sgn">'+(r.t === " " ? "" : r.t)+'</span>'+
-        '<span class="txt">'+(r.text === "" ? "&nbsp;" : esc(r.text))+'</span></div>';
-    }).join("")+'</div>';
-  }
-  return '<div class="dfx side" dir="ltr">'+col(L, "Current", "a")+col(R, "Proposed", "b")+'</div>';
-}
-
-/* ---- ZIP, written by hand --------------------------------------------------
-   Store method, no compression: every byte is written literally, which keeps
-   this ~70 lines instead of pulling in a deflate implementation and breaking
-   the zero-dependency rule. Three little-endian structures — local file header
-   (PK\3\4), central directory (PK\1\2), end of central directory (PK\5\6).
-   Bit 11 of the general-purpose flag marks the names as UTF-8. */
-var CX_CRC = (function(){
-  var t = new Uint32Array(256), c, n, k;
-  for(n = 0; n < 256; n++){
-    c = n;
-    for(k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-function cxCrc32(u8){
-  var c = 0xFFFFFFFF;
-  for(var i = 0; i < u8.length; i++) c = CX_CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
-}
-function cxZip(entries){
-  var enc = new TextEncoder(), parts = [], central = [], offset = 0, now = new Date();
-  var tm = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
-  var dt = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
-  entries.forEach(function(e){
-    var name = enc.encode(e.name), data = enc.encode(String(e.data));
-    var crc = cxCrc32(data);
-    var lh = new Uint8Array(30 + name.length), v = new DataView(lh.buffer);
-    v.setUint32(0, 0x04034B50, true);      /* PK\3\4                          */
-    v.setUint16(4, 20, true);              /* version needed to extract       */
-    v.setUint16(6, 0x0800, true);          /* flags — bit 11: UTF-8 names     */
-    v.setUint16(8, 0, true);               /* method 0 = stored               */
-    v.setUint16(10, tm, true); v.setUint16(12, dt, true);
-    v.setUint32(14, crc, true);
-    v.setUint32(18, data.length, true);    /* compressed size == raw size     */
-    v.setUint32(22, data.length, true);
-    v.setUint16(26, name.length, true);
-    v.setUint16(28, 0, true);              /* extra field length              */
-    lh.set(name, 30);
-    parts.push(lh, data);
-    central.push({ name:name, crc:crc, size:data.length, offset:offset });
-    offset += lh.length + data.length;
-  });
-  var cdStart = offset, cdSize = 0;
-  central.forEach(function(c){
-    var cd = new Uint8Array(46 + c.name.length), v = new DataView(cd.buffer);
-    v.setUint32(0, 0x02014B50, true);      /* PK\1\2                          */
-    v.setUint16(4, 0x031E, true);          /* version made by — 3.0, unix     */
-    v.setUint16(6, 20, true);
-    v.setUint16(8, 0x0800, true);
-    v.setUint16(10, 0, true);
-    v.setUint16(12, tm, true); v.setUint16(14, dt, true);
-    v.setUint32(16, c.crc, true);
-    v.setUint32(20, c.size, true);
-    v.setUint32(24, c.size, true);
-    v.setUint16(28, c.name.length, true);
-    /* 30 extra · 32 comment · 34 disk · 36 internal attrs — all zero already */
-    v.setUint32(38, 0x81A40000, true);     /* external attrs: 0644 regular    */
-    v.setUint32(42, c.offset, true);
-    cd.set(c.name, 46);
-    parts.push(cd);
-    cdSize += cd.length;
-  });
-  var eo = new Uint8Array(22), ev = new DataView(eo.buffer);
-  ev.setUint32(0, 0x06054B50, true);       /* PK\5\6                          */
-  ev.setUint16(8, central.length, true);
-  ev.setUint16(10, central.length, true);
-  ev.setUint32(12, cdSize, true);
-  ev.setUint32(16, cdStart, true);
-  parts.push(eo);
-  return new Blob(parts, { type:"application/zip" });
-}
-function cxDownload(blob, name){
-  var url = URL.createObjectURL(blob), a = el("a");
-  a.href = url; a.download = name; a.rel = "noopener";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-}
-
-/* ---- reading the buffer ----------------------------------------------------
-   Everything the assistant claims is computed from these, so its answers move
-   when you edit the file. */
-function cxNum(t, name){
-  var m = t.match(new RegExp("(?:const|let|var)\\s+" + name + "\\s*=\\s*([0-9.eE+\\-]+)"));
-  return m ? Number(m[1]) : null;
-}
-function cxCalc(ctx){
-  var f = ctx.find(/calc\.js$/);
-  if(!f) return null;
-  var t = f.text, o = { file:f, text:t };
-  ["PACKAGE_VALUE","LD_RATE","LD_CAP","STANDBY_DAY","ESCALATION"].forEach(function(k){ o[k] = cxNum(t, k); });
-  if(o.PACKAGE_VALUE == null || o.LD_RATE == null) return null;
-  o.exposure = function(days){
-    var ld = Math.min(o.PACKAGE_VALUE * o.LD_RATE * days, o.PACKAGE_VALUE * o.LD_CAP);
-    var standby = o.STANDBY_DAY * days;
-    var es = o.PACKAGE_VALUE * o.ESCALATION * (days / 45);
-    return { ld:ld, standby:standby, esc:es, total:ld + standby + es };
-  };
-  o.capBitesAt = Math.ceil(o.LD_CAP / o.LD_RATE);
-  return o;
-}
-function cxSar(n){ return n == null || !isFinite(n) ? "—" : "SAR " + n.toLocaleString("en-US", { maximumFractionDigits:0 }); }
-function cxM(n){ return "SAR " + (n / 1e6).toFixed(2) + "M"; }
-function cxDigest(f){
-  var t = f.text, lines = t.split("\n"), d = { path:f.path, lang:langFor(f.path), lines:lines.length,
-    bytes:new Blob([t]).size, text:t, consts:[], fns:[], heads:[], longest:0, todos:[] }, m, re;
-  re = /^[ \t]*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+)/gm;
-  while((m = re.exec(t))) d.consts.push({ name:m[1], val:m[2].trim() });
-  re = /(?:export\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g;
-  while((m = re.exec(t))) d.fns.push({ name:m[1], args:m[2].trim() });
-  re = /<(h[1-6])[^>]*>([\s\S]*?)<\/\1>/gi;
-  while((m = re.exec(t))) d.heads.push(m[2].replace(/<[^>]*>/g, "").trim());
-  re = /^#{1,6}\s+(.+)$/gm;
-  while((m = re.exec(t))) d.heads.push(m[1].trim());
-  d.rules = (t.match(/\{[^{}]*\}/g) || []).length;
-  d.exports = (t.match(/^\s*export\s+/gm) || []).length;
-  d.tags = (t.match(/<([a-z][\w-]*)\b/gi) || []).length;
-  d.rows = (t.match(/<tr\b/gi) || []).length;
-  lines.forEach(function(l, i){
-    if(l.length > d.longest) d.longest = l.length;
-    if(/TODO|FIXME|XXX|HACK/.test(l)) d.todos.push(i + 1);
-  });
-  return d;
-}
-function cxLineOf(text, needle){
-  var lines = String(text).split("\n");
-  for(var i = 0; i < lines.length; i++) if(lines[i].indexOf(needle) > -1) return i + 1;
-  return null;
-}
-/* real regex passes over the real buffer — every finding carries the line it
-   actually matched on, so none of them can be a canned lie */
-function cxReview(f){
-  var t = f.text, lines = t.split("\n"), lang = langFor(f.path), out = [];
-  function hit(sev, line, msg){ out.push({ sev:sev, line:line, msg:msg }); }
-  lines.forEach(function(l, i){
-    if(/TODO|FIXME|XXX|HACK/.test(l)) hit("info", i+1, "Left-behind marker: <code>"+esc(l.trim().slice(0,58))+"</code>");
-    if(/\s+$/.test(l) && l.trim()) hit("info", i+1, "Trailing whitespace.");
-    if(l.length > 120) hit("info", i+1, "Line is "+l.length+" characters — past the 120 most reviewers scan comfortably.");
-  });
-  if(lang === "html"){
-    if(!/<meta\s+name=["']viewport/i.test(t))
-      hit("warn", cxLineOf(t, "<head>") || 1, "No <code>&lt;meta name=\"viewport\"&gt;</code> — this page renders at desktop width on a phone and gets zoomed out to unreadable.");
-    if(/<table/i.test(t) && !/<thead/i.test(t))
-      hit("warn", cxLineOf(t, "<table") || 1, "Table has no <code>&lt;thead&gt;</code>, so the header row is not announced as one.");
-    if(/<table/i.test(t) && !/<caption/i.test(t))
-      hit("info", cxLineOf(t, "<table") || 1, "Table has no <code>&lt;caption&gt;</code>. The figure above it is doing that job visually only.");
-    var cols = t.match(/#[0-9a-f]{3,8}\b/gi) || [];
-    if(cols.length > 5)
-      hit("info", cxLineOf(t, "<style>") || 1, cols.length+" hard-coded hex colours and no custom properties — this page cannot follow the OS theme.");
-    if(/background:#0c0c0e/i.test(t) && !/prefers-color-scheme/i.test(t))
-      hit("warn", cxLineOf(t, "background:#0c0c0e") || 1, "Dark colours hard-coded with no <code>prefers-color-scheme</code> branch — dark even for a user who asked for light.");
-    if(!/<html[^>]*lang=/i.test(t)) hit("warn", 1, "No <code>lang</code> on <code>&lt;html&gt;</code>.");
-  }
-  if(lang === "javascript" || lang === "typescript"){
-    var fns = t.match(/function\s+\w+\s*\(([^)]*)\)/g) || [];
-    if(fns.length && !/typeof|isFinite|Number\.is|throw/.test(t))
-      hit("warn", cxLineOf(t, "function ") || 1, "No input validation anywhere in the file — <code>"+
-        esc((fns[0].match(/function\s+(\w+)/) || [])[1] || "the entry point")+
-        "</code> will take a string or a negative number and return NaN.");
-    var magic = [];
-    lines.forEach(function(l, i){
-      if(l.match(/[^\w.]\d{4}(?![\w.])/) && !/^\s*(?:export\s+)?(?:const|let|var)\s/.test(l)) magic.push(i+1);
-    });
-    if(magic.length) hit("info", magic[0], magic.length+" magic number(s) outside a named constant — first at line "+magic[0]+".");
-    if(/export\s+/.test(t) && !/\/\*\*/.test(t))
-      hit("info", cxLineOf(t, "export ") || 1, "Exports carry no JSDoc, so a caller cannot tell what <code>days</code> is measured in.");
-    if(/\/\s*45\b/.test(t))
-      hit("warn", cxLineOf(t, "/ 45") || 1, "The escalation term divides by a literal <code>45</code> that is not one of the named constants — move the reporting window and this silently keeps using 45.");
-  }
-  if(lang === "markdown"){
-    if(!/^#\s/m.test(t)) hit("warn", 1, "No level-1 heading.");
-    if(!/\n$/.test(t)) hit("info", lines.length, "File does not end with a newline.");
-    if(t.split("\n").filter(function(l){ return /^- /.test(l); }).length < 3)
-      hit("info", 1, "Very little structure for a README a board pack depends on.");
-  }
-  return out;
-}
+/* The cx* helpers that lived here — a line-LCS diff, a hand-written ZIP
+   writer with its own CRC32 table, and the buffer readers that scraped
+   numbers out of the open file to make the fake assistant's answers look
+   computed — went with the app they served. Every one was dead the moment
+   MOUNT.code was removed. The Monaco loader above stays: it is what
+   @magna/app-code reaches through window.monacoReady.                    */
 
 /* ============================================================
-   THE ASSISTANT — deterministic canned generation.
-   Each intent matches on wording and then computes its answer
-   from the bytes in the buffer. Same prompt, same file, same
-   answer, every time. There is no model and no backend; the
-   panel says so where you can read it.
+   CODE — moved to @magna/app-code
+
+   Deleted from here: 1,963 lines in three parts.
+
+   1. CX_INTENTS and the cx* assistant — ten hand-written intents matched on
+      wording, each computing a canned reply from the bytes in the buffer.
+      Its own panel described it as "deterministic canned generation", which
+      was honest, but it sat where a coding agent goes and answered like one.
+      The harness ships four real coding agents as presets; the plugin opens
+      a session on `standard` and names the preset explicitly, because the
+      inherited default is `cordis` — the preset-authoring agent.
+
+   2. MOUNT.code — a 1,250-line Monaco IDE whose projects were four string
+      literals in this file. It could not read one byte off disk. The plugin
+      lists, reads and writes a real folder through os.sys.
+
+   3. The pv* live-preview engine, including a hand-written Express shim.
+      Genuinely clever and genuinely unreachable once the window belongs to
+      the plugin, which has no preview yet. Recorded here rather than quietly
+      dropped: it is the one capability this move costs, and it is in git.
+
+   The Monaco loader above survives and is what the plugin uses — one AMD
+   registry on the page rather than two.
    ============================================================ */
-function cxEdit(path, next, note){ return { t:"diff", path:path, next:next, note:note }; }
-
-var CX_INTENTS = [
-{
-  id:"explain", kind:"ask", chip:"Explain this file",
-  keys:["explain","what does this","what is this file","walk me through","how does this work",
-        "overview","summarise","summarize","describe this"],
-  run:function(q, ctx){
-    var f = ctx.file; if(!f) return null;
-    var d = cxDigest(f), b = [];
-    b.push({ t:"p", html:"<b>"+esc(f.path)+"</b> — "+d.lines+" lines, "+cxBytes(d.bytes)+
-      ", tokenised as <code>"+d.lang+"</code>." });
-    if(d.lang === "javascript"){
-      var c = cxCalc(ctx);
-      b.push({ t:"p", html:"It declares "+d.consts.length+" constant"+(d.consts.length===1?"":"s")+
-        " and "+d.fns.length+" function"+(d.fns.length===1?"":"s")+", with "+d.exports+
-        " export"+(d.exports===1?"":"s")+"." });
-      if(d.consts.length) b.push({ t:"table", head:["Constant","Value"],
-        rows:d.consts.slice(0,8).map(function(x){ return [x.name, x.val]; }) });
-      if(d.fns.length) b.push({ t:"p", html:"<code>"+esc(d.fns[0].name)+"("+esc(d.fns[0].args)+
-        ")</code> returns four figures — <code>ld</code>, <code>standby</code>, <code>esc</code> and their "+
-        "<code>total</code>. The LD term is clamped by <code>Math.min</code>, the only branch in the file." });
-      if(c) b.push({ t:"p", html:"Working the numbers as they stand: at 45 days it returns <b>"+
-        cxM(c.exposure(45).total)+"</b>, and the LD cap starts to bind on day <b>"+c.capBitesAt+"</b>." });
-    } else if(d.lang === "html"){
-      b.push({ t:"p", html:"A self-contained page: "+d.tags+" tags, "+d.rules+" CSS rule block"+
-        (d.rules===1?"":"s")+" inline in a <code>&lt;style&gt;</code>, and a "+d.rows+
-        "-row table. No script, no external request — it renders from its own bytes, which is why "+
-        "the preview below is genuinely live." });
-      if(d.heads.length) b.push({ t:"list", items:d.heads.slice(0,6).map(function(h){ return esc(h); }) });
-      var head = (d.text.match(/class="n">([^<]+)</) || [])[1];
-      if(head) b.push({ t:"p", html:"The headline figure is <code>"+esc(head)+"</code>, hard-coded in the "+
-        "markup — nothing on this page reads the model in <code>calc.js</code>." });
-    } else if(d.lang === "markdown"){
-      b.push({ t:"p", html:"Markdown, "+d.heads.length+" heading"+(d.heads.length===1?"":"s")+", "+
-        d.text.split("\n").filter(function(l){ return /^-\s/.test(l); }).length+" bullets." });
-      if(d.heads.length) b.push({ t:"list", items:d.heads.map(function(h){ return esc(h); }) });
-    } else {
-      b.push({ t:"p", html:"Longest line "+d.longest+" characters; "+d.todos.length+" TODO-style markers." });
-    }
-    if(ctx.sel) b.push({ t:"p", html:"You have lines <b>"+ctx.sel.from+"–"+ctx.sel.to+"</b> selected — "+
-      "press <b>⌘K</b> to rewrite just that range." });
-    return { status:["Reading the buffer…","Counting declarations…","Writing…"], blocks:b };
-  }
-},
-{
-  id:"reconcile-ask", kind:"ask", chip:"Where does SAR 5.32M come from?",
-  keys:["5.32","where does","come from","reconcile","does the number","headline","exposure at 45",
-        "add up","check the number","tie out"],
-  run:function(q, ctx){
-    var c = cxCalc(ctx), page = ctx.find(/index\.html$/);
-    if(!c) return { blocks:[{ t:"p", html:"I cannot find a <code>calc.js</code> in this workspace, so there is nothing to reconcile against." }] };
-    var shown = page ? ((page.text.match(/class="n">([^<]+)</) || [])[1] || "—") : "—";
-    var r = c.exposure(45), b = [];
-    b.push({ t:"p", html:"<b>"+esc(shown)+"</b> is typed straight into <code>"+(page?esc(page.path):"the status page")+
-      "</code>. It is not computed from anything. Running <code>exposure(45)</code> against the constants "+
-      "that are actually in <code>calc.js</code> right now gives a different answer:" });
-    b.push({ t:"table", head:["Term","Arithmetic","SAR"], rows:[
-      ["LD","min("+(c.PACKAGE_VALUE/1e6).toFixed(1)+"M × "+c.LD_RATE+" × 45, cap "+(c.LD_CAP*100)+"%)",
-        r.ld.toLocaleString("en-US",{maximumFractionDigits:0})],
-      ["Standby", c.STANDBY_DAY.toLocaleString("en-US")+" × 45",
-        r.standby.toLocaleString("en-US",{maximumFractionDigits:0})],
-      ["Escalation",(c.PACKAGE_VALUE/1e6).toFixed(1)+"M × "+c.ESCALATION+" × (45/45)",
-        r.esc.toLocaleString("en-US",{maximumFractionDigits:0})],
-      ["Total","", r.total.toLocaleString("en-US",{maximumFractionDigits:0})]
-    ]});
-    b.push({ t:"finding", sev:"high", line:page ? cxLineOf(page.text, 'class="n"') : null,
-      msg:"The page says <b>"+esc(shown)+"</b>. The model says <b>"+cxM(r.total)+"</b> — a gap of <b>"+
-        cxM(Math.abs(r.total - 5320000))+"</b> on a figure going into a board pack." });
-    b.push({ t:"p", html:"The dominant term is standby at "+cxM(r.standby)+" — "+
-      Math.round(r.standby/r.total*100)+"% of the total — not the liquidated damages people argue about. "+
-      "The LD cap does not bind at 45 days; it starts to bind on day <b>"+c.capBitesAt+"</b>." });
-    b.push({ t:"p", html:"Switch to <b>Agent</b> and ask me to <i>reconcile the status page with the model</i> "+
-      "to see the three files that would have to change." });
-    return { status:["Reading index.html…","Parsing the constants in calc.js…","Re-running exposure(45)…","Writing…"], blocks:b };
-  }
-},
-{
-  id:"review", kind:"ask", chip:"Review this file for issues",
-  keys:["review","issues","problems","bugs","lint","audit","what is wrong","critique","improve","smell","check this"],
-  run:function(q, ctx){
-    var f = ctx.file; if(!f) return null;
-    var found = cxReview(f), b = [];
-    if(!found.length) return { status:["Scanning…"], blocks:[{ t:"p",
-      html:"Nothing my rule set catches in <b>"+esc(f.path)+"</b>. That is a statement about the rules, "+
-      "not about the code — they are all regex." }] };
-    b.push({ t:"p", html:"<b>"+found.length+"</b> thing"+(found.length===1?"":"s")+" worth a look in <b>"+
-      esc(f.path)+"</b>. Every line number below is a real match in your current buffer:" });
-    found.slice(0,9).forEach(function(x){ b.push({ t:"finding", sev:x.sev, line:x.line, msg:x.msg }); });
-    if(found.length > 9) b.push({ t:"p", html:"…and "+(found.length-9)+" more of the same kind." });
-    b.push({ t:"p", html:"Switch to <b>Agent</b> to have any of these turned into a diff you can accept." });
-    return { status:["Scanning the buffer…","Running the rules…","Writing…"], blocks:b };
-  }
-},
-{
-  id:"cap", kind:"ask", chip:"What does capBitesAt compute?",
-  keys:["capbitesat","cap bites","the cap","67","when does the cap","ld cap","binding","liquidated"],
-  run:function(q, ctx){
-    var c = cxCalc(ctx); if(!c) return null;
-    var b = [];
-    b.push({ t:"p", html:"<code>capBitesAt</code> is <code>Math.ceil(LD_CAP / LD_RATE)</code> — the first "+
-      "whole day on which liquidated damages stop growing because they have hit their ceiling." });
-    b.push({ t:"code", lang:"javascript", text:
-      "LD_CAP  = "+c.LD_CAP+"        // "+(c.LD_CAP*100)+"% of the package\n"+
-      "LD_RATE = "+c.LD_RATE+"      // "+(c.LD_RATE*100)+"% per day\n\n"+
-      "ceil("+c.LD_CAP+" / "+c.LD_RATE+") = "+c.capBitesAt+"   // days" });
-    b.push({ t:"p", html:"On day <b>"+c.capBitesAt+"</b> the LD term freezes at "+cxM(c.PACKAGE_VALUE*c.LD_CAP)+
-      " and never moves again. Both constants cancel their units, which is why the answer is in days even "+
-      "though neither variable says so." });
-    b.push({ t:"p", html:"Practical consequence: past day "+c.capBitesAt+", every further day costs exactly "+
-      "the standby rate of "+cxSar(c.STANDBY_DAY)+" plus escalation. Delay stops being a contract problem "+
-      "and becomes a cash problem — and the negotiating position changes with it." });
-    b.push({ t:"finding", sev:"info", line:cxLineOf(c.text, "capBitesAt"),
-      msg:"The trailing <code>// 67</code> is a hard-coded copy of a computed value. Change either constant "+
-        "and the comment lies. Right now the computed value is <b>"+c.capBitesAt+"</b>." });
-    return { status:["Reading calc.js…","Evaluating the expression…","Writing…"], blocks:b };
-  }
-},
-{
-  id:"viewport", kind:"agent", chip:"Make the status page work on a phone",
-  keys:["viewport","responsive","mobile","phone","meta tag","small screen","media query"],
-  run:function(q, ctx){
-    var f = ctx.find(/index\.html$/); if(!f) return null;
-    var t = f.text, next = t, notes = [];
-    if(!/<meta\s+name=["']viewport/i.test(next)){
-      next = next.replace(/(\n\s*<meta charset="utf-8">)/i,
-        '$1\n  <meta name="viewport" content="width=device-width, initial-scale=1">');
-      notes.push("added the viewport meta");
-    }
-    if(!/@media/.test(next)){
-      next = next.replace(/(\n\s*\.ok\{color:#3fcf95\}\.bad\{color:#e0a33c\}\n)/,
-        '$1    @media (max-width:520px){\n      body{padding:16px}\n      .n{font-size:27px}\n'+
-        '      table{display:block;overflow-x:auto}\n      th,td{white-space:nowrap}\n    }\n');
-      notes.push("gave the table its own horizontal scroll instead of letting it push the page wide");
-    }
-    if(next === t) return { blocks:[{ t:"p", html:"<code>"+esc(f.path)+"</code> already has a viewport meta and a media query." }] };
-    return { status:["Reading index.html…","Checking for a viewport meta…","Drafting the edit…"], blocks:[
-      { t:"p", html:"Two changes to <code>"+esc(f.path)+"</code>: "+notes.join(", ")+". The table is the part "+
-        "that actually breaks — six rows of nowrap content at 320px force the whole document sideways unless "+
-        "it scrolls inside its own box. Accept it and watch the iPhone preview below." },
-      cxEdit(f.path, next, "Viewport meta plus a 520px breakpoint. The dark palette is left alone — that is a separate decision.")
-    ]};
-  }
-},
-{
-  id:"guard", kind:"agent", chip:"Guard exposure() against bad input",
-  keys:["guard","validate","validation","negative","defensive","error handling","throw","bad input",
-        "nan","sanity check","harden"],
-  run:function(q, ctx){
-    var c = cxCalc(ctx); if(!c) return null;
-    if(/Number\.isFinite/.test(c.text))
-      return { blocks:[{ t:"p", html:"<code>exposure()</code> already validates its input." }] };
-    var next = c.text.replace(/export function exposure\(days\)\{\n/,
-      "export function exposure(days){\n"+
-      "  if(!Number.isFinite(days) || days < 0)\n"+
-      "    throw new RangeError(`exposure(days): days must be a finite number >= 0, got ${days}`);\n");
-    if(next === c.text) return null;
-    return { status:["Reading calc.js…","Locating the entry point…","Drafting the guard…"], blocks:[
-      { t:"p", html:"<code>exposure()</code> is the only entry point and it takes <code>days</code> straight "+
-        "into arithmetic. A string gets you <code>NaN</code> silently; a negative number gets you a negative "+
-        "exposure, which will look like a credit to whatever consumes it." },
-      { t:"p", html:"Throwing rather than clamping is the right call — a negative day count is a bug upstream, "+
-        "and quietly returning zero would hide it." },
-      cxEdit(c.file.path, next, "A three-line guard at the top of exposure(). RangeError, not TypeError: the value is the wrong magnitude, not the wrong kind.")
-    ]};
-  }
-},
-{
-  id:"jsdoc", kind:"agent", chip:"Add JSDoc to the exports",
-  keys:["jsdoc","docstring","document the","annotate","add types","typed","doc comment"],
-  run:function(q, ctx){
-    var c = cxCalc(ctx); if(!c) return null;
-    if(/\/\*\*/.test(c.text)) return { blocks:[{ t:"p", html:"<code>calc.js</code> already carries JSDoc blocks." }] };
-    var next = c.text.replace(/\nexport function exposure\(days\)\{/,
-      "\n/**\n * Total commercial exposure for a rebar delay of `days` days.\n *\n"+
-      " * @param   {number} days  Whole days late against Baseline r7. Must be >= 0.\n"+
-      " * @returns {{ld:number, standby:number, esc:number, total:number}} All figures in SAR.\n *\n"+
-      " * LD is clamped at "+(c.LD_CAP*100)+"% of package value, which binds from day "+c.capBitesAt+".\n"+
-      " */\nexport function exposure(days){");
-    next = next.replace(/\n\/\/ Day the LD cap becomes binding[^\n]*\nexport const capBitesAt/,
-      "\n/**\n * First whole day on which the LD cap binds — the number people get wrong.\n"+
-      " * @type {number}\n */\nexport const capBitesAt");
-    if(next === c.text) return null;
-    return { status:["Reading calc.js…","Listing the exports…","Writing the annotations…"], blocks:[
-      { t:"p", html:"Both exports documented. The units matter more than the types here — <code>days</code> "+
-        "is whole days against Baseline r7 and every returned figure is SAR, and neither fact is recoverable "+
-        "from the code." },
-      { t:"p", html:"Worth saying plainly: the Monaco build Console ships has its language services trimmed "+
-        "out, so nothing will read this back to you on hover. It is for the next human." },
-      cxEdit(c.file.path, next, "JSDoc on both exports, with the cap day computed from the constants rather than typed in.")
-    ]};
-  }
-},
-{
-  id:"formatter", kind:"agent", chip:"Add an SAR currency formatter",
-  keys:["currency","formatter","format the number","sar format","intl","thousands separator",
-        "pretty print","human readable"],
-  run:function(q, ctx){
-    var c = cxCalc(ctx); if(!c) return null;
-    if(/formatSAR/.test(c.text)) return { blocks:[{ t:"p", html:"<code>formatSAR</code> is already exported." }] };
-    var next = c.text.replace(/\n\/\/ Day the LD cap becomes binding/,
-      "\n// One place that decides how a figure is rendered, so a board pack and a\n"+
-      "// status page cannot disagree about rounding.\nexport function formatSAR(n, opts){\n"+
-      "  const { millions = false } = opts || {};\n"+
-      "  if(!Number.isFinite(n)) return '—';\n"+
-      "  if(millions) return `SAR ${(n / 1e6).toFixed(2)}M`;\n"+
-      "  return `SAR ${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;\n}\n"+
-      "\n// Day the LD cap becomes binding");
-    var out = [
-      { t:"p", html:"Two files. The formatter belongs next to the model — the status page rounds <code>"+
-        cxM(c.exposure(45).total)+"</code> by hand today, and that is exactly the kind of thing that drifts." },
-      { t:"plan", steps:[
-        "<code>"+esc(c.file.path)+"</code> — export <code>formatSAR(n, {millions})</code>, guarded against non-finite input",
-        "the project README — record that figures are formatted in one place, not per surface" ]},
-      cxEdit(c.file.path, next, "A single exported formatter with a millions mode. Returns an em dash rather than 'NaN' for bad input.")
-    ];
-    var rd = ctx.find(/README\.md$/);
-    if(rd && !/formatSAR/.test(rd.text))
-      out.push(cxEdit(rd.path, rd.text.replace(/\n$/,"") +
-        "\n\n## Number formatting\n\nEvery SAR figure goes through `formatSAR()` in `calc.js`.\n"+
-        "Do not hand-round in the markup — that is how the page and the model\nended up disagreeing in the first place.\n",
-        "A short section so the next person does not reinvent the rounding."));
-    if(out.filter(function(x){ return x.t === "diff"; }).length > 1) out.push({ t:"acceptAll" });
-    return { status:["Reading calc.js…","Reading README.md…","Drafting the change…"], blocks:out };
-  }
-},
-{
-  id:"reconcile-agent", kind:"agent", chip:"Reconcile the status page with the model",
-  keys:["reconcile","make them agree","fix the figure","update the status page","single source",
-        "make it match","correct the number","tie the page"],
-  run:function(q, ctx){
-    var c = cxCalc(ctx), page = ctx.find(/index\.html$/), rd = ctx.find(/README\.md$/);
-    if(!c || !page) return null;
-    var pt = page.text, r = c.exposure(45);
-    var shown = (pt.match(/class="n">([^<]+)</) || [])[1] || "";
-    var target = cxM(r.total), out = [];
-    out.push({ t:"p", html:"The page and the model disagree. <code>"+esc(cxBase(page.path))+"</code> shows <b>"+
-      esc(shown)+"</b>; <code>calc.js</code> returns <b>"+target+"</b> at 45 days. Three files change, and you "+
-      "can take them one at a time." });
-    out.push({ t:"plan", steps:[
-      "<code>"+esc(page.path)+"</code> — headline to <b>"+esc(target)+"</b>, plus a breakdown so the number is auditable on the page",
-      "<code>"+esc(c.file.path)+"</code> — name the reporting window instead of dividing by a bare <code>45</code>",
-      "<code>"+esc(rd ? rd.path : "README.md")+"</code> — say where the figure comes from, since “pasted from the SAP pull” is what caused this" ]});
-    var pn = pt;
-    if(shown && shown !== target) pn = pn.replace('class="n">'+shown+'<', 'class="n">'+target+'<');
-    if(!/<td>Standby<\/td>/.test(pn))
-      pn = pn.replace(/(\n\s*<tr><td>Residency<\/td>)/,
-        "\n    <tr><td>LD (capped "+(c.LD_CAP*100)+"%)</td><td>SAR "+r.ld.toLocaleString("en-US",{maximumFractionDigits:0})+"</td></tr>"+
-        "\n    <tr><td>Standby</td><td class=\"bad\">SAR "+r.standby.toLocaleString("en-US",{maximumFractionDigits:0})+"</td></tr>"+
-        "\n    <tr><td>Escalation</td><td>SAR "+r.esc.toLocaleString("en-US",{maximumFractionDigits:0})+"</td></tr>$1");
-    if(pn !== pt) out.push(cxEdit(page.path, pn,
-      "Headline corrected and the three terms shown, so the total can be checked without opening the model."));
-    var cn = c.text;
-    if(!/REPORTING_DAYS/.test(cn)){
-      cn = cn.replace(/const ESCALATION    = ([^\n]+)\n/,
-        "const ESCALATION    = $1\nconst REPORTING_DAYS = 45;        // the window the board pack quotes\n");
-      cn = cn.replace(/\(days \/ 45\)/, "(days / REPORTING_DAYS)");
-    }
-    if(cn !== c.text) out.push(cxEdit(c.file.path, cn,
-      "The bare 45 in the escalation term becomes a named constant. Same arithmetic, one fewer place to forget."));
-    if(rd && !/Where the figure comes from/.test(rd.text))
-      out.push(cxEdit(rd.path, rd.text.replace(/\n$/,"") +
-        "\n\n## Where the figure comes from\n\nThe headline is `exposure(45).total` from `calc.js`, currently\n"+
-        "`"+target+"`. It is **not** pasted from the SAP pull — that is what put a\nstale "+(shown||"figure")+" on this page.\n",
-        "Records the provenance, which is the actual fix. The number will drift again otherwise."));
-    out.push({ t:"p", html:"Accept them individually or take all three. Each one is a write, so each one asks first." });
-    out.push({ t:"acceptAll" });
-    return { status:["Reading 3 files…","Re-running exposure(45)…","Planning the change…","Drafting diffs…"], blocks:out };
-  }
-},
-{
-  id:"extract-css", kind:"agent", chip:"Extract the inline CSS into styles.css",
-  keys:["extract","styles.css","external stylesheet","separate css","split the css","pull the css","move the styles"],
-  run:function(q, ctx){
-    var page = ctx.find(/index\.html$/); if(!page) return null;
-    var m = page.text.match(/[ \t]*<style>\n([\s\S]*?)\n[ \t]*<\/style>\n/);
-    if(!m) return { blocks:[{ t:"p", html:"There is no inline <code>&lt;style&gt;</code> block left in <code>"+esc(page.path)+"</code>." }] };
-    var css = m[1].split("\n").map(function(l){ return l.replace(/^ {4}/, ""); }).join("\n");
-    var pn = page.text.replace(m[0], '  <link rel="stylesheet" href="styles.css">\n');
-    var cssPath = (cxDir(page.path) ? cxDir(page.path) + "/" : "") + "styles.css";
-    return { status:["Reading index.html…","Lifting the style block…","Drafting 2 file changes…"], blocks:[
-      { t:"p", html:"The <code>&lt;style&gt;</code> block is "+css.split("\n").length+" lines. Pulling it out "+
-        "gives the page a cacheable stylesheet and makes the markup readable — at the cost of a second request, "+
-        "which for a page served off a share is a real trade, not a free win." },
-      { t:"p", html:"Note the preview below will lose its styling once you accept: this window renders the HTML "+
-        "in an <code>srcdoc</code> iframe with no origin, so a relative <code>&lt;link&gt;</code> has nothing to "+
-        "resolve against. That is honest — it is what a browser would do." },
-      { t:"plan", steps:[
-        "create <code>"+esc(cssPath)+"</code> with the "+css.split("\n").length+" lines lifted out",
-        "replace the block in <code>"+esc(page.path)+"</code> with a <code>&lt;link&gt;</code>" ]},
-      cxEdit(cssPath, "/* Lifted out of index.html. One page, one stylesheet. */\n"+css+"\n",
-        "A new file. It does not exist yet, so this diff is all green."),
-      cxEdit(page.path, pn, "The style block becomes a single link tag."),
-      { t:"acceptAll" }
-    ]};
-  }
-}
-];
-function cxFallback(q, ctx){
-  var b = [{ t:"p", html:"I do not have an intent that matches <i>“"+esc(q)+"”</i>." }];
-  if(ctx.file){
-    var d = cxDigest(ctx.file);
-    b.push({ t:"p", html:"What I can tell you about <b>"+esc(ctx.file.path)+"</b> without guessing: "+d.lines+
-      " lines, "+cxBytes(d.bytes)+", "+d.consts.length+" declarations, "+d.fns.length+" functions"+
-      (ctx.sel ? ", and you have lines "+ctx.sel.from+"–"+ctx.sel.to+" selected" : "")+"." });
-  }
-  b.push({ t:"p", html:"<b>Why this is a wall and not a bad answer.</b> There is no model behind this panel. "+
-    "It is "+CX_INTENTS.length+" hand-written intents matched on wording, each computing its reply from the "+
-    "bytes in your buffer. Off that list it has nothing to say, and inventing something would be the "+
-    "dishonest option." });
-  b.push({ t:"p", html:"Try one of the chips below, or press <b>⌘K</b> on a selection for an inline edit." });
-  return { status:["Matching intents…","No match…"], blocks:b };
-}
-function cxPick(q, mode){
-  var ql = " " + String(q).toLowerCase().replace(/[^a-z0-9.%]+/g," ").replace(/\s+/g," ") + " ";
-  var best = null, bestScore = 0;
-  CX_INTENTS.forEach(function(it){
-    var s = 0;
-    it.keys.forEach(function(k){ if(ql.indexOf(k) > -1) s += k.indexOf(" ") > -1 ? 4 : 2; });
-    if(String(it.chip).toLowerCase() === String(q).trim().toLowerCase()) s += 40;
-    if(s > 0 && it.kind === mode) s += 3;
-    if(s > bestScore){ bestScore = s; best = it; }
-  });
-  return bestScore >= 2 ? best : null;
-}
-
-/* ---- inline (⌘K) transforms -----------------------------------------------
-   Keyed off the instruction AND the selected text. `variant` cycles on Retry
-   so "try again" produces something genuinely different rather than the same
-   string twice. */
-function cxDescribeLine(l){
-  var t = l.trim();
-  if(/^export\s/.test(t)) return "exported below";
-  if(/^const|^let|^var/.test(t)) return "declares " + ((t.match(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/) || [])[1] || "a value");
-  if(/^function/.test(t)) return "entry point";
-  if(/^return/.test(t)) return "result";
-  if(/^if/.test(t)) return "branch";
-  if(/^for|^while/.test(t)) return "loop";
-  return "statement";
-}
-var CX_INLINE_EX = ["add a guard for negative days","add JSDoc","rename days to daysLate",
-  "convert to arrow functions","extract into a function","name the magic numbers","tidy the whitespace"];
-function cxInline(instr, text, path, variant){
-  var q = String(instr).toLowerCase().trim(), c = cxComment(path);
-  var lines = text.split("\n"), ind = (text.match(/^[ \t]*/) || [""])[0];
-  var lang = langFor(path), v = variant || 0;
-
-  /* match on the ORIGINAL text, not the lower-cased copy — identifiers are
-     case-sensitive and "rename days to daysLate" must not produce dayslate */
-  var ren = String(instr).match(/rename\s+([A-Za-z_$][\w$]*)\s+(?:to|as|into)\s+([A-Za-z_$][\w$]*)/i);
-  if(ren){
-    var re = new RegExp("\\b" + ren[1].replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "\\b", "g");
-    var hits = (text.match(re) || []).length;
-    if(!hits) return { next:text, note:"“"+ren[1]+"” does not appear in the selection — nothing renamed." };
-    return { next:text.replace(re, ren[2]), note:hits+" occurrence"+(hits===1?"":"s")+" of "+ren[1]+" → "+ren[2]+
-      ". Whole-word only, so a substring inside another identifier is left alone." };
-  }
-  if(/guard|validate|validation|null check|defensive|error handl|throw|check the input|harden/.test(q)){
-    var fm = text.match(/function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/) || [];
-    var arg = (fm[2] || "value").split(",")[0].trim() || "value";
-    if(v % 2 === 0)
-      return { next:lines.map(function(l, i){
-          return i !== 0 ? l : l + "\n" + ind + "  if(!Number.isFinite("+arg+") || "+arg+" < 0)\n" +
-            ind + "    throw new RangeError(`"+(fm[1]||"fn")+"(): "+arg+" must be a finite number >= 0, got ${"+arg+"}`);";
-        }).join("\n"),
-        note:"Throws on bad input. A wrong magnitude is a caller bug — swallowing it would hide the bug, not fix it." };
-    return { next:ind+"if("+arg+" == null) return null;   "+c.a+"nothing to do"+c.b+"\n"+text,
-      note:"Variant: an early return instead of a throw. Cheaper for callers, but it hides the mistake." };
-  }
-  if(/comment|explain|annotate|document|what does/.test(q) && !/jsdoc|type/.test(q)){
-    if(v % 2 === 0)
-      return { next:ind+c.a+"— "+lines.length+" lines, described in place."+c.b+"\n"+text,
-        note:"A single header comment. Line-by-line commentary usually rots faster than the code it describes." };
-    return { next:lines.map(function(l){
-        if(!l.trim()) return l;
-        return /^\s*(?:export\s+)?(?:const|let|var|function|class|if|for|while|return)\b/.test(l)
-          ? l.replace(/^(\s*)/, "$1"+c.a+cxDescribeLine(l)+c.b+"\n$1") : l;
-      }).join("\n"),
-      note:"Variant: a comment above every statement. Verbose on purpose so you can delete the ones stating the obvious." };
-  }
-  if(/jsdoc|add types|typed|type annotation|signature/.test(q)){
-    var fn = text.match(/function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/);
-    var args = fn ? fn[2].split(",").map(function(a){ return a.trim(); }).filter(Boolean) : [];
-    var doc = ind+"/**\n"+ind+" * "+(fn ? fn[1] : "Block")+" — describe the contract here.\n"+
-      args.map(function(a){ return ind+" * @param {number} "+a.replace(/=.*/,"").trim()+"  units, and what happens at the edges\n"; }).join("")+
-      ind+" * @returns {unknown}\n"+ind+" */\n";
-    return { next:doc+text, note:"JSDoc scaffold. Console's Monaco has its language services trimmed out, so "+
-      "nothing here will show it on hover — it is for the next reader." };
-  }
-  if(/arrow|modernis|moderniz|es6|const instead|let instead|convert to arrow/.test(q)){
-    var out = text.replace(/\bvar\b/g,"const")
-      .replace(/function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{/g,"const $1 = ($2) => {");
-    return { next:out, note:out === text ? "Nothing to modernise in this selection."
-      : "var → const and function declarations → arrow consts. This changes hoisting: an arrow const is not available before its line." };
-  }
-  if(/extract|pull out|helper|into a function|separate function/.test(q)){
-    var name = (q.match(/(?:called|named)\s+([A-Za-z_$][\w$]*)/) || [])[1] || "extracted";
-    if(lang === "javascript" || lang === "typescript")
-      return { next:ind+"function "+name+"(){\n"+lines.map(function(l){ return "  "+l; }).join("\n")+"\n"+ind+"}\n"+ind+name+"();",
-        note:"Wrapped and called in place. Anything the block declared is now private to it, which may be exactly what you did not want." };
-    return { next:text, note:"Extraction is only wired for JavaScript-family selections." };
-  }
-  if(/magic number|constant|extract the number|name the number/.test(q)){
-    var nums = [], seen = {};
-    (text.match(/(?:^|[^\w.])(\d{3})(?![\w.])/g) || []).forEach(function(x){
-      var n = x.replace(/[^\d]/g,"");
-      if(n && !seen[n]){ seen[n] = true; nums.push(n); }
-    });
-    if(!nums.length) return { next:text, note:"No multi-digit literals in the selection." };
-    if(v % 2 === 1){
-      var frozen = ind + "const K = Object.freeze({ " + nums.map(function(n, i){ return "V"+(i+1)+": "+n; }).join(", ") + " });";
-      var b2 = text;
-      nums.forEach(function(n, i){ b2 = b2.replace(new RegExp("(^|[^\\w.])"+n+"(?![\\w.])","g"), "$1K.V"+(i+1)); });
-      return { next:frozen + "\n" + b2, note:"Variant: one frozen table instead of loose consts. Groups the "+
-        "values and makes them impossible to reassign, at the cost of a K. prefix everywhere." };
-    }
-    var decls = nums.map(function(n, i){ return ind+"const VALUE_"+(i+1)+" = "+n+";"; }).join("\n");
-    var body = text;
-    nums.forEach(function(n, i){ body = body.replace(new RegExp("(^|[^\\w.])"+n+"(?![\\w.])","g"), "$1VALUE_"+(i+1)); });
-    return { next:decls+"\n"+body, note:nums.length+" literal(s) lifted to named constants. The names are "+
-      "placeholders — VALUE_1 is not an improvement until you rename it." };
-  }
-  if(/log|debug|trace|console|print/.test(q)){
-    var vars = [];
-    (text.match(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g) || []).forEach(function(x){ vars.push(x.split(/\s+/)[1]); });
-    return { next:text+"\n"+ind+"console.log('"+cxBase(path)+"', { "+(vars.slice(0,5).join(", ") || "'no locals found'")+" });",
-      note:"One log line naming the file and the locals it found. Remember it ships if you forget it." };
-  }
-  if(/tidy|format|indent|clean|whitespace|normalise|normalize/.test(q)){
-    var tidy = text.split("\n").map(function(l){ return l.replace(/\t/g,"  ").replace(/\s+$/,""); })
-      .join("\n").replace(/\n{3}/g,"\n\n");
-    return { next:tidy, note:tidy === text ? "Already tidy — no tabs, no trailing whitespace, no triple blank lines."
-      : "Tabs to two spaces, trailing whitespace stripped, runs of blank lines collapsed. No token was moved." };
-  }
-  if(/uppercase|upper case|shout/.test(q))
-    return { next:text.toUpperCase(), note:"Uppercased verbatim. Included because it is trivially verifiable — you can see it did exactly what it said." };
-  if(v % 2 === 0)
-    return { next:ind+c.a+"TODO(assist): "+instr.replace(/\s+/g," ").trim()+c.b+"\n"+text,
-      note:"No transform matches that wording, so this only leaves a marker. The generator has ten transforms and this is not one of them." };
-  return { next:ind+c.a+"=== "+instr.replace(/\s+/g," ").trim()+" ==="+c.b+"\n"+text+"\n"+ind+c.a+"=== end ==="+c.b,
-    note:"Variant: a banner around the block instead of a TODO. Still not an actual edit — there is no model here to write one." };
-}
-
-/* ============================================================
-   PREVIEW + RUN
-   The preview is not a picture of the code — it is the code,
-   assembled into one document and executed in a sandboxed
-   iframe. The run pane is honest about the line between the
-   two things it can do: it genuinely serves a static project,
-   and it genuinely calls an Express handler; it does not
-   pretend to run Python.
-   ============================================================ */
-
-/* Resolve an href written inside `basedir` against the in-memory project. */
-function pvResolve(basedir, href){
-  href = String(href).split("?")[0].split("#")[0].trim();
-  if(/^(https?:|data:|blob:|mailto:|#)/i.test(href)) return null;   /* not ours to inline */
-  var parts = (href.charAt(0) === "/" ? href.slice(1) : (basedir ? basedir + "/" : "") + href).split("/");
-  var out = [];
-  parts.forEach(function(p){
-    if(p === "" || p === ".") return;
-    if(p === ".."){ out.pop(); return; }
-    out.push(p);
-  });
-  return out.join("/");
-}
-/* The bootstrap injected at the top of every preview. It is the only reason
-   a failing preview says anything at all: window.onerror, unhandled
-   rejections and console.* are forwarded to the parent, which prints them in
-   the terminal with a file and a line. */
-var PV_BOOT =
-'\x3Cscript>(function(){\n' +
-'  var post = function(kind, msg, line, col){\n' +
-'    try{ parent.postMessage({ __mvPreview:1, kind:kind, msg:String(msg), line:line|0, col:col|0 }, "*"); }catch(e){}\n' +
-'  };\n' +
-'  window.addEventListener("error", function(e){\n' +
-'    post("error", e.message || "Script error", e.lineno, e.colno);\n' +
-'  }, true);\n' +
-'  window.addEventListener("unhandledrejection", function(e){\n' +
-'    var r = e.reason;\n' +
-'    post("error", "Unhandled promise rejection: " + ((r && r.message) || r), 0, 0);\n' +
-'  });\n' +
-'  ["error","warn","log","info"].forEach(function(k){\n' +
-'    var orig = console[k] ? console[k].bind(console) : function(){};\n' +
-'    console[k] = function(){\n' +
-'      var s = Array.prototype.map.call(arguments, function(a){\n' +
-'        try{ return (a && typeof a === "object") ? JSON.stringify(a) : String(a); }catch(err){ return String(a); }\n' +
-'      }).join(" ");\n' +
-'      post(k === "error" ? "error" : k === "warn" ? "warn" : "log", s, 0, 0);\n' +
-'      orig.apply(console, arguments);\n' +
-'    };\n' +
-'  });\n' +
-'  post("ready", "preview booted", 0, 0);\n' +
-'})();\x3C/script>\n';
-
-/* Assemble one runnable document out of the project, inlining every local
-   link/stylesheet and script/src reference. Returns the document plus a line
-   map, so an error at line 412 of the assembled file can be reported as
-   app.js:12 — which is the only form of that number anyone can act on. */
-function pvAssemble(get, htmlPath, htmlText){
-  var dir = htmlPath.indexOf("/") > -1 ? htmlPath.slice(0, htmlPath.lastIndexOf("/")) : "";
-  var doc = "", map = [], line = 1, used = [];
-  function add(text, path, srcFrom){
-    var n = String(text).split("\n").length;
-    /* srcFrom 0 marks an inlined block — do NOT collapse it to 1 with ||,
-       that is what makes the reported line number land one line early */
-    map.push({ from:line, to:line + n - 1, path:path, srcFrom:(srcFrom == null ? 1 : srcFrom) });
-    doc += text;
-    line += n - 1;
-  }
-  add(PV_BOOT, "__preview__", 1);
-  var re = /\x3Clink\b[^>]*>|\x3Cscript\b[^>]*>\x3C\/script>|\x3Cscript\b[^>]*\/>/gi;
-  var last = 0, m;
-  function srcLineAt(i){ return htmlText.slice(0, i).split("\n").length; }
-  while((m = re.exec(htmlText))){
-    var tag = m[0], href = null, kind = null;
-    if(/^\x3Clink/i.test(tag)){
-      if(/rel\s*=\s*["']?stylesheet/i.test(tag)){
-        href = (tag.match(/href\s*=\s*["']([^"']+)["']/i) || [])[1];
-        kind = "css";
-      }
-    } else {
-      href = (tag.match(/src\s*=\s*["']([^"']+)["']/i) || [])[1];
-      kind = "js";
-    }
-    var path = href ? pvResolve(dir, href) : null;
-    var asset = path ? get(path) : null;
-    if(!asset){ continue; }                      /* leave the tag alone */
-    add(htmlText.slice(last, m.index), htmlPath, srcLineAt(last));
-    if(kind === "css") add("<style>\n" + asset.text + "\n</style>", path, 0);
-    else               add("\x3Cscript>\n" + asset.text + "\n\x3C/script>", path, 0);
-    used.push(path);
-    last = m.index + tag.length;
-  }
-  add(htmlText.slice(last), htmlPath, srcLineAt(last));
-  /* an inlined block starts one line after its own style/script opener */
-  map.forEach(function(e){ if(e.srcFrom === 0){ e.srcFrom = 1; e.from = e.from + 1; } });
-  return { doc:doc, map:map, inlined:used };
-}
-function pvMapLine(map, n){
-  for(var i = 0; i < map.length; i++){
-    var e = map[i];
-    if(n >= e.from && n <= e.to && e.path !== "__preview__")
-      return e.path + ":" + (e.srcFrom + (n - e.from));
-  }
-  return "preview:" + n;
-}
-/* A page for a file that is not HTML — honest, not a blank frame. */
-function pvPlaceholder(name, why){
-  return '<!doctype html><html><head><meta charset="utf-8"></head>'+
-    '<body style="font:14px -apple-system,system-ui,sans-serif;padding:22px;background:#fff;color:#333">'+
-    '<b>'+esc(name)+'</b><p style="color:#666;font-size:13px;line-height:1.6">'+why+'</p></body></html>';
-}
-
-/* ---- what kind of project is this? ---------------------------------------- */
-function pvKind(files){
-  var hasExpress = false, hasFlask = false, hasHTML = false;
-  files.forEach(function(f){
-    var t = f.text;
-    if(/\.jsx?$|\.mjs$|\.cjs$/.test(f.path) && (/require\(\s*['"]express['"]\s*\)/.test(t) || /from\s+['"]express['"]/.test(t))) hasExpress = true;
-    if(/\.py$/.test(f.path) && (/Flask\s*\(/.test(t) || /@app\.route/.test(t))) hasFlask = true;
-    if(/\.html?$/i.test(f.path)) hasHTML = true;
-  });
-  if(hasExpress) return "node";
-  if(hasFlask)   return "python";
-  if(hasHTML)    return "static";
-  return "none";
-}
-
-/* ---- the Express shim -----------------------------------------------------
-   This evaluates the user's file. `express` and `app` are fakes, but the route
-   handlers are their real closures over their real module scope, so calling
-   one runs their arithmetic on their constants. Anything Node-only —
-   require of an unknown module, fs, a database driver — throws with the name
-   of the thing it wanted, which is more useful than a fabricated 200. */
-function pvExpress(src, path){
-  var routes = [], logs = [], listen = null, err = null;
-  function log(){
-    logs.push(Array.prototype.map.call(arguments, function(a){
-      try{ return (a && typeof a === "object") ? JSON.stringify(a) : String(a); }catch(e){ return String(a); }
-    }).join(" "));
-  }
-  function mkApp(){
-    var app = function(){};
-    ["get","post","put","delete","patch","options","head","all"].forEach(function(m){
-      app[m] = function(p){
-        var hs = Array.prototype.slice.call(arguments, 1);
-        var h = hs[hs.length - 1];
-        if(typeof p === "string" && typeof h === "function")
-          routes.push({ method:m.toUpperCase(), path:p, handler:h, chain:hs });
-      };
-    });
-    app.use = function(){ return app; };
-    app.set = function(){ return app; };
-    app.listen = function(port, cb){
-      listen = typeof port === "number" ? port : 3000;
-      if(typeof port === "function") port();
-      else if(typeof cb === "function") cb();
-      return { close:function(){}, address:function(){ return { port:listen }; } };
-    };
-    return app;
-  }
-  var express = function(){ return mkApp(); };
-  express.json = function(){ return function(q, s, n){ n && n(); }; };
-  express.urlencoded = express.json;
-  express.static = function(){ return function(q, s, n){ n && n(); }; };
-  express.Router = function(){ return mkApp(); };
-  var mod = { exports:{} };
-  function req_(name){
-    if(name === "express") return express;
-    if(name === "path") return { join:function(){ return Array.prototype.join.call(arguments, "/"); },
-                                 resolve:function(){ return Array.prototype.join.call(arguments, "/"); } };
-    if(name === "url" || name === "querystring") return {};
-    throw new Error("require('" + name + "') — this preview is a browser shim with no Node runtime, " +
-      "no module resolution and no filesystem. Nothing here can load that module.");
-  }
-  try{
-    var fn = new Function("require", "module", "exports", "console", "process", "__dirname", "__filename",
-      "\"use strict\";\n" + src);
-    fn(req_, mod, mod.exports, { log:log, info:log, warn:log, error:log },
-       { env:{ NODE_ENV:"development", PORT:"3000" }, argv:["node", path], platform:"browser" },
-       "/app", "/app/" + path);
-  }catch(e){
-    err = (e && e.name === "SyntaxError")
-      ? "SyntaxError while evaluating " + path + ": " + e.message +
-        (/import|export/.test(src) ? " · the file uses ESM syntax, which this shim cannot evaluate." : "")
-      : (e && e.message) || String(e);
-  }
-  return { routes:routes, logs:logs, listen:listen, error:err };
-}
-/* Express-style :param matching, so /exposure/45 finds /exposure/:days */
-function pvMatch(route, pathname){
-  var rp = route.path.split("/").filter(Boolean), up = pathname.split("/").filter(Boolean);
-  if(rp.length !== up.length) return null;
-  var params = {};
-  for(var i = 0; i < rp.length; i++){
-    if(rp[i].charAt(0) === ":"){ params[rp[i].slice(1)] = decodeURIComponent(up[i]); continue; }
-    if(rp[i] !== up[i]) return null;
-  }
-  return params;
-}
-function pvCall(route, method, url, bodyText){
-  var qi = url.indexOf("?"), pathname = qi < 0 ? url : url.slice(0, qi);
-  var query = {};
-  if(qi >= 0) url.slice(qi + 1).split("&").forEach(function(kv){
-    var p = kv.split("="); if(p[0]) query[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || "");
-  });
-  var params = pvMatch(route, pathname) || {};
-  var body = {};
-  if(bodyText){
-    try{ body = JSON.parse(bodyText); }catch(e){ body = { _raw:bodyText }; }
-  }
-  var logs = [], done = false;
-  var res = {
-    statusCode:200, headers:{}, body:null,
-    status:function(c){ this.statusCode = c; return this; },
-    sendStatus:function(c){ this.statusCode = c; this.body = String(c); done = true; return this; },
-    set:function(k, v){ if(typeof k === "object") { for(var x in k) this.headers[x] = k[x]; } else this.headers[k] = v; return this; },
-    setHeader:function(k, v){ this.headers[k] = v; return this; },
-    type:function(t){ this.headers["Content-Type"] = t; return this; },
-    json:function(o){
-      this.headers["Content-Type"] = "application/json; charset=utf-8";
-      try{ this.body = JSON.stringify(o, null, 2); }catch(e){ this.body = String(o); }
-      done = true; return this;
-    },
-    send:function(x){
-      if(x && typeof x === "object") return this.json(x);
-      this.headers["Content-Type"] = this.headers["Content-Type"] || "text/html; charset=utf-8";
-      this.body = String(x); done = true; return this;
-    },
-    end:function(x){ if(x != null) this.body = String(x); done = true; return this; },
-    redirect:function(c, loc){
-      if(typeof c === "string"){ loc = c; c = 302; }
-      this.statusCode = c; this.headers.Location = loc; this.body = ""; done = true; return this;
-    }
-  };
-  var req = { method:method, url:url, originalUrl:url, path:pathname, params:params, query:query,
-              body:body, headers:{ host:"localhost:3000", "content-type":"application/json" },
-              get:function(h){ return this.headers[String(h).toLowerCase()]; } };
-  var error = null;
-  try{
-    var out = route.handler(req, res, function(){});
-    if(out && typeof out.then === "function")
-      error = "The handler returned a Promise. This shim calls handlers synchronously, so an async " +
-              "handler's response is not captured — everything before the first await did run.";
-  }catch(e){
-    error = (e && e.message) || String(e);
-  }
-  return { status:res.statusCode, headers:res.headers, body:res.body, done:done, error:error, logs:logs, req:req };
-}
-/* Flask: the route list is genuinely parsed. The code is not run, and the
-   pane says so — a fabricated Python response would be worse than nothing. */
-function pvFlask(src){
-  var out = [], re = /@app\.route\(\s*["']([^"']+)["']\s*(?:,\s*methods\s*=\s*\[([^\]]*)\])?\s*\)\s*\r?\n\s*def\s+([A-Za-z_]\w*)/g, m;
-  while((m = re.exec(src))){
-    var methods = m[2] ? m[2].replace(/['"\s]/g, "").split(",").filter(Boolean) : ["GET"];
-    out.push({ path:m[1], methods:methods, fn:m[3] });
-  }
-  return out;
-}
-
-/* ---------------------------------------------------------- CODE (IDE + Assist)
-   File tree · editor tabs · Monaco · chat. The preview and the terminal are
-   still here but they share one collapsible pane instead of owning half the
-   window, because the editor and the chat are what this app is for.
-   ------------------------------------------------------------------------- */
-MOUNT.code = function(body, w){
-  var S = w.state;
-  S.files = []; S.open = []; S.active = null; S.uid = 0;
-  S.mode = "ask"; S.bottom = "preview"; S.botOpen = true; S.device = "desktop";
-  S.chatOn = true; S.treeOn = true; S.fold = {}; S.view = {};
-  S.ctx = { dropFile:false, dropSel:false, extra:[], last:null };
-  S.pend = {}; S.pendN = 0; S.groupN = 0;
-  S.log = [];
-  S.inline = { on:false, dispose:null, variant:0 };
-
-  body.innerHTML =
-  '<div class="ide" data-ide>'+
-    '<div class="ide-scrim" data-scrim></div>'+
-    '<aside class="ide-side" data-side>'+
-      '<div class="sec-h"><span>Workspace</span><span class="sp"></span>'+
-        '<button data-act="new" title="New file" aria-label="New file">'+ico("i-plus","sm")+'</button>'+
-        '<button class="sheet-x" data-act="closetree" aria-label="Close file tree">'+ico("i-x","sm")+'</button></div>'+
-      '<div class="ide-scroll" data-tree></div>'+
-    '</aside>'+
-    '<div class="ide-mid">'+
-      '<div class="ide-bar">'+
-        '<span class="crumb" data-crumb></span><span class="sp"></span>'+
-        '<button class="btn sm" data-act="import" title="Read files from this Mac — nothing is uploaded">'+
-          ico("i-download","xs")+'<span class="lbl">Import</span></button>'+
-        '<button class="btn sm" data-act="importdir" title="Read a whole folder">'+
-          ico("i-folder","xs")+'<span class="lbl">Folder</span></button>'+
-        '<span class="divider"></span>'+
-        '<button class="btn sm" data-act="exportfile" title="Download the active file">'+
-          ico("i-file","xs")+'<span class="lbl">Export</span></button>'+
-        '<button class="btn sm" data-act="copy" title="Copy the active file to the clipboard">'+
-          ico("i-copy","xs")+'<span class="lbl">Copy</span></button>'+
-        '<button class="btn sm" data-act="zip" title="Download every file as a .zip built in this tab">'+
-          ico("i-zip","xs")+'<span class="lbl">.zip</span></button>'+
-        '<span class="divider"></span>'+
-        '<button class="btn sm" data-act="inline" title="Inline edit on the selection (⌘K)">'+
-          ico("i-spark","xs")+'<span class="lbl">⌘K</span></button>'+
-        '<button class="btn sm" data-act="newtab" title="Open this editor as a full-window app">'+
-          ico("i-ext","xs")+'<span class="lbl">New tab</span></button>'+
-        '<button class="btn sm" data-act="tree" title="Toggle the file tree">'+ico("i-layers","xs")+'</button>'+
-        '<button class="btn sm" data-act="chat" title="Toggle the assistant">'+ico("i-chat","xs")+'</button>'+
-      '</div>'+
-      '<div class="ide-tabs" role="tablist" aria-label="Open editors" data-tabs></div>'+
-      '<div class="ide-edwrap" data-edwrap>'+
-        '<div class="ide-ed" data-ed dir="ltr"></div>'+
-        '<div class="ide-noopen" data-noopen hidden></div>'+
-        '<div class="cd-drop" data-drop><div class="in">Drop a folder or files here'+
-          '<small>Read with the File API in this browser tab · nothing is uploaded anywhere</small></div></div>'+
-        '<div class="ide-inline" data-inline role="dialog" aria-label="Inline edit">'+
-          '<div class="ih">'+cxMark("",17)+'<b>Inline edit</b>'+
-            '<span class="rng" data-inrange>no selection</span><span class="sp"></span>'+
-            '<button class="sheet-x" style="display:grid" data-act="inclose" aria-label="Close inline edit">'+
-              ico("i-x","sm")+'</button></div>'+
-          '<div class="pr"><input type="text" data-inin placeholder="Describe the change — e.g. add a guard for negative days" '+
-            'aria-label="Describe the change"><button class="btn sm primary" data-act="ingo">Generate</button></div>'+
-          '<div class="ie" data-inempty></div>'+
-          '<div class="io" data-inout hidden></div>'+
-        '</div>'+
-      '</div>'+
-      '<div class="ide-bot" data-bot>'+
-        '<div class="ide-botbar">'+
-          '<div class="ide-seg" role="group" aria-label="Bottom pane">'+
-            '<button data-bt="preview" aria-pressed="true">Preview</button>'+
-            '<button data-bt="run" aria-pressed="false">Run</button>'+
-            '<button data-bt="term" aria-pressed="false">Terminal</button>'+
-          '</div>'+
-          '<span class="sp"></span>'+
-          '<span data-devbtns></span>'+
-          '<button class="btn sm" data-act="pvonly" title="Open the assembled document in its own browser tab">'+
-            ico("i-ext","xs")+'</button>'+
-          '<button class="btn sm" data-act="refresh" title="Re-render">'+ico("i-reload","xs")+'</button>'+
-          '<button class="btn sm" data-act="botcollapse" title="Collapse this pane">'+ico("i-chev-d","xs")+'</button>'+
-        '</div>'+
-        '<div class="ide-botstage" data-botstage></div>'+
-      '</div>'+
-      '<div class="ide-status" data-status></div>'+
-    '</div>'+
-    '<aside class="ide-chat" data-chat>'+
-      '<div class="ide-chat-h">'+cxMark("",17)+'<span class="ttl">Assist</span>'+
-        '<div class="ide-seg" role="group" aria-label="Assistant mode">'+
-          '<button data-md="ask" aria-pressed="true">Ask</button>'+
-          '<button data-md="agent" aria-pressed="false">Agent</button></div>'+
-        '<button class="sheet-x" data-act="closechat" aria-label="Close the assistant">'+ico("i-x","sm")+'</button></div>'+
-      '<div class="ide-ctx" data-ctx></div>'+
-      '<div class="ide-thread" data-thread aria-live="polite"></div>'+
-      '<div class="ide-prompts" data-prompts></div>'+
-      '<div class="ide-comp"><div class="box">'+
-        '<textarea data-cin rows="1" placeholder="Ask about this file…" aria-label="Message the assistant"></textarea>'+
-        '<button class="go" data-act="send" aria-label="Send" disabled>'+ico("i-send","xs")+'</button></div>'+
-        '<div class="kb"><span>↵ send</span><span>⇧↵ newline</span><span>⌘K inline edit</span></div></div>'+
-      '<div class="ide-honest">'+ico("i-warn","xs")+
-        '<span><b>What is simulated here.</b> No model runs behind this panel. It matches your wording '+
-        'against '+CX_INTENTS.length+' built-in intents and computes every figure it quotes from the bytes in '+
-        'your buffer — same prompt, same file, same answer. The editor, the diffs, the import and the .zip '+
-        'are all real. Nothing leaves Riyadh DC-1 because nothing leaves this tab.</span></div>'+
-    '</aside>'+
-  '</div>';
-
-  var ide     = body.querySelector("[data-ide]"),
-      treeEl  = body.querySelector("[data-tree]"),
-      tabsEl  = body.querySelector("[data-tabs]"),
-      edEl    = body.querySelector("[data-ed]"),
-      edWrap  = body.querySelector("[data-edwrap]"),
-      noopen  = body.querySelector("[data-noopen]"),
-      botEl   = body.querySelector("[data-bot]"),
-      botStg  = body.querySelector("[data-botstage]"),
-      statEl  = body.querySelector("[data-status]"),
-      crumbEl = body.querySelector("[data-crumb]"),
-      threadEl= body.querySelector("[data-thread]"),
-      ctxEl   = body.querySelector("[data-ctx]"),
-      promptEl= body.querySelector("[data-prompts]"),
-      cin     = body.querySelector("[data-cin]"),
-      inlineEl= body.querySelector("[data-inline]"),
-      dz      = body.querySelector("[data-drop]");
-
-  /* ---------- files ---------- */
-  function addFile(path, text, quiet){
-    path = String(path).replace(/^\/+/, "");
-    var ex = byPath(path);
-    if(ex){ setText(ex, text); return ex; }
-    var f = { id:"f"+(++S.uid), path:path, text:String(text == null ? "" : text),
-              saved:String(text == null ? "" : text), model:null };
-    S.files.push(f);
-    S.files.sort(function(a,b){ return a.path.localeCompare(b.path); });
-    if(window.monaco) ensureModel(f);
-    if(!quiet) drawTree();
-    return f;
-  }
-  function byPath(p){ for(var i=0;i<S.files.length;i++) if(S.files[i].path === p) return S.files[i]; return null; }
-  function byId(id){ for(var i=0;i<S.files.length;i++) if(S.files[i].id === id) return S.files[i]; return null; }
-  function findFile(re){ for(var i=0;i<S.files.length;i++) if(re.test(S.files[i].path)) return snap(S.files[i]); return null; }
-  function textOf(f){ return f && f.model ? f.model.getValue() : (f ? f.text : ""); }
-  function snap(f){ return f ? { id:f.id, path:f.path, text:textOf(f) } : null; }
-  function dirty(f){ return textOf(f) !== f.saved; }
-  function active(){ return byId(S.active); }
-  function setText(f, next, label){
-    if(!f) return;
-    if(f.model){
-      var full = f.model.getFullModelRange();
-      if(w.__ed && S.active === f.id){
-        w.__ed.executeEdits(label || "assist", [{ range:full, text:next, forceMoveMarkers:true }]);
-        w.__ed.pushUndoStop();
-      } else {
-        f.model.pushEditOperations([], [{ range:full, text:next }], function(){ return null; });
-      }
-    } else f.text = next;
-    drawTabs(); drawTree(); drawStatus(); drawBottom();
-  }
-  PROJECTS.forEach(function(p){
-    p.files.forEach(function(x){ addFile(p.name + "/" + x.n, x.code, true); });
-  });
-
-  /* ---------- Monaco ---------- */
-  function ensureModel(f){
-    if(f.model || !window.monaco) return f.model;
-    try{
-      f.model = window.monaco.editor.createModel(f.text, langFor(f.path));
-      f.model.onDidChangeContent(function(){ scheduleRepaint(); schedulePreview(); });
-    }catch(e){ f.model = null; }
-    return f.model;
-  }
-  var repaintT = null;
-  function scheduleRepaint(){
-    clearTimeout(repaintT);
-    repaintT = setTimeout(function(){
-      if(!document.body.contains(body)) return;
-      drawTabs(); drawTree(); drawStatus(); drawBottom();
-    }, 700);
-  }
-  monacoReady(function(m){
-    if(!document.body.contains(body)) return;
-    if(!m){
-      /* the vendor folder is missing — degrade to a read-only listing rather
-         than an empty box, and say why */
-      MONACO.state = "failed";
-      edEl.innerHTML = '<pre></pre>';
-      toast("Monaco is not in vendor/monaco — the editor is read-only.", 5200);
-      showFile(S.active, false);
-      return;
-    }
-    S.files.forEach(ensureModel);
-    var ed = m.editor.create(edEl, {
-      model:null, theme:isLightTheme() ? "magna-light" : "magna-dark",
-      automaticLayout:true, fontSize:12.5, lineHeight:20,
-      fontFamily:'ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace',
-      minimap:{ enabled:false }, scrollBeyondLastLine:false, renderWhitespace:"none",
-      smoothScrolling:true, padding:{ top:10, bottom:10 }, tabSize:2, insertSpaces:true,
-      scrollbar:{ verticalScrollbarSize:9, horizontalScrollbarSize:9 },
-      /* the vendored build has no language services, so there is nothing to
-         complete against — word-based noise would be worse than silence */
-      quickSuggestions:false, suggestOnTriggerCharacters:false, wordBasedSuggestions:"off",
-      parameterHints:{ enabled:false }, bracketPairColorization:{ enabled:true }
-    });
-    /* closeWin() disposes w.__ed — take the models with it */
-    var _disp = ed.dispose.bind(ed);
-    ed.dispose = function(){
-      S.files.forEach(function(f){ if(f.model) try{ f.model.dispose(); }catch(e){} });
-      _disp();
-    };
-    w.__ed = ed;
-    ed.onDidChangeCursorSelection(function(){ drawStatus(); drawContext(); });
-    ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyK, function(){ openInline(); });
-    if(!w.__edTheme){
-      w.__edTheme = function(){ try{ m.editor.setTheme(isLightTheme() ? "magna-light" : "magna-dark"); }catch(e){} };
-      document.addEventListener("mv:theme", w.__edTheme);
-    }
-    showFile(S.active, false);
-    drawStatus();
-  });
-
-  /* ---------- tabs, tree, status ---------- */
-  function openFile(id, focus){
-    if(S.open.indexOf(id) < 0) S.open.push(id);
-    showFile(id, focus);
-  }
-  function showFile(id, focus){
-    var prev = active();
-    if(w.__ed && prev && prev.model) S.view[prev.id] = w.__ed.saveViewState();
-    S.active = id;
-    var f = active();
-    if(w.__ed){
-      if(f){ ensureModel(f); w.__ed.setModel(f.model);
-             if(S.view[id]) w.__ed.restoreViewState(S.view[id]);
-             if(focus !== false) w.__ed.focus(); }
-      else w.__ed.setModel(null);
-    } else if(MONACO.state === "failed"){
-      var pre = edEl.querySelector("pre");
-      if(pre) pre.textContent = f ? textOf(f) : "";
-    }
-    noopen.hidden = !!f;
-    edEl.style.visibility = f ? "" : "hidden";
-    if(!f) noopen.innerHTML = '<div class="in">'+cxMark("",46)+
-      '<h5>Nothing open</h5><p>Pick a file on the left, or drop a folder anywhere on this window — '+
-      'Console reads it in the browser and never uploads it.</p></div>';
-    drawTabs(); drawTree(); drawStatus(); drawContext(); drawBottom(); drawCrumb();
-    setWinTitle(w, "Code", f ? f.path : "");
-  }
-  function closeTab(id){
-    var i = S.open.indexOf(id); if(i < 0) return;
-    S.open.splice(i, 1);
-    if(S.active === id) showFile(S.open[Math.min(i, S.open.length-1)] || null, false);
-    else drawTabs();
-  }
-  function drawTabs(){
-    tabsEl.innerHTML = S.open.map(function(id){
-      var f = byId(id); if(!f) return "";
-      return '<div class="ide-tab" role="tab" data-tab="'+f.id+'" aria-selected="'+(id === S.active)+'" tabindex="0">'+
-        ico(langFor(f.path) === "plaintext" ? "i-file" : "i-code","xs")+
-        '<span class="nm" title="'+esc(f.path)+'">'+esc(cxBase(f.path))+'</span>'+
-        (dirty(f) ? '<span class="dot" title="Unsaved changes"></span>' : "")+
-        '<button class="x" data-xtab="'+f.id+'" aria-label="Close '+esc(cxBase(f.path))+'">'+ico("i-x","xs")+'</button>'+
-      '</div>';
-    }).join("");
-  }
-  function drawCrumb(){
-    var f = active();
-    crumbEl.innerHTML = f
-      ? esc(cxDir(f.path) || "root") + ' / <b>' + esc(cxBase(f.path)) + '</b>' + (dirty(f) ? " ·" : "")
-      : S.files.length + " files";
-  }
-  function drawTree(){
-    var root = { dirs:{}, files:[] };
-    S.files.forEach(function(f){
-      var parts = f.path.split("/"), node = root;
-      for(var i = 0; i < parts.length - 1; i++){
-        if(!node.dirs[parts[i]]) node.dirs[parts[i]] = { dirs:{}, files:[] };
-        node = node.dirs[parts[i]];
-      }
-      node.files.push(f);
-    });
-    function count(d){ var n = d.files.length; Object.keys(d.dirs).forEach(function(k){ n += count(d.dirs[k]); }); return n; }
-    function render(node, prefix){
-      var out = "";
-      Object.keys(node.dirs).sort().forEach(function(k){
-        var p = prefix ? prefix + "/" + k : k;
-        out += '<div class="ide-folder'+(S.fold[p] ? " closed" : "")+'">'+
-          '<button class="ide-row ide-fold" data-fold="'+esc(p)+'">'+
-            '<svg class="ico xs chev"><use href="#i-chev-d"/></svg>'+ico("i-folder","sm")+
-            '<span class="nm">'+esc(k)+'</span><span class="ide-cnt">'+count(node.dirs[k])+'</span></button>'+
-          '<div class="ide-kids">'+render(node.dirs[k], p)+'</div></div>';
-      });
-      node.files.forEach(function(f){
-        out += '<button class="ide-row" data-openf="'+f.id+'" aria-current="'+(f.id === S.active)+'" title="'+esc(f.path)+'">'+
-          ico(langFor(f.path) === "plaintext" ? "i-file" : "i-code","sm")+
-          '<span class="nm">'+esc(cxBase(f.path))+'</span>'+
-          (dirty(f) ? '<span class="dirty" title="Edited"></span>' : "")+
-          '<span class="rm" role="button" tabindex="0" data-rmf="'+f.id+'" aria-label="Delete '+esc(cxBase(f.path))+'">'+
-            ico("i-x","xs")+'</span></button>';
-      });
-      return out;
-    }
-    treeEl.innerHTML = render(root, "") +
-      '<div class="sec-h" style="margin-top:8px">Repositories</div>'+
-      '<button class="ide-row" data-repo="github">'+ico("i-git","sm")+'<span class="nm">GitHub · 12 repos</span></button>'+
-      '<button class="ide-row" data-repo="gitlab">'+ico("i-git","sm")+'<span class="nm">GitLab · 4 groups</span></button>'+
-      '<p style="font-size:10.5px;color:var(--tx-4);line-height:1.5;padding:6px 8px 0">'+
-      'Linked through Connections. There is no OAuth token in this prototype, so a clone is simulated — '+
-      'the flow shows the shape, not a live connection.</p>';
-    drawCrumb();
-  }
-  function drawStatus(){
-    var f = active(), pos = "Ln 1, Col 1";
-    if(w.__ed && f){
-      var p = w.__ed.getPosition(), sel = w.__ed.getSelection();
-      if(p) pos = "Ln " + p.lineNumber + ", Col " + p.column;
-      if(sel && !sel.isEmpty() && f.model) pos += " (" + f.model.getValueInRange(sel).length + " sel)";
-    }
-    statEl.innerHTML =
-      '<span>'+(f ? langFor(f.path) : "—")+'</span>'+
-      '<button data-act="goto">'+esc(pos)+'</button>'+
-      '<span>Spaces: 2</span>'+
-      '<span>'+(f ? cxBytes(new Blob([textOf(f)]).size) + (dirty(f) ? " · edited" : "") : "")+'</span>'+
-      '<span class="sp"></span>'+
-      '<span class="sov"><span class="d"></span>Private · Riyadh DC-1 · 0 bytes egress</span>';
-  }
-
-  /* ---------- bottom pane: live preview · run · terminal ----------
-     The preview is not a screenshot. It is the project assembled into one
-     document — CSS and JS inlined from the in-memory files — and executed in
-     a sandboxed iframe, re-rendered 300 ms after you stop typing and again
-     after every accepted AI edit. */
-  function logLine(html){
-    S.log.push(html);
-    if(S.bottom === "term" && S.botOpen) renderTerm();
-  }
-  function projFiles(){
-    var f = active();
-    var proj = f && f.path.indexOf("/") > -1 ? f.path.slice(0, f.path.indexOf("/")) : "";
-    var list = S.files.filter(function(x){ return proj ? x.path.indexOf(proj + "/") === 0 : true; });
-    return { name:proj || "workspace", files:list.map(snap) };
-  }
-  function previewFile(){
-    var f = active();
-    if(f && /\.html?$/i.test(f.path)) return snap(f);
-    var p = projFiles();
-    var idx = p.files.filter(function(x){ return /(^|\/)index\.html?$/i.test(x.path); })[0];
-    if(idx) return idx;
-    return p.files.filter(function(x){ return /\.html?$/i.test(x.path); })[0] || null;
-  }
-  function assemble(){
-    var h = previewFile();
-    if(!h) return { doc:pvPlaceholder(active() ? cxBase(active().path) : "nothing open",
-      "There is no <code>.html</code> file in this project, so there is nothing to render. "+
-      "Open the <b>Run</b> tab — if this is an Express project its routes can still be called."),
-      map:[], inlined:[], path:null };
-    var r = pvAssemble(function(p){ var x = byPath(p); return x ? { path:p, text:textOf(x) } : null; },
-                       h.path, h.text);
-    r.path = h.path;
-    return r;
-  }
-  function frameShell(){
-    var d = S.device;
-    if(d === "phone")
-      return '<div class="devframe phone"><span class="notch"></span><iframe sandbox="allow-scripts" data-pv></iframe></div>';
-    if(d === "android")
-      return '<div class="devframe phone" style="border-radius:18px"><iframe sandbox="allow-scripts" data-pv></iframe></div>';
-    return '<div class="devframe desktop"><div class="bar"><i></i><i></i><i></i></div>'+
-           '<iframe sandbox="allow-scripts" data-pv></iframe></div>';
-  }
-  function pushDoc(){
-    if(!S.frame) return;
-    var r = assemble();
-    S.pvMap = r.map;
-    S.pvPath = r.path;
-    S.frame.srcdoc = r.doc;
-    var bar = body.querySelector("[data-pvinfo]");
-    if(bar) bar.innerHTML = r.path
-      ? esc(cxBase(r.path)) + (r.inlined.length ? " + " + r.inlined.length + " inlined" : "")
-      : "no html";
-  }
-  var pvT = null;
-  function schedulePreview(){
-    clearTimeout(pvT);
-    pvT = setTimeout(function(){
-      if(!document.body.contains(body)) return;
-      if(S.botOpen && S.bottom === "preview") pushDoc();
-    }, 300);
-  }
-  function renderPreview(){
-    var sig = S.device;
-    if(botStg.getAttribute("data-mode") !== "preview" || botStg.getAttribute("data-sig") !== sig){
-      botStg.setAttribute("data-mode", "preview");
-      botStg.setAttribute("data-sig", sig);
-      botStg.innerHTML = '<div class="cd-pstage">' + frameShell() + '</div>';
-      S.frame = botStg.querySelector("[data-pv]");
-    }
-    pushDoc();
-  }
-  function renderTerm(){
-    botStg.setAttribute("data-mode", "term"); botStg.removeAttribute("data-sig");
-    S.errCount = 0; paintSegBadge();
-    botStg.innerHTML = '<div class="ide-term">'+
-      '<div><span class="p">›</span> magna dev --project ' + esc(projFiles().name) + '</div>'+
-      '<div>no packages installed — nothing here reaches a registry</div>'+
-      S.log.map(function(l){ return "<div>" + l + "</div>"; }).join("")+
-      '<div style="color:var(--tx-4);margin-top:8px">— this shell is a log, not a TTY. Everything above '+
-      'happened in this tab: the preview really executed, the routes below really ran, and no port was bound.</div></div>';
-    botStg.scrollTop = botStg.scrollHeight;
-  }
-  function paintSegBadge(){
-    var b = body.querySelector('[data-bt="term"]');
-    if(b) b.innerHTML = "Terminal" + (S.errCount ? ' <span class="errdot">' + S.errCount + '</span>' : "");
-  }
-  /* ---- Run ---- */
-  function renderRun(){
-    botStg.setAttribute("data-mode", "run"); botStg.removeAttribute("data-sig");
-    var p = projFiles(), kind = pvKind(p.files);
-    var head = '<div class="run-h"><b>' + esc(p.name) + '</b>'+
-      '<span class="run-kind ' + kind + '">' + (kind === "node" ? "Express" : kind === "python" ? "Flask" :
-        kind === "static" ? "static site" : "no entry point") + '</span><span class="sp"></span></div>';
-    if(kind === "static"){
-      botStg.innerHTML = '<div class="run">' + head +
-        '<button class="btn sm ok" data-act="runstatic">' + ico("i-play","xs") + 'Run</button></div>'+
-        '<p class="run-note">Running a static project means rendering it, and that is genuinely what the '+
-        'Preview tab does: the HTML, CSS and JS from these files are assembled into one document and executed '+
-        'in a sandboxed iframe. Scripts run. There is no port and no server, because none is needed.</p>'+
-        '<div class="run-files">' + p.files.map(function(f){
-          return '<code>' + esc(cxBase(f.path)) + '</code>'; }).join(" ") + '</div></div>';
-      return;
-    }
-    if(kind === "python"){
-      var pyf = p.files.filter(function(f){ return /\.py$/.test(f.path); })[0];
-      var routes = pvFlask(pyf.text);
-      botStg.innerHTML = '<div class="run">' + head + '</div>'+
-        '<p class="run-note warn">' + ico("i-warn","xs") + '<span><b>Not executed.</b> This is Python, and a '+
-        'browser tab has no Python runtime. The route table below is genuinely parsed out of <code>' +
-        esc(cxBase(pyf.path)) + '</code>, so it is real; the behaviour behind each route is not run, and I am '+
-        'not going to invent a response for it.</span></p>'+
-        '<div class="route-list">' + (routes.length ? routes.map(function(r){
-          return '<div class="route dead"><span class="m">' + esc(r.methods.join("/")) + '</span>'+
-            '<code class="p">' + esc(r.path) + '</code><span class="fn">def ' + esc(r.fn) + '()</span></div>';
-        }).join("") : '<p class="run-note">No <code>@app.route</code> decorators found.</p>') + '</div>';
-      return;
-    }
-    if(kind !== "node"){
-      botStg.innerHTML = '<div class="run">' + head + '</div>'+
-        '<p class="run-note">Nothing in <b>' + esc(p.name) + '</b> looks like an entry point — no HTML to '+
-        'render and no server to start. Import a project or open one of the others.</p>';
-      return;
-    }
-    /* Express: evaluate the file for real */
-    var srv = p.files.filter(function(f){ return /require\(\s*['"]express['"]\s*\)|from\s+['"]express['"]/.test(f.text); })[0];
-    var run = pvExpress(srv.text, srv.path);
-    S.run = { file:srv.path, routes:run.routes };
-    var out = '<div class="run">' + head +
-      '<button class="btn sm" data-act="runreload">' + ico("i-reload","xs") + 'Re-evaluate</button></div>';
-    if(run.error){
-      out += '<p class="run-note err">' + ico("i-warn","xs") + '<span><b>Could not evaluate ' +
-        esc(cxBase(srv.path)) + '.</b> ' + esc(run.error) + '</span></p>';
-    } else {
-      out += '<div class="run-boot">' +
-        (run.listen ? '<span class="p">›</span> node ' + esc(cxBase(srv.path)) + ' — app.listen(' + run.listen + ') called'
-                    : '<span class="w">›</span> the file never calls app.listen()') +
-        (run.logs.length ? run.logs.map(function(l){ return '<div>' + esc(l) + '</div>'; }).join("") : "") +
-        '<div>' + run.routes.length + ' route(s) registered</div></div>';
-      out += '<div class="route-list">' + run.routes.map(function(r, i){
-        return '<button class="route" data-route="' + i + '"><span class="m ' + r.method.toLowerCase() + '">' +
-          esc(r.method) + '</span><code class="p">' + esc(r.path) + '</code>'+
-          '<span class="go">' + ico("i-play","xs") + 'call</span></button>';
-      }).join("") + '</div>';
-      out += '<div class="run-req"><input type="text" data-runurl placeholder="/exposure/45" '+
-        'aria-label="Request path" value="' + esc(S.runURL || (run.routes[0] ? run.routes[0].path.replace(/:(\w+)/g, "45") : "/")) + '">'+
-        '<select data-runmethod aria-label="Method">' +
-          ["GET","POST","PUT","DELETE","PATCH"].map(function(m){ return '<option>' + m + '</option>'; }).join("") +
-        '</select>'+
-        '<button class="btn sm ok" data-act="runsend">' + ico("i-play","xs") + 'Send</button></div>'+
-        '<textarea class="run-body" data-runbody rows="2" placeholder=\'JSON body for POST/PUT — {"name":"C3"}\'></textarea>'+
-        '<div data-runout></div>';
-    }
-    out += '<p class="run-note">' + ico("i-warn","xs") + '<span><b>What is real here.</b> <code>' +
-      esc(cxBase(srv.path)) + '</code> is evaluated in this tab with a shim standing in for <code>express</code>. '+
-      'The handlers are your real functions closing over your real constants, so a response body is computed by '+
-      'the code in the buffer, not looked up. What is not real: there is no port, no process, no middleware chain, '+
-      'no filesystem and no module resolution — <code>require</code> of anything but <code>express</code> throws '+
-      'and says what it wanted.</span></p>';
-    botStg.innerHTML = out;
-  }
-  function runSend(method, url, bodyText){
-    if(!S.run) return;
-    var qi = url.indexOf("?"), pathname = qi < 0 ? url : url.slice(0, qi);
-    var hit = null;
-    for(var i = 0; i < S.run.routes.length; i++){
-      var r = S.run.routes[i];
-      if(r.method !== method) continue;
-      if(pvMatch(r, pathname)){ hit = r; break; }
-    }
-    var host = body.querySelector("[data-runout]");
-    if(!hit){
-      host.innerHTML = '<div class="run-res"><div class="rh"><span class="code c4">404</span>'+
-        '<span class="u">' + esc(method + " " + url) + '</span></div>'+
-        '<pre>No route in ' + esc(cxBase(S.run.file)) + ' matches that path. Express would answer 404 here too.</pre></div>';
-      logLine('<span class="w">›</span> ' + esc(method + " " + url) + ' → 404 (no matching route)');
-      return;
-    }
-    var t0 = performance.now();
-    var res = pvCall(hit, method, url, bodyText);
-    var ms = (performance.now() - t0).toFixed(1);
-    if(res.error){
-      host.innerHTML = '<div class="run-res"><div class="rh"><span class="code c5">500</span>'+
-        '<span class="u">' + esc(method + " " + url) + '</span><span class="ms">' + ms + ' ms</span></div>'+
-        '<pre class="err">' + esc(res.error) + '</pre>'+
-        '<p class="run-note">That is the real exception the handler threw, not a substitute for one.</p></div>';
-      logLine('<span class="e">✕</span> ' + esc(method + " " + url) + ' → threw: ' + esc(res.error));
-      return;
-    }
-    var cls = res.status >= 500 ? "c5" : res.status >= 400 ? "c4" : res.status >= 300 ? "c3" : "c2";
-    host.innerHTML = '<div class="run-res"><div class="rh"><span class="code ' + cls + '">' + res.status + '</span>'+
-      '<span class="u">' + esc(method + " " + url) + '</span><span class="ms">' + ms + ' ms</span></div>'+
-      '<div class="hh">' + (Object.keys(res.headers).length
-        ? Object.keys(res.headers).map(function(k){ return esc(k) + ": " + esc(res.headers[k]); }).join("<br>")
-        : "no headers set") + '</div>'+
-      '<pre>' + esc(res.body == null ? (res.done ? "" : "(the handler never called res.send/json/end — Express would hang here)") : res.body) + '</pre></div>';
-    logLine('<span class="p">›</span> ' + esc(method + " " + url) + ' → ' + res.status + ' in ' + ms + ' ms');
-  }
-  /* runtime errors from inside the sandbox, mapped back to a real file:line */
-  function onPreviewMsg(e){
-    if(!document.body.contains(body)){ window.removeEventListener("message", onPreviewMsg); return; }
-    var d = e.data;
-    if(!d || d.__mvPreview !== 1) return;
-    if(!S.frame || e.source !== S.frame.contentWindow) return;
-    if(d.kind === "ready") return;
-    var where = d.line ? pvMapLine(S.pvMap || [], d.line) : "";
-    var mark = d.kind === "error" ? '<span class="e">✕</span> ' : d.kind === "warn" ? '<span class="w">!</span> ' : '<span class="p">·</span> ';
-    logLine(mark + esc(d.msg) + (where ? ' <span style="opacity:.6">' + esc(where) + '</span>' : ""));
-    if(d.kind === "error"){ S.errCount = (S.errCount || 0) + 1; paintSegBadge(); }
-  }
-  window.addEventListener("message", onPreviewMsg);
-
-  function drawBottom(){
-    botEl.classList.toggle("collapsed", !S.botOpen);
-    $$("[data-bt]", botEl).forEach(function(b){
-      b.setAttribute("aria-pressed", String(b.getAttribute("data-bt") === S.bottom));
-    });
-    paintSegBadge();
-    var devHost = body.querySelector("[data-devbtns]");
-    devHost.innerHTML = S.bottom === "preview"
-      ? '<span class="pvinfo" data-pvinfo></span>' + ["desktop","phone","android"].map(function(d){
-          return '<button class="btn sm" data-dev="'+d+'"'+(S.device===d?' aria-current="true"':'')+'>'+
-            (d === "desktop" ? "Desktop" : d === "phone" ? "iPhone" : "Android")+'</button>'; }).join("")
-      : "";
-    var only = body.querySelector('[data-act="pvonly"]');
-    if(only) only.style.display = S.bottom === "preview" ? "" : "none";
-    var rel = body.querySelector('[data-act="refresh"]');
-    if(rel) rel.style.display = S.bottom === "term" ? "none" : "";
-    if(!S.botOpen) return;
-    if(S.bottom === "term") return renderTerm();
-    if(S.bottom === "run")  return renderRun();
-    renderPreview();
-  }
-  function pushDocSoon(){
-    if(S.botOpen && S.bottom === "preview") setTimeout(function(){
-      if(document.body.contains(body)) pushDoc();
-    }, 30);
-  }
-  /* the assembled document, opened on its own — a real page, not a snapshot */
-  function previewOnly(){
-    var r = assemble();
-    var url = URL.createObjectURL(new Blob([r.doc], { type:"text/html" }));
-    window.open(url, "_blank", "noopener");
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 20000);
-    toast("Opened the assembled document in a new tab. " +
-      (r.inlined.length ? r.inlined.length + " local asset(s) inlined." : "No local assets to inline."), 4200);
-  }
-
-  /* ---------- import / export ---------- */
-  var IMPORT_MAX = 400 * 1024;
-  var BINARY = /\.(png|jpe?g|gif|webp|avif|ico|bmp|tiff?|pdf|zip|gz|tgz|rar|7z|mp[34]|mov|avi|mkv|wav|ogg|woff2?|ttf|otf|eot|exe|dll|so|dylib|class|jar|wasm|db|sqlite)$/i;
-  function importFiles(list){
-    var arr = Array.prototype.slice.call(list || []);
-    if(!arr.length) return;
-    var pending = arr.length, kept = [], skipped = 0, first = null;
-    arr.slice(0, 300).forEach(function(file){
-      var path = (file.webkitRelativePath || file.name).replace(/^\.\//, "");
-      if(BINARY.test(path) || file.size > IMPORT_MAX){ skipped++; if(--pending === 0) done(); return; }
-      var r = new FileReader();
-      r.onload = function(){
-        var f = addFile(path, String(r.result || ""), true);
-        f.saved = textOf(f); kept.push(path); if(!first) first = f;
-        if(--pending === 0) done();
-      };
-      r.onerror = function(){ skipped++; if(--pending === 0) done(); };
-      r.readAsText(file);
-    });
-    if(arr.length > 300) pending -= (arr.length - 300);
-    function done(){
-      drawTree();
-      if(first) openFile(first.id, true);
-      logLine('<span class="p">›</span> import — read ' + kept.length + ' file(s) locally, uploaded 0');
-      toast("Imported " + kept.length + " file(s)" + (skipped ? " · skipped " + skipped + " binary/oversize" : "") +
-        " · read in this tab, nothing uploaded", 4400);
-    }
-  }
-  function pick(dir){
-    var inp = document.createElement("input");
-    inp.type = "file"; inp.multiple = true;
-    if(dir) try{ inp.webkitdirectory = true; }catch(e){}
-    inp.addEventListener("change", function(){ importFiles(inp.files); });
-    inp.click();
-  }
-  function exportActive(){
-    var f = active(); if(!f) return toast("Nothing open to export.");
-    cxDownload(new Blob([textOf(f)], { type:"text/plain;charset=utf-8" }), cxBase(f.path));
-    logLine('<span class="p">›</span> export ' + esc(f.path));
-    toast("Downloaded " + cxBase(f.path) + " — written by this tab, not fetched.");
-  }
-  function exportZip(){
-    if(!S.files.length) return toast("Nothing to zip.");
-    var entries = S.files.map(function(f){ return { name:f.path, data:textOf(f) }; });
-    entries.push({ name:"READ-ME-first.txt",
-      data:"MagnaVERSE Console — Code export — " + new Date().toISOString() + "\n" +
-        "====================================================\n\n" +
-        S.files.length + " file(s), archived by a hand-written ZIP writer (store method,\n" +
-        "no compression) running in the browser. No server was involved.\n\n" +
-        S.files.map(function(f){ return "  " + f.path + "  (" + new Blob([textOf(f)]).size + " bytes)"; }).join("\n") + "\n" });
-    var blob = cxZip(entries);
-    cxDownload(blob, "magnaverse-code-" + new Date().toISOString().slice(0,10) + ".zip");
-    logLine('<span class="p">›</span> zip — ' + entries.length + ' entries, ' + cxBytes(blob.size) + ', built in this tab');
-    toast("Zipped " + entries.length + " files · " + cxBytes(blob.size) + " · built here, not downloaded", 4200);
-  }
-  function copyActive(){
-    var f = active(); if(!f) return toast("Nothing open to copy.");
-    var text = textOf(f);
-    function ok(){ toast("Copied " + cxBase(f.path) + " to the clipboard."); }
-    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fb);
-    else fb();
-    function fb(){
-      var ta = el("textarea"); ta.value = text; ta.style.cssText = "position:fixed;top:-2000px";
-      document.body.appendChild(ta); ta.select();
-      try{ document.execCommand("copy"); ok(); }catch(e){ toast("Copy was blocked by the browser."); }
-      ta.remove();
-    }
-  }
-  /* real drag and drop of files and folders off the user's machine */
-  var depth = 0;
-  ["dragenter","dragover"].forEach(function(ev){
-    edWrap.addEventListener(ev, function(e){ e.preventDefault(); e.stopPropagation();
-      if(ev === "dragenter") depth++; dz.classList.add("on"); });
-  });
-  ["dragleave","drop"].forEach(function(ev){
-    edWrap.addEventListener(ev, function(e){ e.preventDefault(); e.stopPropagation();
-      if(ev === "dragleave"){ depth--; if(depth > 0) return; }
-      depth = 0; dz.classList.remove("on"); });
-  });
-  edWrap.addEventListener("drop", function(e){
-    var dt = e.dataTransfer; if(!dt) return;
-    var items = dt.items, out = [], pending = 0, fired = false;
-    function finish(){ if(fired) return; fired = true; importFiles(out); }
-    function walk(entry, prefix){
-      if(!entry) return;
-      if(entry.isFile){
-        pending++;
-        entry.file(function(file){
-          try{ Object.defineProperty(file, "webkitRelativePath", { value: prefix + entry.name }); }catch(err){}
-          out.push(file);
-          if(--pending === 0) finish();
-        }, function(){ if(--pending === 0) finish(); });
-      } else if(entry.isDirectory){
-        pending++;
-        entry.createReader().readEntries(function(list){
-          list.slice(0, 80).forEach(function(en){ walk(en, prefix + entry.name + "/"); });
-          if(--pending === 0) finish();
-        }, function(){ if(--pending === 0) finish(); });
-      }
-    }
-    var got = false;
-    if(items && items.length)
-      for(var i = 0; i < items.length; i++){
-        var en = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
-        if(en){ got = true; walk(en, ""); }
-      }
-    if(!got) importFiles(dt.files);
-    else if(pending === 0) finish();
-  });
-
-  /* ---------- the assistant ---------- */
-  function setMode(m){
-    S.mode = m;
-    $$("[data-md]", body).forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-md") === m)); });
-    cin.placeholder = m === "agent"
-      ? "Describe a change — I will plan it and show you diffs…"
-      : "Ask about this file — read-only, nothing gets written…";
-  }
-  function chatCtx(){
-    var af = active();
-    var f = S.ctx.dropFile ? null : snap(af), sel = null;
-    if(!S.ctx.dropSel && w.__ed && af && af.model){
-      var s = w.__ed.getSelection();
-      if(s && !s.isEmpty())
-        sel = { from:s.startLineNumber, to:s.endLineNumber, text:af.model.getValueInRange(s), range:s };
-    }
-    return { file:f, sel:sel, files:S.files.map(snap), find:findFile,
-             extra:S.ctx.extra.map(byId).filter(Boolean).map(snap) };
-  }
-  function drawContext(){
-    var af = active();
-    if(af && S.ctx.last !== af.id){ S.ctx.last = af.id; S.ctx.dropFile = false; S.ctx.dropSel = false; }
-    var c = chatCtx(), out = '<span class="lbl">Context</span>';
-    if(c.file) out += '<span class="ide-chip">'+ico("i-file","xs")+'<span class="nm">'+esc(cxBase(c.file.path))+
-      '</span><button class="x" data-cx="file" aria-label="Remove from context">'+ico("i-x","xs")+'</button></span>';
-    if(c.sel) out += '<span class="ide-chip sel">'+ico("i-code","xs")+'<span class="nm">lines '+c.sel.from+'–'+c.sel.to+
-      '</span><button class="x" data-cx="sel" aria-label="Remove from context">'+ico("i-x","xs")+'</button></span>';
-    c.extra.forEach(function(f){
-      out += '<span class="ide-chip">'+ico("i-file","xs")+'<span class="nm">'+esc(cxBase(f.path))+
-        '</span><button class="x" data-cx="x:'+f.id+'" aria-label="Remove">'+ico("i-x","xs")+'</button></span>';
-    });
-    if(!c.file && !c.sel && !c.extra.length)
-      out += '<span class="ide-chip" style="opacity:.7"><span class="nm">nothing attached</span></span>';
-    if(S.files.length > 1)
-      out += '<button class="ide-chip add" data-cx="add">'+ico("i-plus","xs")+'<span class="nm">Add file</span></button>';
-    ctxEl.innerHTML = out;
-  }
-  function drawPrompts(){
-    promptEl.innerHTML = CX_INTENTS.filter(function(i){ return i.chip; }).map(function(i){
-      return '<button class="ide-pchip'+(i.kind === "agent" ? " ag" : "")+'" data-chip="'+i.id+'" title="'+
-        (i.kind === "agent" ? "Agent — proposes a diff" : "Ask — read-only")+'">'+esc(i.chip)+'</button>';
-    }).join("");
-  }
-  function scrollThread(){ threadEl.scrollTop = threadEl.scrollHeight; }
-  function pushMe(text){
-    var n = el("div","ide-msg me");
-    n.innerHTML = '<div class="who">You <span class="tag'+(S.mode === "agent" ? " agent" : "")+'">'+S.mode+'</span></div>'+
-      '<div class="bub">'+esc(text)+'</div>';
-    threadEl.appendChild(n); scrollThread();
-  }
-  /* the Magna mark IS the thinking indicator, with honest status text */
-  function think(list, cb){
-    var n = el("div","ide-msg");
-    n.innerHTML = '<div class="ide-think">'+cxMark("mg-thinking",19)+'<span class="st"></span></div>';
-    threadEl.appendChild(n); scrollThread();
-    var st = n.querySelector(".st"), i = 0;
-    list = list && list.length ? list : ["Thinking…"];
-    st.textContent = list[0];
-    var iv = setInterval(function(){ i++; if(i < list.length){ st.textContent = list[i]; scrollThread(); } }, 400);
-    setTimeout(function(){
-      clearInterval(iv); n.remove();
-      if(document.body.contains(body)) cb();
-    }, Math.max(850, list.length * 400 + 200));
-  }
-  function blockHTML(b, group){
-    if(b.t === "p")    return "<p>" + b.html + "</p>";
-    if(b.t === "list") return "<ul>" + b.items.map(function(x){ return "<li>"+x+"</li>"; }).join("") + "</ul>";
-    if(b.t === "code") return '<div class="acode"><div class="hd">'+esc(b.lang||"text")+'</div><pre dir="ltr">'+
-      esc(b.text)+'</pre></div>';
-    if(b.t === "table") return '<div class="ide-tblwrap"><table class="ide-tbl"><thead><tr>'+
-      b.head.map(function(h){ return "<th>"+esc(h)+"</th>"; }).join("")+'</tr></thead><tbody>'+
-      b.rows.map(function(r){ return "<tr>"+r.map(function(c){ return "<td>"+esc(c)+"</td>"; }).join("")+"</tr>"; }).join("")+
-      '</tbody></table></div>';
-    if(b.t === "finding") return '<div class="ide-find"><span class="sev '+esc(b.sev)+'">'+esc(b.sev)+'</span>'+
-      '<span class="mid">'+b.msg+'</span>'+(b.line ? '<span class="ln">L'+b.line+'</span>' : "")+'</div>';
-    if(b.t === "plan") return '<div class="ide-plan"><h6>Plan · '+b.steps.length+' step'+(b.steps.length===1?"":"s")+
-      '</h6><ol>'+b.steps.map(function(s){ return "<li>"+s+"</li>"; }).join("")+'</ol></div>';
-    if(b.t === "diff"){
-      var f = byPath(b.path), key = "d" + (++S.pendN);
-      S.pend[key] = { path:b.path, before:f ? textOf(f) : "", after:b.next, note:b.note,
-                      state:"open", group:group, isNew:!f };
-      return diffCard(key);
-    }
-    if(b.t === "acceptAll") return '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">'+
-      '<button class="btn sm ok" data-all="'+group+'">'+ico("i-check","xs")+'Accept all</button>'+
-      '<button class="btn sm" data-allno="'+group+'">Reject all</button></div>';
-    return "";
-  }
-  function diffCard(key){
-    var p = S.pend[key], st = cxDiffStat(cxDiffRows(p.before, p.after));
-    return '<div class="ide-diff" data-card="'+key+'">'+
-      '<div class="dh">'+ico(p.isNew ? "i-plus" : "i-code","xs")+
-        '<span class="pth">'+esc(p.path)+(p.isNew ? " · new file" : "")+'</span>'+
-        '<span class="stat"><span class="a">+'+st.add+'</span> <span class="r">−'+st.del+'</span></span></div>'+
-      (p.note ? '<div class="note">'+esc(p.note)+'</div>' : "")+
-      cxUnified(p.before, p.after)+
-      '<div class="acts">'+
-        '<button class="btn sm ok" data-acc="'+key+'">'+ico("i-check","xs")+'Accept</button>'+
-        '<button class="btn sm no" data-rej="'+key+'">Reject</button>'+
-        '<span class="sp"></span>'+
-        '<button class="btn sm" data-openp="'+key+'">Open file</button>'+
-      '</div></div>';
-  }
-  function settle(key, ok){
-    var p = S.pend[key], node = body.querySelector('[data-card="'+key+'"]');
-    if(!node) return;
-    var acts = node.querySelector(".acts");
-    if(acts) acts.innerHTML = ok
-      ? '<span class="verdict ok">✓ applied to '+esc(cxBase(p.path))+'</span>'
-      : '<span class="verdict no">✕ rejected — '+esc(cxBase(p.path))+' untouched</span>';
-    node.classList.add("settled");
-  }
-  function applyPending(key){
-    var p = S.pend[key];
-    var f = byPath(p.path);
-    if(!f){ f = addFile(p.path, "", true); if(window.monaco) ensureModel(f); drawTree(); }
-    setText(f, p.after, "assist");
-    p.state = "accepted";
-    pushDocSoon();
-    settle(key, true);
-    logLine('<span class="p">›</span> assist — wrote ' + esc(p.path));
-    if(byPath(p.path) && S.open.indexOf(f.id) < 0) openFile(f.id, false);
-    drawBottom();
-  }
-  function pushAI(res, mode){
-    var group = "g" + (++S.groupN);
-    var n = el("div","ide-msg");
-    n.innerHTML = '<div class="who">'+cxMark("",15)+'Assist <span class="tag'+(mode === "agent" ? " agent" : "")+'">'+
-      (mode || "ask")+'</span></div><div class="body">'+
-      res.blocks.map(function(b){ return blockHTML(b, group); }).join("")+'</div>';
-    threadEl.appendChild(n); scrollThread();
-  }
-  function send(text){
-    cin.value = ""; grow();
-    pushMe(text);
-    var it = cxPick(text, S.mode);
-    if(it && it.kind === "agent" && S.mode === "ask"){
-      return think(["Matching intents…","That one writes…"], function(){
-        pushAI({ blocks:[
-          { t:"p", html:"<b>“"+esc(it.chip)+"”</b> is a write, and you are in <b>Ask</b> — which is read-only "+
-            "on purpose, so a question can never quietly change a file." },
-          { t:"p", html:'<button class="btn sm" data-goagent="'+it.id+'">'+ico("i-spark","xs")+
-            'Switch to Agent and run it</button>' }
-        ]}, "ask");
-      });
-    }
-    var ctx = chatCtx(), res = null;
-    try{ res = it ? it.run(text, ctx) : null; }catch(e){ res = null; }
-    if(!res) res = cxFallback(text, ctx);
-    var mode = S.mode;
-    think(res.status, function(){ pushAI(res, mode); });
-  }
-  function grow(){
-    cin.style.height = "auto";
-    cin.style.height = Math.min(120, cin.scrollHeight) + "px";
-    body.querySelector('[data-act="send"]').disabled = !cin.value.trim();
-  }
-  cin.addEventListener("input", grow);
-  cin.addEventListener("keydown", function(e){
-    if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); if(cin.value.trim()) send(cin.value.trim()); }
-  });
-  function greet(){
-    pushAI({ blocks:[
-      { t:"p", html:"Two projects are open — <code>c2-status</code> and <code>exposure-calc</code>." },
-      { t:"list", items:[
-        "<b>Ask</b> reads. It answers from the bytes in your buffer and never writes.",
-        "<b>Agent</b> proposes. Every change arrives as a diff you accept or reject, one file at a time.",
-        "<b>⌘K</b> on a selection rewrites just that range, diff first."
-      ]},
-      { t:"p", html:"Accepting a diff writes to the model, so the editor <i>and</i> the live preview below "+
-        "update in front of you. Start with a chip — each produces a different, real answer against these files." }
-    ]}, "ask");
-  }
-
-  /* ---------- inline ⌘K ---------- */
-  function openInline(){
-    var f = active();
-    if(!f) return toast("Open a file first.");
-    if(!w.__ed) return toast("Inline edit needs the vendored Monaco, which did not load.");
-    var s = w.__ed.getSelection();
-    if(!s || s.isEmpty()){
-      var ln = w.__ed.getPosition().lineNumber;
-      s = new window.monaco.Range(ln, 1, ln, f.model.getLineMaxColumn(ln));
-      w.__ed.setSelection(s);
-    }
-    S.inline = { on:true, dispose:null, variant:0, path:f.path, range:s,
-                 from:s.startLineNumber, to:s.endLineNumber, before:f.model.getValueInRange(s) };
-    body.querySelector("[data-inrange]").textContent = "lines " + s.startLineNumber + "–" + s.endLineNumber +
-      " · " + cxBase(f.path);
-    var out = body.querySelector("[data-inout]"), em = body.querySelector("[data-inempty]");
-    out.hidden = true; out.innerHTML = ""; em.hidden = false;
-    em.innerHTML = "Rewrites only the selected range, and shows the diff before anything moves. "+
-      "<b>Escape</b> closes without touching the buffer."+
-      '<div class="exs">'+CX_INLINE_EX.map(function(x){
-        return '<button class="ide-pchip" data-inex="'+esc(x)+'">'+esc(x)+'</button>'; }).join("")+'</div>';
-    inlineEl.classList.add("on");
-    var inp = body.querySelector("[data-inin]");
-    inp.value = ""; setTimeout(function(){ inp.focus(); }, 30);
-  }
-  function closeInline(){
-    if(S.inline.dispose){ S.inline.dispose(); S.inline.dispose = null; }
-    S.inline.on = false;
-    inlineEl.classList.remove("on");
-    body.querySelector("[data-inout]").innerHTML = "";
-    if(w.__ed) w.__ed.focus();
-  }
-  function inlineGen(isRetry){
-    var instr = body.querySelector("[data-inin]").value.trim();
-    if(!instr) return toast("Describe the change first.");
-    if(!isRetry){ S.inline.variant = 0; S.inline.prevNext = null; }
-    S.inline.instruction = instr;
-    var out = body.querySelector("[data-inout]");
-    body.querySelector("[data-inempty]").hidden = true;
-    out.hidden = false;
-    out.innerHTML = '<div class="ide-think" style="padding:8px 0">'+cxMark("mg-thinking",19)+
-      '<span class="st">Reading lines '+S.inline.from+'–'+S.inline.to+'…</span></div>';
-    setTimeout(function(){
-      if(!S.inline.on || !document.body.contains(body)) return;
-      var r = cxInline(instr, S.inline.before, S.inline.path, S.inline.variant);
-      S.inline.after = r.next; S.inline.note = r.note;
-      renderInline(r);
-    }, 620);
-  }
-  function renderInline(r){
-    var out = body.querySelector("[data-inout]");
-    var st = cxDiffStat(cxDiffRows(S.inline.before, r.next)), same = r.next === S.inline.before;
-    /* Retry cycles a variant, but not every transform has two forms. Saying
-       "variant 2" over identical bytes would imply sampling that is not
-       happening — there is no model here to sample from. */
-    var repeat = S.inline.variant > 0 && S.inline.prevNext === r.next;
-    S.inline.prevNext = r.next;
-    var vlabel = S.inline.variant
-      ? " · variant " + (S.inline.variant + 1) + (repeat ? " — identical bytes: this transform has one form, and nothing here samples" : "")
-      : "";
-    out.innerHTML =
-      '<div class="ide-diff">'+
-        '<div class="dh">'+ico("i-code","xs")+'<span class="pth">'+esc(S.inline.path)+' · lines '+
-          S.inline.from+'–'+S.inline.to+'</span>'+
-          '<span class="stat"><span class="a">+'+st.add+'</span> <span class="r">−'+st.del+'</span></span></div>'+
-        '<div class="note">'+esc(r.note)+esc(vlabel)+'</div>'+
-        '<div class="ide-mdiff" data-mdiff></div>'+
-        '<div class="acts">'+
-          '<button class="btn sm ok" data-act="inacc"'+(same ? " disabled" : "")+'>'+ico("i-check","xs")+'Accept</button>'+
-          '<button class="btn sm no" data-act="inrej">Reject</button>'+
-          '<button class="btn sm" data-act="inret">'+ico("i-reload","xs")+'Retry</button>'+
-          '<span class="sp"></span><span class="verdict no" data-mkind></span>'+
-        '</div></div>';
-    var node = body.querySelector("[data-mdiff]");
-    if(S.inline.dispose){ S.inline.dispose(); S.inline.dispose = null; }
-    monacoDiff(node, S.inline.before, r.next, langFor(S.inline.path),
-      function(){ node.classList.remove("ide-mdiff");
-                  node.innerHTML = cxSide(S.inline.before, r.next);
-                  body.querySelector("[data-mkind]").textContent = "hand-built diff"; },
-      function(){ body.querySelector("[data-mkind]").textContent = "Monaco diff editor"; });
-  }
-  /* Monaco computes diffs in the editor worker; the vendored bundle carries the
-     simple worker inside workerMain.js so this normally works. If the worker
-     never answers, fall back to the hand-built side-by-side rather than
-     leaving an empty box. */
-  function monacoDiff(node, before, after, lang, onFail, onOK){
-    if(!window.monaco || !window.monaco.editor.createDiffEditor) return onFail();
-    var mo, mn, de;
-    try{
-      mo = window.monaco.editor.createModel(before, lang);
-      mn = window.monaco.editor.createModel(after, lang);
-      de = window.monaco.editor.createDiffEditor(node, {
-        readOnly:true, automaticLayout:true, renderSideBySide:true, enableSplitViewResizing:false,
-        theme:isLightTheme() ? "magna-light" : "magna-dark", fontSize:11.5, lineHeight:18,
-        minimap:{ enabled:false }, scrollBeyondLastLine:false, renderOverviewRuler:false,
-        lineNumbersMinChars:3, glyphMargin:false, folding:false,
-        scrollbar:{ verticalScrollbarSize:8, horizontalScrollbarSize:8 }
-      });
-      de.setModel({ original:mo, modified:mn });
-    }catch(e){
-      try{ if(de) de.dispose(); if(mo) mo.dispose(); if(mn) mn.dispose(); }catch(e2){}
-      return onFail();
-    }
-    S.inline.dispose = function(){ try{ de.dispose(); mo.dispose(); mn.dispose(); }catch(e){} };
-    var t0 = Date.now();
-    var iv = setInterval(function(){
-      if(!document.body.contains(body)){ clearInterval(iv); return; }
-      var ch = null;
-      try{ ch = de.getLineChanges(); }catch(e){}
-      if((ch && ch.length) || before === after){ clearInterval(iv); onOK(); return; }
-      if(Date.now() - t0 > 1400){
-        clearInterval(iv);
-        if(S.inline.dispose){ S.inline.dispose(); S.inline.dispose = null; }
-        onFail();
-      }
-    }, 180);
-  }
-  function inlineAccept(){
-    var I = S.inline;
-    if(!I.after || I.after === I.before) return toast("Nothing to apply.");
-    var st = cxDiffStat(cxDiffRows(I.before, I.after));
-    requestApproval(w, {
-      title: "Apply the inline edit to " + cxBase(I.path) + "?",
-      detail: "<p style='margin:0'>Replaces lines <code>"+I.from+"–"+I.to+"</code> — <code>+"+st.add+
-        " −"+st.del+"</code>. It goes into the editor's undo stack, so <code>⌘Z</code> takes it back.</p>",
-      confirm: "Apply",
-      okToast: "Applied to " + cxBase(I.path) + ".",
-      onApprove: function(){
-        var f = byPath(I.path);
-        if(w.__ed && f && f.model && f.id === S.active){
-          w.__ed.executeEdits("assist.inline", [{ range:I.range, text:I.after, forceMoveMarkers:true }]);
-          w.__ed.pushUndoStop();
-        } else if(f) setText(f, textOf(f).split(I.before).join(I.after));
-        logLine('<span class="p">›</span> assist — inline edit on ' + esc(I.path) + ' lines ' + I.from + '–' + I.to);
-        closeInline(); drawTabs(); drawTree(); drawStatus(); drawBottom();
-        pushAI({ blocks:[{ t:"p", html:"Applied the inline edit to <code>"+esc(I.path)+"</code>, lines "+
-          I.from+"–"+I.to+". <code>"+esc(I.instruction)+"</code>" }] }, S.mode);
-      }
-    });
-  }
-
-  /* ---------- panels: the rails become sheets in a narrow window ---------- */
-  function fitPanels(){
-    var wd = ide.clientWidth || 1000;
-    ide.classList.toggle("w-narrow", wd < 700);
-    ide.classList.toggle("w-mid", wd >= 700 && wd < 980);
-    if(wd < 700){ if(S.autoRail !== "narrow"){ S.autoRail = "narrow"; S.chatOn = false; S.treeOn = false; } }
-    else if(wd < 980){ if(S.autoRail !== "mid"){ S.autoRail = "mid"; S.chatOn = false; S.treeOn = true; } }
-    else if(S.autoRail !== "wide"){ S.autoRail = "wide"; S.chatOn = true; S.treeOn = true; }
-    ide.classList.toggle("chat-on", S.chatOn);
-    ide.classList.toggle("tree-on", S.treeOn);
-    if(w.__ed) try{ w.__ed.layout(); }catch(e){}
-  }
-  function setPanel(k, on){
-    if(k === "chat") S.chatOn = on; else S.treeOn = on;
-    ide.classList.toggle("chat-on", S.chatOn);
-    ide.classList.toggle("tree-on", S.treeOn);
-    if(w.__ed) setTimeout(function(){ try{ w.__ed.layout(); }catch(e){} }, 40);
-  }
-  /* The rails follow the WINDOW's width, not the screen's — this window is
-     resizable, so a viewport media query would be measuring the wrong box.
-     ResizeObserver is the right tool but it only delivers while the tab is
-     rendering, so a drag-resize and a viewport change are wired as well; all
-     three funnel through one debounced call. */
-  var fitT = null;
-  function fitSoon(){
-    if(!document.body.contains(body)){
-      window.removeEventListener("resize", fitSoon);
-      document.removeEventListener("pointerup", fitSoon);
-      return;
-    }
-    clearTimeout(fitT);
-    fitT = setTimeout(fitPanels, 60);
-  }
-  if(window.ResizeObserver){
-    var ro = new ResizeObserver(function(){ if(document.body.contains(body)) fitPanels(); else ro.disconnect(); });
-    ro.observe(ide);
-  }
-  window.addEventListener("resize", fitSoon);
-  document.addEventListener("pointerup", fitSoon);
-
-  /* ---------- one delegated handler for the whole window ---------- */
-  body.addEventListener("click", function(e){
-    var t;
-    if((t = e.target.closest("[data-openf]"))){
-      openFile(t.getAttribute("data-openf"), true);
-      if(ide.classList.contains("w-narrow")) setPanel("tree", false);
-      return;
-    }
-    if((t = e.target.closest("[data-rmf]"))){
-      e.stopPropagation();
-      var rf = byId(t.getAttribute("data-rmf")); if(!rf) return;
-      return requestApproval(w, {
-        title:"Delete " + cxBase(rf.path) + "?",
-        detail:"<p style='margin:0'>Removes <code>"+esc(rf.path)+"</code> from this workspace. It only ever "+
-               "existed in this browser tab, so there is nothing to recover it from.</p>",
-        confirm:"Delete", okToast:"Deleted " + cxBase(rf.path) + ".",
-        onApprove:function(){
-          closeTab(rf.id);
-          if(rf.model) try{ rf.model.dispose(); }catch(err){}
-          S.files = S.files.filter(function(x){ return x.id !== rf.id; });
-          drawTree(); drawTabs(); drawContext(); showFile(S.active, false);
-        }
-      });
-    }
-    if((t = e.target.closest("[data-xtab]"))){ e.stopPropagation(); return closeTab(t.getAttribute("data-xtab")); }
-    if((t = e.target.closest("[data-tab]")))  return showFile(t.getAttribute("data-tab"), true);
-    if((t = e.target.closest("[data-fold]"))){ var p = t.getAttribute("data-fold"); S.fold[p] = !S.fold[p]; return drawTree(); }
-    if((t = e.target.closest("[data-bt]"))){ S.bottom = t.getAttribute("data-bt"); S.botOpen = true; return drawBottom(); }
-    if((t = e.target.closest("[data-dev]"))){ S.device = t.getAttribute("data-dev"); return drawBottom(); }
-    if((t = e.target.closest("[data-route]"))){
-      var rt = S.run && S.run.routes[+t.getAttribute("data-route")];
-      if(!rt) return;
-      /* fill :params with something plausible so one click is a real request */
-      var url = rt.path.replace(/:(\w+)/g, function(_, n){ return /day/i.test(n) ? "45" : "1"; });
-      var ui = body.querySelector("[data-runurl]"), mi = body.querySelector("[data-runmethod]");
-      ui.value = url; mi.value = rt.method; S.runURL = url;
-      var bd = body.querySelector("[data-runbody]");
-      if(rt.method !== "GET" && !bd.value.trim()) bd.value = '{"name":"C3","value":12500000}';
-      return runSend(rt.method, url, bd.value.trim());
-    }
-    if((t = e.target.closest("[data-md]")))  return setMode(t.getAttribute("data-md"));
-    if((t = e.target.closest("[data-chip]"))){
-      var it = CX_INTENTS.filter(function(i){ return i.id === t.getAttribute("data-chip"); })[0];
-      if(!it) return;
-      if(it.kind !== S.mode) setMode(it.kind);
-      return send(it.chip);
-    }
-    if((t = e.target.closest("[data-goagent]"))){
-      var ia = CX_INTENTS.filter(function(i){ return i.id === t.getAttribute("data-goagent"); })[0];
-      if(!ia) return;
-      setMode("agent"); return send(ia.chip);
-    }
-    if((t = e.target.closest("[data-cx]"))){
-      var k = t.getAttribute("data-cx");
-      if(k === "file") S.ctx.dropFile = true;
-      else if(k === "sel") S.ctx.dropSel = true;
-      else if(k.indexOf("x:") === 0) S.ctx.extra = S.ctx.extra.filter(function(id){ return id !== k.slice(2); });
-      else if(k === "add") return pickContextFile();
-      return drawContext();
-    }
-    if((t = e.target.closest("[data-acc]"))){
-      var key = t.getAttribute("data-acc"), pd = S.pend[key];
-      if(!pd || pd.state !== "open") return;
-      var s1 = cxDiffStat(cxDiffRows(pd.before, pd.after));
-      return requestApproval(w, {
-        title:(pd.isNew ? "Create " : "Write to ") + pd.path + "?",
-        detail:"<p style='margin:0'>"+(pd.isNew ? "A new file in this workspace" : "Replaces the buffer")+
-          " — <code>+"+s1.add+" −"+s1.del+"</code> lines. It lands in the editor's undo stack, so <code>⌘Z</code> "+
-          "reverses it, and the live preview re-renders straight after.</p>",
-        confirm:"Apply", okToast:"Applied to " + cxBase(pd.path) + ".",
-        onApprove:function(){ applyPending(key); }
-      });
-    }
-    if((t = e.target.closest("[data-rej]"))){
-      var k2 = t.getAttribute("data-rej"), p2 = S.pend[k2];
-      if(!p2 || p2.state !== "open") return;
-      p2.state = "rejected"; settle(k2, false);
-      return toast("Rejected. " + cxBase(p2.path) + " was not modified.");
-    }
-    if((t = e.target.closest("[data-openp]"))){
-      var p3 = S.pend[t.getAttribute("data-openp")], f3 = p3 && byPath(p3.path);
-      if(f3) return openFile(f3.id, true);
-      return toast("That file does not exist yet — accept the diff to create it.");
-    }
-    if((t = e.target.closest("[data-all]"))){
-      var g = t.getAttribute("data-all");
-      var keys = Object.keys(S.pend).filter(function(x){ return S.pend[x].group === g && S.pend[x].state === "open"; });
-      if(!keys.length) return toast("Nothing left to accept in that plan.");
-      var add = 0, del = 0;
-      keys.forEach(function(x){ var s = cxDiffStat(cxDiffRows(S.pend[x].before, S.pend[x].after)); add += s.add; del += s.del; });
-      return requestApproval(w, {
-        title:"Write to " + keys.length + " file" + (keys.length === 1 ? "" : "s") + "?",
-        detail:"<p style='margin:0 0 4px'>"+keys.map(function(x){ return "<code>"+esc(S.pend[x].path)+"</code>"; }).join(", ")+
-          "</p><p style='margin:0'><code>+"+add+" −"+del+"</code> lines across "+keys.length+
-          " file(s). Every one goes into the undo stack.</p>",
-        confirm:"Apply all", okToast:"Applied " + keys.length + " file changes.",
-        onApprove:function(){ keys.forEach(applyPending); }
-      });
-    }
-    if((t = e.target.closest("[data-allno]"))){
-      var g2 = t.getAttribute("data-allno"), n2 = 0;
-      Object.keys(S.pend).forEach(function(x){
-        if(S.pend[x].group !== g2 || S.pend[x].state !== "open") return;
-        S.pend[x].state = "rejected"; settle(x, false); n2++;
-      });
-      return toast("Rejected " + n2 + " change(s). No file was modified.");
-    }
-    if((t = e.target.closest("[data-inex]"))){
-      body.querySelector("[data-inin]").value = t.getAttribute("data-inex");
-      return inlineGen();
-    }
-    if((t = e.target.closest("[data-repo]"))) return showRepos(t.getAttribute("data-repo"));
-    if((t = e.target.closest("[data-clone]"))){
-      var nm = t.getAttribute("data-clone");
-      return requestApproval(w, {
-        title:"Clone " + nm + " into this workspace?",
-        detail:"<p style='margin:0'>Would write to the workspace volume in Riyadh DC-1. Nothing leaves the "+
-               "network — and in this prototype nothing is actually fetched either.</p>",
-        confirm:"Clone", okToast:"Cloned (simulated). Nothing was written.",
-        onApprove:function(){ logLine('<span class="w">›</span> clone ' + esc(nm) + ' — simulated, no token in this prototype'); }
-      });
-    }
-    var a = e.target.closest("[data-act]"); if(!a) return;
-    var act = a.getAttribute("data-act");
-    if(act === "import")      pick(false);
-    else if(act === "importdir") pick(true);
-    else if(act === "exportfile") exportActive();
-    else if(act === "zip")    exportZip();
-    else if(act === "copy")   copyActive();
-    else if(act === "inline") openInline();
-    else if(act === "ingo")   inlineGen();
-    else if(act === "inacc")  inlineAccept();
-    else if(act === "inrej"){ closeInline(); toast("Rejected. The buffer was not touched."); }
-    else if(act === "inret"){ S.inline.variant++; inlineGen(true); }
-    else if(act === "inclose") closeInline();
-    else if(act === "newtab"){ window.open("app-code.html", "_blank", "noopener"); toast("Opened the editor in a new browser tab."); }
-    else if(act === "tree")   setPanel("tree", !S.treeOn);
-    else if(act === "chat")   setPanel("chat", !S.chatOn);
-    else if(act === "closechat") setPanel("chat", false);
-    else if(act === "closetree") setPanel("tree", false);
-    else if(act === "botcollapse"){ S.botOpen = !S.botOpen; drawBottom();
-      a.innerHTML = ico(S.botOpen ? "i-chev-d" : "i-chev-r", "xs"); if(w.__ed) setTimeout(function(){ try{ w.__ed.layout(); }catch(err){} }, 40); }
-    else if(act === "refresh"){
-      botStg.removeAttribute("data-sig"); drawBottom();
-      toast(S.bottom === "run" ? "Re-evaluated the server file." : "Re-rendered from the current buffer.");
-    }
-    else if(act === "pvonly")    previewOnly();
-    else if(act === "runstatic"){ S.bottom = "preview"; S.botOpen = true; botStg.removeAttribute("data-sig"); drawBottom();
-                                  toast("Running it — the Preview tab is the running page."); }
-    else if(act === "runreload"){ renderRun(); toast("Re-evaluated the file."); }
-    else if(act === "runsend"){
-      var u = body.querySelector("[data-runurl]"), mSel = body.querySelector("[data-runmethod]");
-      S.runURL = u.value.trim() || "/";
-      runSend(mSel.value, S.runURL, body.querySelector("[data-runbody]").value.trim());
-    }
-    else if(act === "goto"){ if(w.__ed){ w.__ed.focus(); try{ w.__ed.getAction("editor.action.gotoLine").run(); }catch(err){} } }
-    else if(act === "new")    newFile();
-    else if(act === "send"){ if(cin.value.trim()) send(cin.value.trim()); }
-  });
-  body.querySelector("[data-scrim]").addEventListener("click", function(){
-    if(ide.classList.contains("w-narrow")) setPanel("tree", false);
-    setPanel("chat", false);
-  });
-  body.querySelector("[data-inin]").addEventListener("keydown", function(e){
-    if(e.key === "Enter"){ e.preventDefault(); inlineGen(); }
-  });
-  body.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && S.inline.on){ e.stopPropagation(); closeInline(); return; }
-    var mod = e.metaKey || e.ctrlKey;
-    if(mod && e.key.toLowerCase() === "k"){ e.preventDefault(); e.stopPropagation(); openInline(); }
-  });
-  function newFile(){
-    var name = window.prompt("New file — path inside this workspace", "scratch/untitled.js");
-    if(!name) return;
-    name = name.trim().replace(/^\/+/, "");
-    if(!name) return;
-    var ex = byPath(name);
-    if(ex) return openFile(ex.id, true);
-    var f = addFile(name, "", true);
-    f.saved = " ";
-    drawTree(); openFile(f.id, true);
-    logLine('<span class="p">›</span> touch ' + esc(name));
-  }
-  function pickContextFile(){
-    var names = S.files.map(function(f){ return f.path; });
-    var pickd = window.prompt("Attach a file to the assistant's context:\n\n" + names.join("\n"), names[0] || "");
-    if(!pickd) return;
-    var f = byPath(pickd.trim());
-    if(!f) return toast("No file at that path.");
-    if(S.ctx.extra.indexOf(f.id) < 0) S.ctx.extra.push(f.id);
-    drawContext(); toast(cxBase(f.path) + " added to the assistant's context.");
-  }
-  function showRepos(which){
-    var repos = which === "github"
-      ? [{n:"magna/ryd-m3-dashboards", b:"main · 3 open PRs"},{n:"magna/exposure-model", b:"main · clean"},
-         {n:"magna/console-prototypes", b:"feat/app-7 · 1 ahead"}]
-      : [{n:"delivery/p6-sync", b:"main · self-managed"},{n:"delivery/sap-connectors", b:"main · protected"}];
-    S.bottom = "term"; S.botOpen = true; drawBottom();
-    botStg.innerHTML = '<div style="padding:12px">'+
-      '<h5 style="margin:0 0 8px;font-size:12.5px">'+(which === "github" ? "GitHub" : "GitLab")+'</h5>'+
-      repos.map(function(r){
-        return '<div class="repo"><span class="lead" style="background:'+(which==="github"?"#24292F":"#E24329")+'">'+
-          ico("i-git","sm")+'</span><div class="mid"><div class="nm">'+esc(r.n)+'</div>'+
-          '<div class="br">'+esc(r.b)+'</div></div>'+
-          '<button class="btn sm" data-clone="'+esc(r.n)+'">Clone</button></div>';
-      }).join("")+
-      '<p style="font-size:11.5px;color:var(--tx-3);line-height:1.6;margin:12px 0 0">'+
-      'This prototype has no backend, so there is no OAuth token and no real clone. The repository list is '+
-      'dummy data — the linking flow shows the shape of the integration, not a live connection.</p></div>';
-  }
-
-  /* ---------- boot ---------- */
-  setMode("ask");
-  drawPrompts();
-  drawTree();
-  fitPanels();
-  var first = byPath("c2-status/index.html") || S.files[0];
-  if(first) openFile(first.id, false);
-  else { drawTabs(); drawBottom(); drawStatus(); }
-  drawContext();
-  greet();
-};
 
 /* ---------------------------------------------------------- BROWSER */
 var INTRANET = {
@@ -12735,7 +10883,7 @@ var SET_PANES = {
     '<div class="stat-card"><div class="stat-label">Workspace</div><div class="stat-value" style="font-size:16px;-webkit-text-fill-color:var(--tx)">Magna KSA</div><div class="stat-sub">Production · Riyadh DC-1</div><div class="stat-glow"></div></div>'+
     '<div class="stat-card"><div class="stat-label">Cluster</div><div class="stat-value" style="font-size:16px;-webkit-text-fill-color:var(--tx)">8×H200</div><div class="stat-sub">magna-riyadh-dc1 · InfiniBand</div><div class="stat-glow"></div></div>'+
     '<div class="stat-card"><div class="stat-label">Seat</div><div class="stat-value" style="font-size:16px;-webkit-text-fill-color:var(--tx)">Delivery</div><div class="stat-sub">Riyadh office</div><div class="stat-glow"></div></div>'+
-    '<div class="stat-card"><div class="stat-label">Signed in as</div><div class="stat-value" style="font-size:14px;-webkit-text-fill-color:var(--cyan)">ahmad.farahat@magna.ai</div><div class="stat-sub">Owner · since Aug 2025</div><div class="stat-glow"></div></div>'+
+    '<div class="stat-card"><div class="stat-label">Signed in as</div><div class="stat-value" style="font-size:14px;-webkit-text-fill-color:var(--cyan)">'+esc(mvEmail())+'</div><div class="stat-sub">'+esc(mvWorkspace())+'</div><div class="stat-glow"></div></div>'+
     '</div>'; },
   appearance: function(){ return '<h4 class="sec">Appearance</h4>'+
     '<p class="sub">Console is dark by default because the desktop metaphor reads better against a dark ground. '+
@@ -13022,272 +11170,65 @@ MOUNT.terminal = function(body, w){
    request id, so pressing Send looked up a body and printed an invented
    `200 OK · 142 ms · 1.9 KB` for endpoints that do not exist. */
 
-/* ---------------------------------------------------------- DATABASE STUDIO */
-var DB_CONNS = [
-  { id:"d1", nm:"PostgreSQL · magna-prod", tag:"read-only", tables:[
-      "purchase_order_lines","schedule_activities","vendors","hse_incidents","variations"] },
-  { id:"d2", nm:"Redis · cache", tag:"6379", tables:["sessions","rate_limits"] },
-  { id:"d3", nm:"Qdrant · brain-vectors", tag:"1024-dim", tables:["documents","emails","decisions"] }
-];
-var DB_TABLES = {
-  purchase_order_lines:{ cols:["line","material","qty_t","received_t","promised","status"], rows:[
-    [10,"B500B 16mm",320,320,"2026-08-03","complete"],[20,"B500B 20mm",280,280,"2026-08-03","complete"],
-    [30,"B500B 25mm",240,142,"2026-08-03","partial"],[40,"B500B 32mm",180,0,"2026-08-03","awaiting"],
-    [50,"B500B 12mm",140,0,"2026-08-10","awaiting"],[60,"couplers",80,0,"2026-08-10","awaiting"]] },
-  schedule_activities:{ cols:["activity_id","name","slip_days","float_days","critical"], rows:[
-    ["C2-RB-1180","Rebar fix L2 deck",11,0,"true"],["C2-RB-1210","Rebar fix L3 deck",8,0,"true"],
-    ["C2-CN-0440","Coupler install",6,3,"false"],["C3-TN-0210","Tunnel handover",0,14,"false"]] },
-  vendors:{ cols:["vendor_id","name","category","prequal","dup_score"], rows:[
-    ["V-10442","Al-Rajhi Steel Co.","steel","A","—"],["V-18877","ALRAJHI STEEL CO","steel","—","0.97"],
-    ["V-20913","Gulf Rebar Trading","steel","B","—"],["V-11205","Najd Fabricators","steel","A","—"]] },
-  hse_incidents:{ cols:["ref","date","type","lost_time","deck"], rows:[
-    ["HSE-2026-0331","2026-08-12","fall","true","C2-L2"],["HSE-2026-0334","2026-08-14","strain","true","C2-L2"]] },
-  variations:{ cols:["ref","package","clause","assessed_sar","status"], rows:[
-    ["VN-C2-0114","C2","GC-8 8.4",null,"draft"]] },
-  sessions:{ cols:["key","ttl_s"], rows:[["sess:ahmad",3540],["sess:nouf",1220]] },
-  rate_limits:{ cols:["key","hits"], rows:[["ai:ahmad",184],["api:sap",22]] },
-  documents:{ cols:["id","label","dim","cluster"], rows:[
-    ["n2","Subcontract GC-8",1024,"commercial"],["n4","Baseline r7.xer",1024,"schedule"]] },
-  emails:{ cols:["id","from","dim"], rows:[["n7","Khalid Al-Rashid",1024],["n12","Nouf Al-Otaibi",1024]] },
-  decisions:{ cols:["id","label","dim"], rows:[["n5","Split rebar to 2 vendors",1024]] }
-};
-MOUNT.db = function(body, w){
-  w.state.conn = "d1"; w.state.tbl = "purchase_order_lines"; w.state.tab = "table";
-  w.state.sql = "select line, material, qty_t, received_t\nfrom purchase_order_lines\nwhere status <> 'complete';";
-  body.innerHTML = '<div class="cd"><div class="side" data-dside></div>'+
-    '<div class="cd-main"><div class="tabs">'+
-      ['table','sql','schema'].map(function(t){
-        return '<button class="tab" data-dtab="'+t+'" aria-selected="'+(t==="table")+'">'+
-               (t==="sql"?"SQL":t.charAt(0).toUpperCase()+t.slice(1))+'</button>'; }).join("")+
-    '</div><div data-dbody style="flex:1;min-height:0;display:flex;flex-direction:column"></div>'+
-    '</div></div>';
-  function drawSide(){
-    body.querySelector("[data-dside]").innerHTML = DB_CONNS.map(function(c){
-      var on = c.id === w.state.conn;
-      return '<button class="side-i" data-dconn="'+c.id+'" aria-current="'+on+'">'+ico("i-db","sm")+
-        '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">'+esc(c.nm)+'</span>'+
-        '<span class="cnt">'+esc(c.tag)+'</span></button>'+
-        (on ? c.tables.map(function(t){
-          return '<button class="side-i" data-dtbl="'+t+'" aria-current="'+(t===w.state.tbl)+'" '+
-            'style="padding-left:24px;font-size:11.5px">'+ico("i-grid","sm")+esc(t)+'</button>'; }).join("") : "");
-    }).join("");
-  }
-  function grid(t){
-    var d = DB_TABLES[t]; if(!d) return '<div class="empty-msg">No such table.</div>';
-    return '<div style="flex:1;min-height:0;overflow:auto"><table style="width:100%;border-collapse:collapse;'+
-      'font-family:var(--mono);font-size:11.5px">'+
-      '<thead><tr>'+d.cols.map(function(c){
-        return '<th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--glass-line-2);'+
-          'color:var(--tx-3);font-weight:600;position:sticky;top:0;background:var(--glass-2)">'+esc(c)+'</th>'; }).join("")+
-      '</tr></thead><tbody>'+ d.rows.map(function(r){
-        return '<tr>'+r.map(function(v){
-          return '<td style="padding:7px 12px;border-bottom:1px solid var(--glass-line);color:'+
-            (v===null?"var(--tx-4)":"var(--tx-2)")+'">'+esc(v===null?"NULL":v)+'</td>'; }).join("")+'</tr>';
-      }).join("")+'</tbody></table></div>'+
-      '<div style="flex:none;padding:8px 12px;border-top:1px solid var(--glass-line);font-size:11px;'+
-      'color:var(--tx-4);font-family:var(--mono)">'+d.rows.length+' rows · read-only role</div>';
-  }
-  function draw(){
-    drawSide();
-    setWinTitle(w, "Database", w.state.tbl);
-    var host = body.querySelector("[data-dbody]");
-    if(w.state.tab === "table"){ host.innerHTML = grid(w.state.tbl); return; }
-    if(w.state.tab === "schema"){
-      var d = DB_TABLES[w.state.tbl];
-      host.innerHTML = '<div class="pane-scroll"><h4 class="sec">'+esc(w.state.tbl)+'</h4>'+
-        '<p class="sub">Columns and inferred types. This connection uses a read-only role, so DDL is '+
-        'unavailable without an approval.</p><div class="card">'+
-        (d ? d.cols.map(function(c,i){
-          var sample = d.rows[0] ? d.rows[0][i] : null;
-          var ty = sample === null ? "numeric (nullable)" : typeof sample === "number" ? "numeric" :
-                   /^\d{4}-\d{2}-\d{2}$/.test(String(sample)) ? "date" :
-                   (sample==="true"||sample==="false") ? "boolean" : "text";
-          return '<div class="kv"><span class="k">'+esc(c)+'</span><span class="v">'+ty+'</span></div>';
-        }).join("") : "")+'</div></div>';
-      return;
-    }
-    host.innerHTML =
-      '<div style="flex:none;padding:10px 12px;border-bottom:1px solid var(--glass-line);display:flex;gap:8px">'+
-        '<button class="btn primary sm" data-drun>'+ico("i-play","xs")+'Run</button>'+
-        '<span style="font-size:11.5px;color:var(--tx-4);align-self:center">⌘↵ runs · only SELECT runs without approval</span>'+
-      '</div>'+
-      '<textarea data-dsql spellcheck="false" style="flex:none;height:110px;background:rgba(0,0,0,.24);'+
-        'border:0;border-bottom:1px solid var(--glass-line);padding:12px 14px;font-family:var(--mono);'+
-        'font-size:12px;color:var(--tx-2);resize:none;outline:none">'+esc(w.state.sql)+'</textarea>'+
-      '<div data-dres style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
-    var res = host.querySelector("[data-dres]");
-    res.innerHTML = grid("purchase_order_lines");
-    var ta = host.querySelector("[data-dsql]");
-    ta.addEventListener("input", function(){ w.state.sql = ta.value; });
-    ta.addEventListener("keydown", function(e){
-      if((e.metaKey||e.ctrlKey) && e.key === "Enter"){ e.preventDefault(); runSQL(); }
-    });
-  }
-  function runSQL(){
-    var q = (w.state.sql||"").trim();
-    if(!/^select\b/i.test(q)){
-      requestApproval(w, {
-        title:"This statement writes to production",
-        detail:"Only SELECT runs freely on magna-prod. “"+q.split(/\s+/)[0].toUpperCase()+
-               "” changes or removes data and cannot be undone.",
-        confirm:"Run anyway",
-        okToast:"Executed (simulated). 0 rows changed — read-only role."
-      });
-      return;
-    }
-    toast("6 rows · 41 ms");
-    var res = body.querySelector("[data-dres]");
-    if(res) res.innerHTML = grid("purchase_order_lines");
-  }
-  body.addEventListener("click", function(e){
-    var c = e.target.closest("[data-dconn]");
-    if(c){ w.state.conn = c.getAttribute("data-dconn");
-           var cc = DB_CONNS.filter(function(x){ return x.id===w.state.conn; })[0];
-           w.state.tbl = cc.tables[0]; draw(); return; }
-    var t = e.target.closest("[data-dtbl]");
-    if(t){ w.state.tbl = t.getAttribute("data-dtbl"); if(w.state.tab==="sql") w.state.tab="table"; draw(); return; }
-    var tb = e.target.closest("[data-dtab]");
-    if(tb){ w.state.tab = tb.getAttribute("data-dtab");
-            $$("[data-dtab]", body).forEach(function(x){ x.setAttribute("aria-selected", String(x===tb)); });
-            draw(); return; }
-    if(e.target.closest("[data-drun]")) runSQL();
-  });
-  draw();
-};
+/* ---------------------------------------------------------- DATABASE STUDIO
+   Deleted, and it was the most confident lie in the file. DB_CONNS drew three
+   connections nobody had opened - "PostgreSQL . magna-prod (read-only)",
+   "Redis . cache", "Qdrant . brain-vectors (1024-dim)" - over DB_TABLES, which
+   was eleven tables of hand-typed rows: rebar tonnages, a duplicate vendor at
+   0.97, two HSE incidents with names and dates. The SQL tab always printed
+   "6 rows . 41 ms" and then re-rendered the same array, and a footer under
+   every grid read "read-only role" although no role had ever been checked.
 
-/* ---------------------------------------------------------- MARKETPLACE */
-var MARKET_ITEMS = {
-  apps:[
-    {nm:"Primavera Slip Analyser",pub:"Magna Labs",tile:"g-project",icon:"i-clock",r:4.8,i:"1.2k",p:"included",
-     d:"Baseline-vs-live variance at any WBS level, with float and criticality.",perm:["Read P6 snapshots","Read Company Knowledge"],deny:["Write to P6"]},
-    {nm:"ZATCA e-Invoice Validator",pub:"Fatoora Tools",tile:"g-api",icon:"i-check",r:4.6,i:"860",p:"SAR 400/mo",
-     d:"Validates invoice XML against ZATCA Phase 2 before submission.",perm:["Read invoices"],deny:["Submit on your behalf"]},
-    {nm:"Arabic Clause Extractor",pub:"Magna Labs",tile:"g-brain",icon:"i-file",r:4.9,i:"2.1k",p:"included",
-     d:"Pulls governing clauses out of bilingual subcontracts with page citations.",perm:["Read Company Knowledge"],deny:["Network access"]},
-    {nm:"HSE Incident Digest",pub:"Magna Labs",tile:"g-conn",icon:"i-shield",r:4.5,i:"540",p:"included",
-     d:"Weekly register summary with your reporting thresholds applied.",perm:["Read HSE register"],deny:["Notify externally"]},
-    {nm:"SAP PO Reconciler",pub:"Bridgeworks",tile:"g-db",icon:"i-db",r:4.4,i:"1.7k",p:"SAR 900/mo",
-     d:"Matches goods receipts against PO lines and flags every deviation.",perm:["Read SAP PO","Read GRN"],deny:["Amend PO lines"]}
-  ],
-  agents:[
-    {nm:"Commercial Claims Agent",pub:"Magna Labs",tile:"g-agents",icon:"i-agent",r:4.7,i:"410",p:"metered",
-     d:"Builds the commercial position for a delay claim, clause by clause.",perm:["Read contracts","Read schedule"],deny:["Send correspondence"]},
-    {nm:"Procurement Watch",pub:"Bridgeworks",tile:"g-agents",icon:"i-agent",r:4.3,i:"290",p:"metered",
-     d:"Monitors vendor delivery performance and raises early warnings.",perm:["Read SAP","Read email"],deny:["Place orders"]},
-    {nm:"QA Regression Agent",pub:"Magna Labs",tile:"g-task",icon:"i-check",r:4.6,i:"1.1k",p:"metered",
-     d:"Runs a scripted suite across browser and device targets, reports diffs.",perm:["Run browser sessions"],deny:["Deploy"]},
-    {nm:"Tender Reader",pub:"Najd AI",tile:"g-docs",icon:"i-doc",r:4.2,i:"180",p:"SAR 1,200/mo",
-     d:"Reads a tender pack and produces a compliance matrix.",perm:["Read uploads"],deny:["Network access"]},
-    {nm:"Payroll Reconciler",pub:"Mudad Partners",tile:"g-vault",icon:"i-vault",r:4.1,i:"95",p:"SAR 700/mo",
-     d:"Cross-checks payroll against GOSI and Qiwa records.",perm:["Read payroll"],deny:["Pay anyone"]}
-  ],
-  skills:[
-    {nm:"clause-finder",pub:"Magna Labs",tile:"g-skill",icon:"i-skill",r:4.9,i:"3.4k",p:"included",
-     d:"Find and quote the governing clause across a subcontract library.",perm:["Read Company Knowledge"],deny:["Network access"]},
-    {nm:"ar-en-brief",pub:"Magna Labs",tile:"g-skill",icon:"i-skill",r:4.8,i:"2.8k",p:"included",
-     d:"Matched Arabic and English brief from one source document.",perm:["Read uploads"],deny:["Network access"]},
-    {nm:"p6-slip-report",pub:"Magna Labs",tile:"g-skill",icon:"i-skill",r:4.7,i:"2.2k",p:"included",
-     d:"Baseline versus live variance with float and criticality.",perm:["Read P6"],deny:["Write to P6"]},
-    {nm:"vendor-risk-score",pub:"Bridgeworks",tile:"g-skill",icon:"i-skill",r:4.4,i:"760",p:"SAR 300/mo",
-     d:"Scores a vendor on delivery history and prequalification category.",perm:["Read SAP vendor master"],deny:["Write vendor records"]},
-    {nm:"minutes-to-actions",pub:"Najd AI",tile:"g-skill",icon:"i-skill",r:4.5,i:"1.4k",p:"included",
-     d:"Pull owners, dates and actions out of meeting minutes.",perm:["Read uploads"],deny:["Create calendar events"]}
-  ],
-  mcp:[
-    {nm:"sap-po-lookup",pub:"Magna Platform",tile:"g-mcp",icon:"i-mcp",r:4.9,i:"—",p:"internal",
-     d:"Purchase orders, vendor master and goods receipts. Read-only.",perm:["po:read","vendor:read","grn:read"],deny:["po:write"]},
-    {nm:"p6-schedule",pub:"Magna Platform",tile:"g-mcp",icon:"i-mcp",r:4.8,i:"—",p:"internal",
-     d:"Activities, baselines, float and the nightly snapshot.",perm:["activity:read","baseline:read"],deny:["baseline:write"]},
-    {nm:"github-mcp",pub:"Community",tile:"g-mcp",icon:"i-git",r:4.6,i:"18k",p:"free",
-     d:"Read repositories, create issues and open pull requests.",perm:["repo:read","issues:write","pr:write"],deny:["repo:delete","admin"]},
-    {nm:"zatca-einvoice",pub:"Fatoora Tools",tile:"g-mcp",icon:"i-mcp",r:4.3,i:"420",p:"SAR 500/mo",
-     d:"Clearance and reporting against the ZATCA Fatoora platform.",perm:["invoice:validate"],deny:["invoice:submit"]},
-    {nm:"confluence",pub:"Magna Platform",tile:"g-mcp",icon:"i-mcp",r:4.5,i:"—",p:"internal",
-     d:"Search spaces for standards, BEPs and procedures.",perm:["space:read"],deny:["page:write"]}
-  ],
-  workflows:[
-    {nm:"Slip → Claim pack",pub:"Magna Labs",tile:"g-auto",icon:"i-bolt",r:4.7,i:"620",p:"included",
-     d:"On confirmed slip, assemble the clause, the exposure and a draft notice.",perm:["Read P6","Read contracts"],deny:["Send the notice"]},
-    {nm:"Thursday board pack",pub:"Magna Labs",tile:"g-auto",icon:"i-bolt",r:4.8,i:"910",p:"included",
-     d:"Assembles the weekly narrative into your drafts before the meeting.",perm:["Read exposure","Read HSE"],deny:["Send email"]},
-    {nm:"Vendor duplicate sweep",pub:"Bridgeworks",tile:"g-auto",icon:"i-bolt",r:4.2,i:"340",p:"included",
-     d:"Scores the vendor master weekly and proposes safe merges.",perm:["Read SAP vendor master"],deny:["Merge records"]},
-    {nm:"Nightly P6 heartbeat",pub:"Magna Platform",tile:"g-auto",icon:"i-bolt",r:4.9,i:"—",p:"internal",
-     d:"Pulls the P6 snapshot at 06:00 AST and flags threshold breaches.",perm:["Read P6"],deny:["Post externally"]},
-    {nm:"Invoice pre-clearance",pub:"Fatoora Tools",tile:"g-auto",icon:"i-bolt",r:4.1,i:"210",p:"SAR 400/mo",
-     d:"Validates every outgoing invoice before it reaches ZATCA.",perm:["Read invoices"],deny:["Submit invoices"]}
-  ]
-};
-MOUNT.market = function(body, w){
-  w.state.tab = "apps";
-  body.innerHTML = '<div class="pane"><div class="tabs">'+
-    [["apps","Apps"],["agents","Agents"],["skills","Skills"],["mcp","MCP Servers"],["workflows","Workflows"]]
-      .map(function(t){ return '<button class="tab" data-mtab="'+t[0]+'" aria-selected="'+(t[0]==="apps")+'">'+
-        t[1]+'</button>'; }).join("")+
-    '</div><div class="pane-scroll" data-mbody></div></div>';
-  function draw(){
-    var list = MARKET_ITEMS[w.state.tab] || [];
-    setWinTitle(w, "Marketplace", w.state.tab);
-    body.querySelector("[data-mbody]").innerHTML =
-      '<h4 class="sec">'+list.length+' listings</h4>'+
-      '<p class="sub">Everything here declares what it can and cannot do before you install it. '+
-      'Installing is a write, so it goes through the same approval gate as any other change.</p>'+
-      '<div class="grid2">'+ list.map(function(m, i){
-        return '<div class="conn-card"><div class="top">'+
-          '<span class="bt '+m.tile+'" style="border-radius:9px">'+ico(m.icon,"sm")+'</span>'+
-          '<span class="nm">'+esc(m.nm)+'<br><span style="font-weight:400;font-size:10.5px;color:var(--tx-4)">'+
-            esc(m.pub)+'</span></span>'+
-          '<span class="tag">'+esc(m.p)+'</span></div>'+
-          '<p>'+esc(m.d)+'</p>'+
-          '<div style="display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--tx-4);'+
-            'font-family:var(--mono)">★ '+m.r+' · '+esc(m.i)+' installs</div>'+
-          '<div style="display:flex;gap:5px;flex-wrap:wrap">'+
-            '<span class="tag pv">'+ico("i-check","xs")+'deps scanned</span>'+
-            '<span class="tag pv">'+ico("i-check","xs")+'no secrets found</span>'+
-            '<span class="tag pv">'+ico("i-check","xs")+'publisher verified</span></div>'+
-          '<button class="btn sm" data-minstall="'+w.state.tab+':'+i+'">Install</button></div>';
-      }).join("") +'</div>';
-  }
-  body.addEventListener("click", function(e){
-    var t = e.target.closest("[data-mtab]");
-    if(t){ w.state.tab = t.getAttribute("data-mtab");
-           $$("[data-mtab]", body).forEach(function(x){ x.setAttribute("aria-selected", String(x===t)); });
-           draw(); return; }
-    var b = e.target.closest("[data-minstall]");
-    if(b){
-      var parts = b.getAttribute("data-minstall").split(":");
-      var m = MARKET_ITEMS[parts[0]][+parts[1]];
-      /* the permissions sheet comes BEFORE the approval, so the user sees what
-         they are agreeing to rather than a bare yes/no */
-      requestApproval(w, {
-        title:"Install " + m.nm + "?",
-        detail:"Grants: " + m.perm.join(", ") + ". Refuses: " + m.deny.join(", ") +
-               ". Published by " + m.pub + ".",
-        confirm:"Grant and install",
-        okToast:m.nm + " installed with the scopes shown — nothing more."
-      });
-    }
-  });
-  draw();
-};
+   Database is @magna/app-database now. It asks the real database as the
+   signed-in user, so what it shows is what row-level security handed back:
+   the app.* tables and how many rows each one gives THIS account, the
+   workspaces they belong to and their membership role, the per-app_id
+   breakdown of app.documents, and - the point of the window - what they may
+   actually do, with the policy predicate and the evidence beside every
+   verdict. Reads are probed by reading. Writes are not probed at all, because
+   proving a delete by deleting is a bug rather than a diagnostic.
+
+   The SQL box did not survive the move, deliberately. A textarea that runs
+   arbitrary statements against production is a feature that needs an approval
+   path, an audit entry and a role behind it; the one that was here had a
+   pretend approval sheet and a hard-coded result. Better absent than faked. */
+
+/* ---------------------------------------------------------- MARKETPLACE
+   Deleted: an invented catalogue of five apps nobody wrote (Primavera Slip
+   Analyser, ZATCA e-Invoice Validator, Arabic Clause Extractor, HSE Incident
+   Digest, SAP PO Reconciler), complete with fabricated install counts and
+   star ratings, plus the MOUNT that drew it.
+
+   @magna/app-market owns this window now. Its listings come from
+   os.market.list(), which reads the package manifests on disk, so the shelf
+   shows the apps that actually exist, and Install runs the harness's real
+   command. If the plugin is ever absent, MVApps renders "not installed"
+   rather than falling through to a demo — showing mock data for an app the
+   user removed is how this looked healthy while being empty.            */
 
 /* ---------------------------------------------------------- TASK MANAGER */
 var TASK_ROWS = {
   apps:{ cols:["Window","Space","Memory","State"], rows:[] },
-  agents:{ cols:["Agent","Status","Current task","Model","Runtime","Tokens","Cost"], rows:[
-    ["PO Slippage Watch","running","reading P6 baseline r7","Kimi K2","2h 14m","48.2k","SAR 3.10"],
-    ["Risk Research Agent","running","quoting GC-8 clause 8.4","Qwen 3","41m","31.6k","SAR 1.90"],
-    ["Board Pack Drafter","idle","—","Kimi K2","—","—","—"],
-    ["HSE Digest","idle","—","Nemotron","—","—","—"]] },
+  /* Emptied, not restyled. These rows were string literals — four agents that
+     were never spawned, runtimes nobody timed, and "SAR 3.10" / "SAR 1.90"
+     presented in a Cost column as if something had been metered.
+
+     The real numbers live in @magna/app-ledger's Tokens tab, which enumerates
+     ctx.sessions and measures each one through os.sys.tokens(). Note what did
+     not survive the move: the Cost column. The harness meters TOKENS and holds
+     no price list, so a currency figure here could only ever have been made up
+     — which is what it was. If configured pricing ever exists, it comes back
+     through the Ledger, with a source behind it.                            */
+  agents:{ cols:["Agent","Status","Current task","Model","Runtime","Tokens"], rows:[] },
   servers:{ cols:["Process","Port","CPU","Memory","Uptime","State"], rows:[
     ["vite · frontend","5173","4%","210 MB","22m","running"],
     ["spring boot · api","8080","13%","670 MB","22m","running"],
     ["postgres:16","5432","2%","340 MB","4h","running"],
     ["redis:7-alpine","6379","1%","28 MB","4h","running"]] },
-  ai:{ cols:["Job","Kind","Model","Started","Tokens","Cost"], rows:[
-    ["C2 exposure maths","chat","Kimi K2","08:16","12.4k","SAR 0.80"],
-    ["Brain incremental index","embedding","bge-m3 (local)","12:19","1.1M","SAR 0.00"],
-    ["Board deck draft","artifact","Kimi K2","08:41","9.7k","SAR 0.62"]] },
+  /* Emptied for the same reason as `agents` above: three invented jobs whose
+     "SAR 0.80" / "SAR 0.62" were typed here, not measured. Per-session token
+     counts are in the Ledger's Tokens tab.                                  */
+  ai:{ cols:["Job","Kind","Model","Started","Tokens"], rows:[] },
   autos:{ cols:["Automation","Schedule","Last run","Next","State"], rows:[
     ["P6 slip heartbeat","daily 06:00 AST","today 06:00","tomorrow 06:00","ok"],
     ["Board pack scheduler","Thu 07:00","last Thu","in 41 min","due"],
@@ -13920,11 +11861,13 @@ MOUNT.docs = function(body, w){
   setWinTitle(w, "Docs");
 };
 
-/* ---------------------------------------------------------- SLIDES (PptxGenJS) */
-MOUNT.slides = function(body, w){
-  body.innerHTML = '<iframe src="app-slides.html" style="width:100%;height:100%;border:none;background:var(--bg)" allowfullscreen></iframe>';
-  setWinTitle(w, "Slides");
-};
+/* ---------------------------------------------------------- SLIDES
+   MOUNT.slides was a four-line iframe to apps/app-slides.html, which
+   script-tagged PptxGenJS from cdn.jsdelivr.net. The desktop claims
+   "Egress today: 0 bytes" on four separate screens and that one tag made
+   it false. The plugin exports a self-contained HTML file instead — no
+   library, no request, and it prints to PDF, which is what the .pptx was
+   being used for anyway.                                            */
 
 /* ---------------------------------------------------------- GANTT (Frappe Gantt) */
 MOUNT.gantt = function(body, w){
@@ -14105,6 +12048,14 @@ function openDocument(f){
   if(!f) return;
   openApp("docs", {fileId:f.id, fileName:f.name, content:f.content||""});
 }
+/* Decks go to the Slides PLUGIN, for the same reason documents go to Docs.
+   The file's contents travel with it rather than an id, because the plugin
+   stores decks on the host and has no access to VFS — which is exactly the
+   separation that lets it be removed. */
+function openDeck(f){
+  if(!f) return;
+  openApp("slides", {fileId:f.id, fileName:f.name, content:f.content||""});
+}
 
 /* shared: open a file in the right editor */
 function openFile(f){
@@ -14116,7 +12067,7 @@ function openFile(f){
      plugin when it is missing. Routing to a built-in editor instead meant a
      removed app kept opening its files as if nothing had changed. */
   if(ext==="docx"||ext==="doc"||ext==="txt"||ext==="md"){ openDocument(f); }
-  else if(ext==="pptx"||ext==="ppt") openApp("ppt",{fileId:f.id});
+  else if(ext==="pptx"||ext==="ppt") openDeck(f);
   else if(ext==="xlsx"||ext==="xls"||ext==="csv") openApp("sheets",{fileId:f.id});
   else openApp("files",{folderId:f.parentId});
 }
@@ -14135,121 +12086,15 @@ function formatSize(bytes){
    home: @magna/app-docs. */
 
 /* ---------------------------------------------------------- PPT (presentation editor) */
-MOUNT.ppt = function(body, w){
-  var fileId = w.params && w.params.fileId;
-  var file = fileId ? VFS.get(fileId) : null;
-  var slides;
-  if(file && file.content){
-    try{ slides = JSON.parse(file.content).slides; }catch(e){}
-  }
-  if(!slides){
-    slides = [{title:"Click to edit title",bullets:["Add your first point"]}];
-  }
-  if(!file){
-    file = VFS.create("desktop", "Untitled.pptx", "file", JSON.stringify({slides:slides}), "pptx");
-    w.params.fileId = file.id;
-    renderDesktopFiles();
-  }
-  w.state.fileId = file.id;
-  w.state.slides = slides;
-  w.state.cur = 0;
-  setWinTitle(w, "Slides — " + file.name);
-  function draw(){
-    var s = w.state.slides;
-    var cur = w.state.cur;
-    body.innerHTML = '<div class="pane" style="display:flex;flex-direction:column">'+
-      '<div class="ppt-toolbar">'+
-        '<button class="btn sm" data-pptprev'+(cur===0?" disabled":"")+'>'+ico("i-chev-l","xs")+'</button>'+
-        '<span class="ppt-counter">'+(cur+1)+' / '+s.length+'</span>'+
-        '<button class="btn sm" data-pptnext'+(cur===s.length-1?" disabled":"")+'>'+ico("i-chev-r","xs")+'</button>'+
-        '<span class="fm-sep"></span>'+
-        '<button class="btn sm" data-pptadd>'+ico("i-plus","xs")+' Add Slide</button>'+
-        '<button class="btn sm" data-pptdel'+(s.length<=1?" disabled":"")+'> '+ico("i-x","xs")+' Delete</button>'+
-        '<span class="sp"></span>'+
-        '<span class="word-fname">'+esc(file.name)+'</span>'+
-        '<button class="btn sm primary" data-pptsave>'+ico("i-check","xs")+' Save</button>'+
-        '<button class="btn sm" data-pptdownload>'+ico("i-file","xs")+' Download</button>'+
-      '</div>'+
-      '<div class="ppt-layout"><div class="ppt-sidebar">'+
-        s.map(function(sl,i){
-          return '<div class="ppt-thumb'+(i===cur?" active":"")+'" data-pptgoto="'+i+'">'+
-            '<div class="ppt-thumb-num">'+(i+1)+'</div>'+
-            '<div class="ppt-thumb-title">'+esc(sl.title)+'</div></div>';
-        }).join("")+
-      '</div><div class="ppt-main">'+
-        '<div class="ppt-slide">'+
-          '<div class="ppt-slide-title" contenteditable="true" data-ppttitle>'+esc(s[cur].title)+'</div>'+
-          '<div class="ppt-slide-bullets" data-pptbullets>'+
-            s[cur].bullets.map(function(b,i){
-              return '<div class="ppt-bullet-row"><span class="ppt-bullet-dot">▸</span>'+
-                '<div class="ppt-bullet-text" contenteditable="true" data-pptbullet="'+i+'">'+esc(b)+'</div>'+
-                '<button class="btn xs ppt-bullet-del" data-pptbuldel="'+i+'">'+ico("i-x","xs")+'</button></div>';
-            }).join("")+
-          '</div>'+
-          '<button class="btn sm ppt-add-bullet" data-pptbuladd>'+ico("i-plus","xs")+' Add bullet</button>'+
-        '</div>'+
-      '</div></div></div>';
-  }
-  draw();
-  body.addEventListener("click", function(e){
-    var t;
-    if(t = e.target.closest("[data-pptgoto]")){ w.state.cur = +t.getAttribute("data-pptgoto"); draw(); return; }
-    if(t = e.target.closest("[data-pptprev]")){ if(w.state.cur>0){ w.state.cur--; draw(); } return; }
-    if(t = e.target.closest("[data-pptnext]")){ if(w.state.cur<w.state.slides.length-1){ w.state.cur++; draw(); } return; }
-    if(t = e.target.closest("[data-pptadd]")){
-      w.state.slides.splice(w.state.cur+1,0,{title:"New Slide",bullets:["Point"]});
-      w.state.cur++; draw(); return; }
-    if(t = e.target.closest("[data-pptdel]")){
-      if(w.state.slides.length<=1) return;
-      w.state.slides.splice(w.state.cur,1);
-      w.state.cur = Math.min(w.state.cur, w.state.slides.length-1); draw(); return; }
-    if(t = e.target.closest("[data-pptbuladd]")){
-      w.state.slides[w.state.cur].bullets.push("New point"); draw(); return; }
-    if(t = e.target.closest("[data-pptbuldel]")){
-      var bi = +t.getAttribute("data-pptbuldel");
-      w.state.slides[w.state.cur].bullets.splice(bi,1); draw(); return; }
-    if(t = e.target.closest("[data-pptsave]")){
-      syncFromDOM();
-      VFS.write(w.state.fileId, JSON.stringify({slides:w.state.slides}));
-      toast("Presentation saved.", 2000); renderDesktopFiles(); return; }
-    if(t = e.target.closest("[data-pptdownload]")){
-      syncFromDOM();
-      downloadPPT(w.state.slides, VFS.get(w.state.fileId).name);
-      return; }
-  });
-  function syncFromDOM(){
-    var titleEl = body.querySelector("[data-ppttitle]");
-    var bulletEls = body.querySelectorAll("[data-pptbullet]");
-    if(titleEl) w.state.slides[w.state.cur].title = titleEl.innerText;
-    if(bulletEls.length){
-      w.state.slides[w.state.cur].bullets = Array.prototype.map.call(bulletEls, function(el){ return el.innerText; });
-    }
-  }
-  /* autosave */
-  w.state.autosave = setInterval(function(){ syncFromDOM(); VFS.write(w.state.fileId, JSON.stringify({slides:w.state.slides})); }, 30000);
-  w._cleanup = function(){ clearInterval(w.state.autosave); };
-};
-function downloadPPT(slides, name){
-  var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+
-    esc(name)+'</title><style>*{margin:0;padding:0;box-sizing:border-box}'+
-    'body{font:20px -apple-system,system-ui,sans-serif;background:#111;color:#f2f3f6}'+
-    '.slide{min-height:100vh;padding:60px 80px;display:flex;flex-direction:column;justify-content:center}'+
-    '.slide h1{font-size:44px;margin-bottom:28px;color:#fff}'+
-    '.slide ul{list-style:none;padding:0}.slide li{padding:12px 0;font-size:24px;color:#ccc;'+
-    'border-bottom:1px solid rgba(255,255,255,.08)}'+
-    '@media print{.slide{page-break-after:always;min-height:auto;padding:40px}}'+
-    '</style></head><body>'+
-    slides.map(function(s){
-      return '<div class="slide"><h1>'+esc(s.title)+'</h1><ul>'+
-        s.bullets.map(function(b){ return '<li>▸ '+esc(b)+'</li>'; }).join("")+'</ul></div>';
-    }).join("")+'</body></html>';
-  var blob = new Blob([html],{type:"text/html"});
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement("a"); a.href = url;
-  a.download = name.replace(/\.[^.]+$/,"")+".html";
-  a.click(); URL.revokeObjectURL(url);
-  toast("Downloaded as HTML.", 2000);
-}
+/* ---------------------------------------------------------- SLIDES (files)
+   MOUNT.ppt and downloadPPT lived here: a deck editor that kept its slides
+   in VFS, the Console's own browser-side store. That made every deck
+   invisible to the agent, to Brain and to any other browser.
+
+   @magna/app-slides owns decks now, on the host. A .pptx file opens there
+   through openDeck() below, the same way a .docx opens in the Docs plugin,
+   so uninstalling the app actually changes what happens when you open a
+   file — which is the point of an app being a plugin.               */
 
 /* ---------------------------------------------------------- TRASH */
 /* ============================================================

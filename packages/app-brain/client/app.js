@@ -145,17 +145,33 @@ export function mount(host, root) {
     try { apps = (await host.invoke("apps")).apps || []; } catch (e) {}
     for (const a of apps) addNode(map, "app:" + a.id, "app", a.name, { sub: a.pkg || a.id });
 
-    try {
-      const docs = (await host.invokeApp("docs", "list")).docs || [];
-      for (const d of docs) addNode(map, "doc:" + d.id, "doc", d.title, { sub: d.id });
-    } catch (e) { /* Docs may not be installed; the graph is still valid without it */ }
+    /* An app that is NOT INSTALLED and an app that THREW are different facts,
+       and collapsing them cost a real bug: Sheets' `used` command broke, this
+       catch labelled it "may not be installed", and the spreadsheet silently
+       vanished from the graph for as long as nobody looked. An absence is
+       fine and should stay quiet; a failure should say so once. */
+    async function fromApp(appId, command, add) {
+      let r;
+      try {
+        r = await host.invokeApp(appId, command);
+      } catch (e) {
+        const absent = /not installed|no command handler/i.test(e.message || "");
+        if (!absent) console.error("[app-brain] " + appId + "." + command + " failed: " + e.message);
+        return;
+      }
+      try { add(r); } catch (e) { console.error("[app-brain] " + appId + ": " + e.message); }
+    }
 
-    try {
-      const cells = (await host.invokeApp("sheets", "used")).cells || [];
+    await fromApp("docs", "list", (r) => {
+      for (const d of r.docs || []) addNode(map, "doc:" + d.id, "doc", d.title, { sub: d.id });
+    });
+
+    await fromApp("sheets", "used", (r) => {
+      const cells = r.cells || [];
       if (cells.length) {
         addNode(map, "app:sheets-data", "doc", "Sheet (" + cells.length + " cells)", { sub: "sheets" });
       }
-    } catch (e) { /* Sheets may not be installed */ }
+    });
 
     /* Sessions and everything they did. */
     const sess = (await rpc("session.list", {})).items || [];

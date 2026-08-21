@@ -228,4 +228,153 @@ export const STYLE = `
 [data-mv-app="workflow"] .wf-run .pr .k{flex:none;min-width:64px;color:var(--tx-4)}
 [data-mv-app="workflow"] .wf-run .pr .v{flex:1;min-width:0;color:var(--tx);white-space:pre-wrap;word-break:break-word}
 [data-mv-app="workflow"] .wf-run .acts{flex:none;display:flex;gap:7px;align-self:flex-end}
+
+/* ---- what was added for templates, describe and validation ----
+   Everything below carries a literal fallback on every colour. The block above
+   does not, and that is not a style difference: a custom property that is not
+   defined invalidates the whole declaration rather than falling back to an
+   inherited value, and these rules paint the two panels a person sees FIRST —
+   before a theme has necessarily applied. A borderless, textless empty state on
+   first paint is the failure this avoids. */
+
+/* Where the workflows are being kept, in the title bar. */
+[data-mv-app="workflow"] .wf-store{flex:none;font-family:var(--mono,ui-monospace,monospace);font-size:9px;
+  letter-spacing:.04em;text-transform:uppercase;padding:3px 6px;border-radius:5px;cursor:help;
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.12));color:var(--tx-4,#6b7280)}
+[data-mv-app="workflow"] .wf-store.on{color:var(--private,#3DD68C);
+  border-color:color-mix(in srgb,var(--private,#3DD68C) 40%,transparent)}
+[data-mv-app="workflow"] .wf-store.bad{color:var(--accent-2,#FF6369);
+  border-color:color-mix(in srgb,var(--accent-2,#FF6369) 40%,transparent)}
+
+/* The generate button. Distinct from the primary Run button on purpose: two
+   filled buttons in one bar is two things claiming to be the main one. */
+[data-mv-app="workflow"] .wf-btn.mag{color:var(--signal,#A99BFF);
+  border-color:color-mix(in srgb,var(--signal,#A99BFF) 44%,transparent);
+  background:color-mix(in srgb,var(--signal,#A99BFF) 12%,transparent)}
+[data-mv-app="workflow"] .wf-btn.mag:hover{background:color-mix(in srgb,var(--signal,#A99BFF) 20%,transparent);
+  color:var(--tx,#e8ebf0)}
+[data-mv-app="workflow"] .wf-btn.big{height:36px;padding:0 16px;font-size:13px}
+
+/* ---- palette, grouped by intent ---- */
+[data-mv-app="workflow"] .wf-grp{display:flex;align-items:center;gap:6px}
+[data-mv-app="workflow"] .wf-grp .ct{margin-left:auto;font-family:var(--mono,ui-monospace,monospace);
+  font-size:9px;color:var(--tx-4,#6b7280);letter-spacing:0}
+[data-mv-app="workflow"] .wf-pi .nm i{display:block;font-style:normal;font-size:9.5px;
+  color:var(--tx-4,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+[data-mv-app="workflow"] .wf-pi[data-off]{opacity:.5}
+[data-mv-app="workflow"] .wf-more{display:block;width:100%;text-align:left;padding:4px 7px 8px;
+  font:inherit;font-size:10.5px;color:var(--cyan,#56D4E4);background:transparent;border:0;cursor:pointer}
+[data-mv-app="workflow"] .wf-more:hover{text-decoration:underline}
+[data-mv-app="workflow"] .wf-none{margin:4px 6px;font-size:10.5px;line-height:1.55;color:var(--tx-4,#6b7280)}
+
+/* ---- the empty canvas, which is where a new person lands ----
+   The engine's own empty layer is pointer-events:none so a click on blank
+   canvas still pans. Only the panel inside it takes pointer events back. */
+[data-mv-app="workflow"] .wf-start{pointer-events:auto;text-align:center;max-width:660px;
+  display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px}
+[data-mv-app="workflow"] .wf-start h3{margin:0;font-size:15px;font-weight:660;color:var(--tx,#e8ebf0)}
+[data-mv-app="workflow"] .wf-start .tpls{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+[data-mv-app="workflow"] .wf-start .tpl{display:flex;flex-direction:column;gap:4px;text-align:left;
+  padding:10px 12px;border-radius:10px;cursor:pointer;font:inherit;
+  background:var(--glass-3,rgba(255,255,255,.04));
+  border:1px solid var(--glass-line,rgba(255,255,255,.08))}
+[data-mv-app="workflow"] .wf-start .tpl:hover:not([disabled]){background:var(--glass-2,rgba(255,255,255,.06));
+  border-color:var(--cyan,#56D4E4)}
+[data-mv-app="workflow"] .wf-start .tpl[disabled]{opacity:.45;cursor:default}
+[data-mv-app="workflow"] .wf-start .tpl b{font-size:12px;font-weight:640;color:var(--tx,#e8ebf0)}
+[data-mv-app="workflow"] .wf-start .tpl .steps{font-family:var(--mono,ui-monospace,monospace);font-size:9.5px;
+  color:var(--cyan,#56D4E4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-mv-app="workflow"] .wf-start .tpl .blurb{font-size:10.5px;line-height:1.5;color:var(--tx-3,#9aa1ad)}
+[data-mv-app="workflow"] .wf-start .foot{margin:2px 0 0;font-size:10.5px;line-height:1.6;color:var(--tx-4,#6b7280)}
+@media (max-width:820px){ [data-mv-app="workflow"] .wf-start .tpls{grid-template-columns:1fr} }
+
+/* ---- the describe panel ---- */
+[data-mv-app="workflow"] .wf-gen textarea{min-height:88px}
+[data-mv-app="workflow"] .wf-ex{display:flex;flex-direction:column;gap:5px;margin:0 0 11px}
+[data-mv-app="workflow"] .wf-ex button{text-align:left;font:inherit;font-size:11px;line-height:1.5;
+  padding:6px 9px;border-radius:7px;cursor:pointer;color:var(--tx-3,#9aa1ad);
+  background:var(--glass-3,rgba(255,255,255,.04));
+  border:1px dashed var(--glass-line-2,rgba(255,255,255,.12))}
+[data-mv-app="workflow"] .wf-ex button:hover{color:var(--tx,#e8ebf0);border-style:solid;
+  border-color:var(--cyan,#56D4E4)}
+[data-mv-app="workflow"] .wf-cov{font-size:11px;line-height:1.6;color:var(--tx-3,#9aa1ad);
+  padding:9px 11px;border-radius:9px;margin-bottom:12px;
+  background:var(--glass-3,rgba(255,255,255,.04));
+  border:1px solid var(--glass-line,rgba(255,255,255,.08))}
+[data-mv-app="workflow"] .wf-cov b{color:var(--tx,#e8ebf0)}
+[data-mv-app="workflow"] .wf-cov ul{margin:5px 0;padding-left:16px}
+[data-mv-app="workflow"] .wf-cov li{margin:2px 0}
+[data-mv-app="workflow"] .wf-cov span{display:block;margin-top:5px;color:var(--tx-4,#6b7280);font-size:10.5px}
+[data-mv-app="workflow"] .wf-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+
+/* ---- the review banner over a generated graph ---- */
+[data-mv-app="workflow"] .wf-note{flex:none;max-height:40%;overflow-y:auto;padding:11px 13px;
+  border-top:1px solid color-mix(in srgb,var(--signal,#A99BFF) 34%,transparent);
+  background:color-mix(in srgb,var(--signal,#A99BFF) 10%,transparent)}
+[data-mv-app="workflow"] .wf-note .hd{display:flex;align-items:center;gap:8px}
+[data-mv-app="workflow"] .wf-note .hd .ico{width:15px;height:15px;flex:none;color:var(--signal,#A99BFF)}
+[data-mv-app="workflow"] .wf-note .hd b{font-size:12.5px;font-weight:640;color:var(--tx,#e8ebf0)}
+[data-mv-app="workflow"] .wf-note .hd .sub{flex:1;min-width:0;font-family:var(--mono,ui-monospace,monospace);
+  font-size:9.5px;color:var(--tx-4,#6b7280);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-mv-app="workflow"] .wf-note .why{margin:6px 0 8px;font-size:11px;line-height:1.55;color:var(--tx-2,#c6cad2)}
+[data-mv-app="workflow"] .wf-note .caps,[data-mv-app="workflow"] .wf-note .notes{font-size:11px;line-height:1.55;
+  color:var(--tx-3,#9aa1ad);margin-bottom:7px}
+[data-mv-app="workflow"] .wf-note b{color:var(--tx,#e8ebf0)}
+[data-mv-app="workflow"] .wf-note .cap{display:flex;gap:8px;margin-top:3px;
+  font-family:var(--mono,ui-monospace,monospace);font-size:10.5px}
+[data-mv-app="workflow"] .wf-note .cap .k{flex:none;min-width:64px;color:var(--public,#F5A524)}
+[data-mv-app="workflow"] .wf-note .cap .v{flex:1;min-width:0;color:var(--tx-2,#c6cad2)}
+[data-mv-app="workflow"] .wf-note .notes ul{margin:4px 0 0;padding-left:16px}
+[data-mv-app="workflow"] .wf-note .notes li{margin:2px 0}
+
+/* ---- the validation strip ----
+   Between the canvas and the run bar, because it is about the graph as drawn
+   and the run bar is about the graph as executed. */
+[data-mv-app="workflow"] .wf-check{flex:none;max-height:34%;overflow-y:auto;
+  border-top:1px solid var(--glass-line,rgba(255,255,255,.08))}
+[data-mv-app="workflow"] .wf-check .hd{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:8px 12px;font:inherit;background:transparent;border:0;cursor:pointer;color:var(--tx-2,#c6cad2)}
+[data-mv-app="workflow"] .wf-check.ok .hd{cursor:default}
+[data-mv-app="workflow"] .wf-check .hd .ico{width:14px;height:14px;flex:none}
+[data-mv-app="workflow"] .wf-check .hd b{flex:none;font-size:12px;font-weight:640}
+[data-mv-app="workflow"] .wf-check .hd .sub{flex:1;min-width:0;font-size:11px;color:var(--tx-4,#6b7280);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-mv-app="workflow"] .wf-check .hd .chev{flex:none;color:var(--tx-4,#6b7280);font-size:10px}
+[data-mv-app="workflow"] .wf-check.ok{background:color-mix(in srgb,var(--private,#3DD68C) 9%,transparent)}
+[data-mv-app="workflow"] .wf-check.ok .ico,[data-mv-app="workflow"] .wf-check.ok b{color:var(--private,#3DD68C)}
+[data-mv-app="workflow"] .wf-check.warn{background:color-mix(in srgb,var(--public,#F5A524) 10%,transparent)}
+[data-mv-app="workflow"] .wf-check.warn .ico,[data-mv-app="workflow"] .wf-check.warn b{color:var(--public,#F5A524)}
+[data-mv-app="workflow"] .wf-check.bad{background:color-mix(in srgb,var(--accent-2,#FF6369) 11%,transparent)}
+[data-mv-app="workflow"] .wf-check.bad .ico,[data-mv-app="workflow"] .wf-check.bad b{color:var(--accent-2,#FF6369)}
+[data-mv-app="workflow"] .wf-check .rows{padding:0 8px 8px;display:flex;flex-direction:column;gap:3px}
+[data-mv-app="workflow"] .wf-check .row{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;
+  padding:6px 9px;border-radius:7px;font:inherit;font-size:11px;line-height:1.5;cursor:pointer;
+  color:var(--tx-2,#c6cad2);background:var(--glass-3,rgba(255,255,255,.04));
+  border:1px solid var(--glass-line,rgba(255,255,255,.08))}
+[data-mv-app="workflow"] .wf-check .row:hover{background:var(--glass-2,rgba(255,255,255,.06))}
+[data-mv-app="workflow"] .wf-check .row .lv{flex:none;font-family:var(--mono,ui-monospace,monospace);
+  font-size:9px;letter-spacing:.03em;text-transform:uppercase;min-width:52px}
+[data-mv-app="workflow"] .wf-check .row.error .lv{color:var(--accent-2,#FF6369)}
+[data-mv-app="workflow"] .wf-check .row.warn .lv{color:var(--public,#F5A524)}
+[data-mv-app="workflow"] .wf-check .row .msg{flex:1;min-width:0}
+[data-mv-app="workflow"] .wf-check .row .go{flex:none;font-size:10px;color:var(--cyan,#56D4E4)}
+
+/* ---- inspector additions ---- */
+[data-mv-app="workflow"] .wf-insp h4{display:flex;align-items:baseline;gap:7px}
+[data-mv-app="workflow"] .wf-insp h4 .src{margin-left:auto;flex:none;
+  font-family:var(--mono,ui-monospace,monospace);font-size:9px;font-weight:500;
+  color:var(--tx-4,#6b7280);text-transform:uppercase;letter-spacing:.04em}
+[data-mv-app="workflow"] .wf-probs{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+[data-mv-app="workflow"] .wf-probs .p{font-size:11px;line-height:1.5;padding:7px 9px;border-radius:8px;
+  color:var(--tx-2,#c6cad2)}
+[data-mv-app="workflow"] .wf-probs .p.error{background:color-mix(in srgb,var(--accent-2,#FF6369) 13%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent-2,#FF6369) 34%,transparent)}
+[data-mv-app="workflow"] .wf-probs .p.warn{background:color-mix(in srgb,var(--public,#F5A524) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--public,#F5A524) 32%,transparent)}
+[data-mv-app="workflow"] .wf-f .bad{border-color:var(--accent-2,#FF6369)}
+[data-mv-app="workflow"] .wf-where{display:flex;gap:7px;align-items:flex-start;margin-top:12px;padding:8px 9px;
+  border-radius:8px;font-size:10.5px;line-height:1.55;color:var(--tx-3,#9aa1ad);
+  background:var(--glass-3,rgba(255,255,255,.04));
+  border:1px solid var(--glass-line,rgba(255,255,255,.08))}
+[data-mv-app="workflow"] .wf-where .ico{width:13px;height:13px;flex:none;margin-top:1px;color:var(--tx-4,#6b7280)}
 `;

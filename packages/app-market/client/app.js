@@ -5,14 +5,19 @@
  * that reads as "you have none" — those are different statements and only one
  * of them is true.
  *
- * One deliberate exception to the layer rule: the three read-only listings
- * below call the harness API directly rather than going through the OS command
- * bus. Data apps must not do that — the boundary is what makes them replaceable
- * and their activity observable — but the marketplace is a systems app whose
- * whole job is showing what the harness contains, and routing verified RPC
- * methods through a hand-written service wrapper only adds a layer that can be
- * wrong. It was: the first version guessed at the service shapes and returned
- * zeroes for skills and models that the API returns correctly.
+ * One deliberate exception to the layer rule: the Models listing calls the
+ * harness API directly rather than going through the OS command bus. Data apps
+ * must not do that — the boundary is what makes them replaceable and their
+ * activity observable — but the marketplace is a systems app whose whole job is
+ * showing what the harness contains, and routing a verified RPC method through
+ * a hand-written service wrapper only adds a layer that can be wrong.
+ *
+ * Skills and Agents used to take that exception too, and it is instructive that
+ * they are the two that stopped. Both guessed at an RPC shape — `skill.list`
+ * with a session, `subagent.list` with a parent — and both got back something
+ * empty-shaped, which the tabs then drew as an empty grid. The seams underneath
+ * say something much more specific, so those two now go through the command bus
+ * where a host that has read the .d.ts can answer properly.
  *
  * Two things this UI is careful about, because both are places a store can
  * quietly mislead:
@@ -26,7 +31,10 @@ export const manifest = { id: "market", name: "Marketplace" };
 const TABS = [
   { id: "apps", label: "Apps", hint: "Installable desktop apps from this workspace" },
   { id: "skills", label: "Skills", hint: "Instruction packs the agent can load on demand" },
-  { id: "agents", label: "Agents", hint: "Subagents this session can delegate to" },
+  /* "Providers", not "running subagents". Task Manager already owns who is
+     running; the question this tab answers is what a delegation could be
+     started on, which is a property of the composition and not of the moment. */
+  { id: "agents", label: "Agents", hint: "The transports a delegation can be started on" },
   { id: "models", label: "Models", hint: "Every model route configured in the harness" },
   { id: "automations", label: "Automations", hint: "Scheduled and recurring work" },
 ];
@@ -43,70 +51,97 @@ export function mount(host, root) {
     /* The root rule targets the attribute, not a class: this element is the
    Console's own window body and assigning className to it wipes win-body. */
 [data-mv-app="market"]{height:100%;display:flex;flex-direction:column;font-size:13.5px;overflow:hidden}
-    .mk-top{flex:none;padding:14px 16px 0}
-    .mk-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px}
-    .mk-title h3{margin:0;font-size:16px}
-    .mk-title .cnt{font-size:12px;color:var(--tx-4)}
-    .mk-search{width:100%;font:inherit;font-size:13.5px;padding:8px 12px;border-radius:9px;
+[data-mv-app="market"] .mk-top{flex:none;padding:14px 16px 0}
+[data-mv-app="market"] .mk-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+[data-mv-app="market"] .mk-title h3{margin:0;font-size:16px}
+[data-mv-app="market"] .mk-title .cnt{font-size:12px;color:var(--tx-4)}
+[data-mv-app="market"] .mk-search{width:100%;font:inherit;font-size:13.5px;padding:8px 12px;border-radius:9px;
       border:1px solid var(--glass-line, rgba(255,255,255,.11));background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx);margin:0 0 10px}
-    .mk-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
-    .mk-tabs button{border:0;background:transparent;color:var(--tx-3);font:inherit;font-size:13px;
+[data-mv-app="market"] .mk-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="market"] .mk-tabs button{border:0;background:transparent;color:var(--tx-3);font:inherit;font-size:13px;
       padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;border-radius:0;min-height:auto}
-    .mk-tabs button[aria-selected="true"]{color:var(--tx);border-bottom-color:var(--accent)}
-    .mk-tabs button:hover{color:var(--tx)}
-    .mk-hint{font-size:12px;color:var(--tx-4);padding:9px 16px 0}
-    .mk-body{flex:1;overflow:auto;padding:12px 16px 18px}
-    .mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:11px}
+[data-mv-app="market"] .mk-tabs button[aria-selected="true"]{color:var(--tx);border-bottom-color:var(--accent)}
+[data-mv-app="market"] .mk-tabs button:hover{color:var(--tx)}
+[data-mv-app="market"] .mk-hint{font-size:12px;color:var(--tx-4);padding:9px 16px 0}
+[data-mv-app="market"] .mk-body{flex:1;overflow:auto;padding:12px 16px 18px}
+[data-mv-app="market"] .mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:11px}
 
     /* --- the Shelf --- */
-    .mk-hero{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:14px;padding:16px 18px;margin:0 0 4px;
+[data-mv-app="market"] .mk-hero{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:14px;padding:16px 18px;margin:0 0 4px;
       background:linear-gradient(180deg,var(--glass-2, rgba(255,255,255,.06)),var(--glass, rgba(255,255,255,.04)))}
-    .mk-hero .k{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-4);font-weight:650}
-    .mk-hero h4{margin:6px 0 5px;font-size:19px;letter-spacing:-.01em}
-    .mk-hero p{margin:0 0 10px;color:var(--tx-3);font-size:13.5px;max-width:56ch;line-height:1.5}
-    .mk-hero .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+[data-mv-app="market"] .mk-hero .k{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-4);font-weight:650}
+[data-mv-app="market"] .mk-hero h4{margin:6px 0 5px;font-size:19px;letter-spacing:-.01em}
+[data-mv-app="market"] .mk-hero p{margin:0 0 10px;color:var(--tx-3);font-size:13.5px;max-width:56ch;line-height:1.5}
+[data-mv-app="market"] .mk-hero .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
     /* The hero button sits outside .mk-foot, so it needs the button styling
        spelled out — otherwise the primary action on the page renders as plain
        text, which is how it looked before this line existed. */
-    .mk-hero .row button{min-height:32px;padding:0 15px;border-radius:9px;font:inherit;font-size:13px;
+[data-mv-app="market"] .mk-hero .row button{min-height:32px;padding:0 15px;border-radius:9px;font:inherit;font-size:13px;
       cursor:pointer;background:transparent;border:1px solid currentColor}
-    .mk-hero .row button.go{color:var(--private,#3FCF95)}
-    .mk-hero .row button.rm{color:var(--public,#E0A33C)}
-    .mk-hero .mk-scopes{font-size:11.5px}
-    .mk-why{font-size:11.5px;color:var(--tx-4);margin:9px 0 0;flex-basis:100%}
-    .mk-shelf-h{display:flex;align-items:baseline;gap:9px;margin:16px 0 8px}
-    .mk-shelf-h h5{margin:0;font-size:13.5px}
-    .mk-shelf-h span{font-size:11.5px;color:var(--tx-4)}
-    .mk-shelf{display:flex;gap:11px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
-    .mk-tile{flex:none;width:198px;border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:12px;padding:12px;
+[data-mv-app="market"] .mk-hero .row button.go{color:var(--private,#3FCF95)}
+[data-mv-app="market"] .mk-hero .row button.rm{color:var(--public,#E0A33C)}
+[data-mv-app="market"] .mk-hero .mk-scopes{font-size:11.5px}
+[data-mv-app="market"] .mk-why{font-size:11.5px;color:var(--tx-4);margin:9px 0 0;flex-basis:100%}
+[data-mv-app="market"] .mk-shelf-h{display:flex;align-items:baseline;gap:9px;margin:16px 0 8px}
+[data-mv-app="market"] .mk-shelf-h h5{margin:0;font-size:13.5px}
+[data-mv-app="market"] .mk-shelf-h span{font-size:11.5px;color:var(--tx-4)}
+[data-mv-app="market"] .mk-shelf{display:flex;gap:11px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+[data-mv-app="market"] .mk-tile{flex:none;width:198px;border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:12px;padding:12px;
       background:var(--glass, rgba(255,255,255,.04));display:flex;flex-direction:column;gap:4px}
-    .mk-tile .ic{width:34px;height:34px;border-radius:9px;background:var(--glass-2, rgba(255,255,255,.06));display:flex;
+[data-mv-app="market"] .mk-tile .ic{width:34px;height:34px;border-radius:9px;background:var(--glass-2, rgba(255,255,255,.06));display:flex;
       align-items:center;justify-content:center;font-size:15px;color:var(--tx-2)}
-    .mk-tile h6{margin:2px 0 0;font-size:13.5px}
-    .mk-tile .pub{font-size:10.5px;color:var(--tx-4);font-family:var(--mono)}
-    .mk-tile p{margin:2px 0 0;font-size:12px;color:var(--tx-3);flex:1;min-height:34px;line-height:1.45}
-    .mk-tile .sc{font-family:var(--mono);font-size:10px;color:var(--tx-4);line-height:1.45}
-    .mk-tile .sc b{color:var(--private,#3FCF95);font-weight:600}
-    .mk-tile .foot{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:3px}
-    .mk-card{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:12px;padding:13px 14px;background:var(--glass, rgba(255,255,255,.04));
+[data-mv-app="market"] .mk-tile h6{margin:2px 0 0;font-size:13.5px}
+[data-mv-app="market"] .mk-tile .pub{font-size:10.5px;color:var(--tx-4);font-family:var(--mono)}
+[data-mv-app="market"] .mk-tile p{margin:2px 0 0;font-size:12px;color:var(--tx-3);flex:1;min-height:34px;line-height:1.45}
+[data-mv-app="market"] .mk-tile .sc{font-family:var(--mono);font-size:10px;color:var(--tx-4);line-height:1.45}
+[data-mv-app="market"] .mk-tile .sc b{color:var(--private,#3FCF95);font-weight:600}
+[data-mv-app="market"] .mk-tile .foot{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:3px}
+[data-mv-app="market"] .mk-card{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:12px;padding:13px 14px;background:var(--glass, rgba(255,255,255,.04));
       display:flex;flex-direction:column;gap:7px}
-    .mk-card h4{margin:0;font-size:14px;display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
-    .mk-card h4 .pub{font-size:11px;color:var(--tx-4);font-weight:400}
-    .mk-d{color:var(--tx-3);font-size:12.5px;margin:0;flex:1}
-    .mk-meta{font-family:var(--mono);font-size:10.5px;color:var(--tx-4)}
-    .mk-scopes{font-size:11px;color:var(--tx-3);line-height:1.5}
-    .mk-scopes b{color:var(--tx-2);font-weight:600}
-    .mk-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
-    .mk-foot button{min-height:30px;padding:0 12px;border-radius:8px;font:inherit;font-size:12.5px;
+[data-mv-app="market"] .mk-card h4{margin:0;font-size:14px;display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+[data-mv-app="market"] .mk-card h4 .pub{font-size:11px;color:var(--tx-4);font-weight:400}
+[data-mv-app="market"] .mk-d{color:var(--tx-3);font-size:12.5px;margin:0;flex:1}
+[data-mv-app="market"] .mk-meta{font-family:var(--mono);font-size:10.5px;color:var(--tx-4)}
+[data-mv-app="market"] .mk-scopes{font-size:11px;color:var(--tx-3);line-height:1.5}
+[data-mv-app="market"] .mk-scopes b{color:var(--tx-2);font-weight:600}
+[data-mv-app="market"] .mk-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
+[data-mv-app="market"] .mk-foot button{min-height:30px;padding:0 12px;border-radius:8px;font:inherit;font-size:12.5px;
       border:1px solid var(--glass-line, rgba(255,255,255,.11));background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx);cursor:pointer}
-    .mk-foot .go{color:var(--private,#3FCF95);border-color:currentColor}
-    .mk-foot .rm{color:var(--public,#E0A33C);border-color:currentColor}
-    .mk-st{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid;margin-left:auto}
-    .mk-st[data-in="true"]{color:var(--private,#3FCF95);border-color:currentColor}
-    .mk-st[data-in="false"]{color:var(--tx-4);border-color:var(--glass-line, rgba(255,255,255,.11))}
-    .mk-note{font-size:11.5px;color:var(--tx-3)}
-    .mk-note[data-kind="err"]{color:var(--accent,#FF5A60)}
-    .mk-empty{color:var(--tx-4);padding:22px 2px;font-size:13px;max-width:60ch;line-height:1.6}
+[data-mv-app="market"] .mk-foot .go{color:var(--private,#3FCF95);border-color:currentColor}
+[data-mv-app="market"] .mk-foot .rm{color:var(--public,#E0A33C);border-color:currentColor}
+[data-mv-app="market"] .mk-st{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid;margin-left:auto}
+[data-mv-app="market"] .mk-st[data-in="true"]{color:var(--private,#3FCF95);border-color:currentColor}
+[data-mv-app="market"] .mk-st[data-in="false"]{color:var(--tx-4);border-color:var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="market"] .mk-note{font-size:11.5px;color:var(--tx-3)}
+[data-mv-app="market"] .mk-note[data-kind="err"]{color:var(--accent,#FF5A60)}
+[data-mv-app="market"] .mk-empty{color:var(--tx-4, #8a8f99);padding:22px 2px;font-size:13px;max-width:60ch;line-height:1.6}
+
+    /* An explained nothing. A legitimate zero and a failed read must not look
+       alike: this one is quiet and left-ruled in the muted colour, the .mk-broke
+       below is ruled in the alarm colour. Reading the border should be enough to
+       know which of the two you are looking at before reading a word. */
+[data-mv-app="market"] .mk-said{max-width:64ch;padding:16px 0 16px 15px;margin:10px 0 0;
+      border-left:2px solid var(--glass-line-2, rgba(255,255,255,.14))}
+[data-mv-app="market"] .mk-said h6{margin:0 0 7px;font-size:13.5px;font-weight:600;color:var(--tx-2, #c6cad2)}
+    /* The sentence. Slightly larger than the surrounding chrome and given room
+       to breathe, because on this tab it is the content — everything else here
+       is a container for it. */
+[data-mv-app="market"] .mk-said p{margin:0;font-size:13px;line-height:1.65;color:var(--tx-3, #9aa0aa)}
+[data-mv-app="market"] .mk-said .src{margin:9px 0 0;font-family:var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      font-size:10.5px;color:var(--tx-4, #8a8f99)}
+[data-mv-app="market"] .mk-broke{border-left-color:var(--accent, #FF5A60)}
+[data-mv-app="market"] .mk-broke h6{color:var(--accent, #FF5A60)}
+[data-mv-app="market"] .mk-broke .src{color:var(--tx-3, #9aa0aa)}
+
+    /* Capability chips on a provider card. Present and absent are both worth
+       drawing — "does not support persona" is a fact about the transport, and
+       omitting the absent ones would leave the reader unable to tell a narrow
+       provider from a short list. */
+[data-mv-app="market"] .mk-caps{display:flex;flex-wrap:wrap;gap:5px;margin:1px 0 0}
+[data-mv-app="market"] .mk-caps span{font-size:10.5px;padding:2px 7px;border-radius:999px;
+      border:1px solid var(--glass-line, rgba(255,255,255,.11));color:var(--tx-4, #8a8f99)}
+[data-mv-app="market"] .mk-caps span[data-on="true"]{color:var(--private,#3FCF95);border-color:currentColor}
+[data-mv-app="market"] .mk-caps span[data-on="false"]{text-decoration:line-through;opacity:.55}
   `;
   root.appendChild(style);
 
@@ -128,7 +163,6 @@ export function mount(host, root) {
 
   let tab = "apps";
   let query = "";
-  let sessionId = null;
 
   const tabsEl = top.querySelector("#mkTabs");
   for (const t of TABS) {
@@ -198,6 +232,49 @@ export function mount(host, root) {
     p.className = "mk-empty";
     p.textContent = text;
     return p;
+  }
+
+  /**
+   * An empty list, with the reason it is empty.
+   *
+   * The whole argument for this component: a store that shows you an empty grid
+   * has told you "you have none", and that is a claim about YOUR setup. Very
+   * often the true statement is about the deployment's — a provider was never
+   * composed, so nothing was ever going to be found. Those lead to different
+   * next actions and only one of them is a bug, so the tab says which.
+   *
+   * @param head  the one-line claim
+   * @param why   ONE plain sentence. Not a paragraph — a reader who bounces off
+   *              the first clause has learned nothing, and this is the only
+   *              thing on the tab worth reading.
+   * @param src   optional machine-readable provenance, in the mono face
+   * @param kind  "none" for a legitimate zero, "broke" for a failed read
+   */
+  function said(head, why, src, kind) {
+    const box = document.createElement("div");
+    box.className = "mk-said" + (kind === "broke" ? " mk-broke" : "");
+    const h = document.createElement("h6");
+    h.textContent = head;
+    box.appendChild(h);
+    const p = document.createElement("p");
+    p.textContent = why;
+    box.appendChild(p);
+    if (src) {
+      const s = document.createElement("p");
+      s.className = "src";
+      s.textContent = src;
+      box.appendChild(s);
+    }
+    return box;
+  }
+
+  /* An explanation is prose, not a card. Left in mk-grid it would be squeezed
+     into one 248px column and the sentence would wrap eight times, so the grid
+     comes off first — the same move renderApps makes for the shelf. */
+  function explain(grid, head, why, src, kind) {
+    grid.className = "";
+    grid.appendChild(said(head, why, src, kind));
+    setCount("");
   }
 
   async function act(item, action, note, btn) {
@@ -413,28 +490,149 @@ export function mount(host, root) {
     }
   }
 
+  /* ---- Skills ------------------------------------------------------------
+     This tab is empty in this profile, and getting the empty state right is the
+     entire job.
+
+     It used to say: "No skills are registered. Skills come from the filesystem
+     skill provider — add a SKILL.md under a skills directory the harness
+     scans." Every clause of that is advice for a problem this deployment does
+     not have. The registry IS mounted, discovery DOES run, and it finds nothing
+     because `skill-filesystem` — the provider that reads SKILL.md off disk — is
+     not composed here at all. So the file that sentence tells you to write
+     would sit on disk with nothing looking at it, and you would be left
+     debugging your own directory layout to explain a decision somebody made in
+     the composition. Sending a reader after a phantom is worse than saying
+     nothing.
+
+     Three outcomes, three different things drawn:
+       available && length  the catalogue
+       available && empty   a composition choice, said in one sentence
+       !available           the registry itself is not mounted
+       error                a real failure, and it looks like one */
   async function renderSkills(grid) {
-    if (!sessionId) { grid.appendChild(empty("Connecting to the harness…")); return; }
-    const v = await window.MVDsh.rpc("skill.list", { sessionId });
-    const shown = (v.skills || []).filter((s) => match(s.name, s.description));
-    setCount(shown.length + " skills");
-    if (!shown.length) { grid.appendChild(empty("No skills are registered. Skills come from the filesystem skill provider — add a SKILL.md under a skills directory the harness scans.")); return; }
+    const r = await host.invoke("skills");
+
+    if (r.error) {
+      explain(grid,
+        "The skill catalogue could not be read.",
+        "This is a failure rather than an absence — the registry is mounted and the read itself raised, so an empty tab here would be the error's shape and would say nothing about whether skills exist.",
+        r.error, "broke");
+      return;
+    }
+
+    if (!r.available) {
+      explain(grid,
+        "Skills are not part of this deployment.",
+        "The skill registry is not composed in this profile at all, so there is no catalogue to be empty — nothing can register a skill and nothing can load one.",
+        "ctx.skills · not mounted");
+      return;
+    }
+
+    const skills = r.skills || [];
+    if (!skills.length) {
+      /* The sentence this whole tab exists for. */
+      explain(grid,
+        "No skills are configured.",
+        "Skills come from a provider this profile does not compose — skill-filesystem, the one that reads SKILL.md files off disk — so the registry is mounted and discovery ran and found nothing, which is a choice about what this deployment loads rather than a fault to go and fix.",
+        "@deepseek-ai/dsh-skill-filesystem · not in this composition");
+      return;
+    }
+
+    const shown = skills.filter((s) => match(s.name, s.description, s.provider));
+    setCount(skills.length + (skills.length === 1 ? " skill" : " skills"));
+    if (!shown.length) { grid.appendChild(empty("No skills match that search.")); return; }
     for (const s of shown) {
-      grid.appendChild(card({ name: s.name, meta: "skill", description: s.description || "", status: "loaded", installed: true }));
+      grid.appendChild(card({
+        name: s.name,
+        /* The provider, where the Apps tab puts the publisher. Which provider
+           won a skill name is the first thing you need when two disagree — and
+           it is the same field the empty state is about, so a populated tab and
+           an empty one are talking about the same thing. No `meta` row: the
+           name IS the id here, and printing it twice is not identification. */
+        publisher: s.provider || "",
+        description: s.description || "",
+        status: "loaded",
+        installed: true,
+      }));
     }
   }
 
-  async function renderAgents(grid) {
-    if (!sessionId) { grid.appendChild(empty("Connecting to the harness…")); return; }
-    const v = await window.MVDsh.rpc("subagent.list", { parentSessionId: sessionId });
-    const shown = (v.entries || []).filter((e) => match(e.name || e.id || "", e.status || ""));
-    setCount(shown.length + " agents");
-    if (!shown.length) {
-      grid.appendChild(empty("No subagents are running. The agent spawns them when a task needs delegating — they appear here while they work, and this list is live rather than a catalogue."));
+  /* ---- Agents ------------------------------------------------------------
+     Providers, not children. `ctx.subagents` is a named-provider registry —
+     several coexist, a delegation names one — so what belongs on a marketplace
+     tab is the registered transports and what each supports, which is stable
+     and tells you what the agent CAN do. The running children are a live list
+     and Task Manager already owns it; showing them here would make the tab
+     empty whenever nothing happened to be delegating, which reads as "you have
+     no way to delegate" and is a different and false statement. */
+  const CAPS = [
+    ["outputSchema", "structured output"],
+    ["depthLimit", "depth cap"],
+    ["toolFilter", "tool scoping"],
+    ["persona", "persona"],
+  ];
+
+  async function renderSubagents(grid) {
+    const r = await host.invoke("subagents");
+
+    if (r.error) {
+      explain(grid,
+        "The delegation providers could not be read.",
+        "This is a failure rather than an absence — the seam is mounted and the read itself raised, so an empty list here would be the error's shape and not the registry's.",
+        r.error, "broke");
       return;
     }
-    for (const e of shown) {
-      grid.appendChild(card({ name: e.name || e.id, meta: e.id, description: e.status || "", status: "running", installed: true }));
+
+    if (!r.available) {
+      explain(grid,
+        "Delegation is not part of this deployment.",
+        "The subagent seam is not composed in this profile, so the agent has no way to start a child at all and the subagent tools have nothing to dispatch to.",
+        "ctx.subagents · not mounted");
+      return;
+    }
+
+    const providers = r.providers || [];
+    if (!providers.length) {
+      explain(grid,
+        "No delegation providers are registered.",
+        "The seam is mounted but nothing has registered a transport under a name, and a provider is the thing that actually runs a child — so a subagent tool call would be accepted and then have nowhere to start one.",
+        "ctx.subagents.list() · empty");
+      return;
+    }
+
+    const shown = providers.filter((p) => match(p.name, p.inheritsParentContext ? "inherits history" : "fresh"));
+    setCount(providers.length + (providers.length === 1 ? " provider" : " providers"));
+    if (!shown.length) { grid.appendChild(empty("No providers match that search.")); return; }
+
+    for (const p of shown) {
+      const c = card({
+        name: p.name,
+        publisher: p.continuable ? "one-shot · continuable" : "one-shot only",
+        meta: "subagent provider",
+        /* Read straight off the provider rather than worded per-name: this flag
+           is descriptive and the .d.ts is explicit that it says nothing about
+           tools or inherited authority, so the copy must not imply more. */
+        description: p.inheritsParentContext
+          ? "A child starts with the parent's completed-turn history in front of it."
+          : "A child starts fresh — none of the parent's conversation comes with it.",
+        status: "registered",
+        installed: true,
+      });
+      /* Capabilities are checked BEFORE dispatch: a request naming one the
+         provider lacks is refused outright rather than quietly downgraded, so
+         these chips are the difference between a delegation that runs and one
+         that is rejected. Worth the row. */
+      const caps = document.createElement("div");
+      caps.className = "mk-caps";
+      for (const [k, label] of CAPS) {
+        const s = document.createElement("span");
+        s.setAttribute("data-on", String(!!(p.capabilities || {})[k]));
+        s.textContent = label;
+        caps.appendChild(s);
+      }
+      c.appendChild(caps);
+      grid.appendChild(c);
     }
   }
 
@@ -484,7 +682,7 @@ export function mount(host, root) {
     try {
       if (tab === "apps") await renderApps(grid);
       else if (tab === "skills") await renderSkills(grid);
-      else if (tab === "agents") await renderAgents(grid);
+      else if (tab === "agents") await renderSubagents(grid);
       else if (tab === "models") await renderModels(grid);
       else await renderAutomations(grid);
     } catch (e) {
@@ -492,17 +690,12 @@ export function mount(host, root) {
     }
   }
 
-  /* Skills and subagents are session-scoped in the harness, so this needs a
-     session id. Borrow the one the desktop bridge already has rather than
-     creating another. */
-  try {
-    if (window.MVDsh) {
-      window.MVDsh.rpc("session.create", {}).then((v) => {
-        sessionId = v.sessionId;
-        if (tab === "skills" || tab === "agents") render();
-      });
-    }
-  } catch (e) {}
+  /* No session is minted here any more. Opening the marketplace used to call
+     session.create purely so two tabs could pass a sessionId to RPCs that never
+     wanted one — a live agent session created as a side effect of browsing a
+     catalogue, which then showed up in Task Manager. Neither listing is
+     session-scoped: the skill catalogue read with no `scope` is the global
+     layer, and the provider registry is deployment-wide. */
 
   paintTabs();
   render();

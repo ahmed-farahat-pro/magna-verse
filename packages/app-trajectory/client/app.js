@@ -27,41 +27,41 @@ export function mount(host, root) {
     /* The root rule targets the attribute, not a class: this element is the
    Console's own window body and assigning className to it wipes win-body. */
 [data-mv-app="trajectory"]{height:100%;display:flex;font-size:13px;overflow:hidden}
-    .tj-side{width:230px;flex:none;border-right:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;flex-direction:column}
-    .tj-side h4{margin:0;padding:10px 12px;font-size:11px;letter-spacing:.05em;color:var(--tx-4);
+[data-mv-app="trajectory"] .tj-side{width:230px;flex:none;border-right:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;flex-direction:column}
+[data-mv-app="trajectory"] .tj-side h4{margin:0;padding:10px 12px;font-size:11px;letter-spacing:.05em;color:var(--tx-4);
       border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));font-weight:650}
-    .tj-list{overflow:auto;flex:1}
-    .tj-list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));
+[data-mv-app="trajectory"] .tj-list{overflow:auto;flex:1}
+[data-mv-app="trajectory"] .tj-list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));
       background:transparent;color:var(--tx-2);padding:9px 12px;font:inherit;font-size:12.5px;cursor:pointer;
       border-radius:0;min-height:auto}
-    .tj-list button:hover{background:var(--glass-3, rgba(255,255,255,.09))}
-    .tj-list button[aria-current="true"]{background:var(--glass-3, rgba(255,255,255,.09));color:var(--tx)}
-    .tj-list .ttl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .tj-list .sub{display:block;font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin-top:2px}
-    .tj-main{flex:1;display:flex;flex-direction:column;min-width:0}
-    .tj-head{padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:10px;
+[data-mv-app="trajectory"] .tj-list button:hover{background:var(--glass-3, rgba(255,255,255,.09))}
+[data-mv-app="trajectory"] .tj-list button[aria-current="true"]{background:var(--glass-3, rgba(255,255,255,.09));color:var(--tx)}
+[data-mv-app="trajectory"] .tj-list .ttl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-mv-app="trajectory"] .tj-list .sub{display:block;font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin-top:2px}
+[data-mv-app="trajectory"] .tj-main{flex:1;display:flex;flex-direction:column;min-width:0}
+[data-mv-app="trajectory"] .tj-head{padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:10px;
       align-items:center;flex-wrap:wrap}
-    .tj-head .stat{font-size:11.5px;color:var(--tx-3)}
-    .tj-head .stat b{color:var(--tx);font-weight:600}
-    .tj-head label{font-size:11.5px;color:var(--tx-3);display:flex;gap:5px;align-items:center;cursor:pointer}
-    .tj-body{flex:1;overflow:auto;padding:12px 14px}
-    .ev{border-left:2px solid var(--glass-line, rgba(255,255,255,.11));padding:0 0 12px 12px;margin:0 0 2px;position:relative}
-    .ev::before{content:"";position:absolute;left:-5px;top:4px;width:8px;height:8px;border-radius:50%;
+[data-mv-app="trajectory"] .tj-head .stat{font-size:11.5px;color:var(--tx-3)}
+[data-mv-app="trajectory"] .tj-head .stat b{color:var(--tx);font-weight:600}
+[data-mv-app="trajectory"] .tj-head label{font-size:11.5px;color:var(--tx-3);display:flex;gap:5px;align-items:center;cursor:pointer}
+[data-mv-app="trajectory"] .tj-body{flex:1;overflow:auto;padding:12px 14px}
+[data-mv-app="trajectory"] .ev{border-left:2px solid var(--glass-line, rgba(255,255,255,.11));padding:0 0 12px 12px;margin:0 0 2px;position:relative}
+[data-mv-app="trajectory"] .ev::before{content:"";position:absolute;left:-5px;top:4px;width:8px;height:8px;border-radius:50%;
       background:var(--tx-4)}
-    .ev[data-k="search"]::before{background:var(--signal,#8B7CFF)}
-    .ev[data-k="tool"]::before{background:var(--cyan,#4FD1C5)}
-    .ev[data-k="approval"]::before{background:var(--public,#E0A33C)}
-    .ev[data-k="user"]::before{background:var(--private,#3FCF95)}
-    .ev[data-k="turn"]::before{background:var(--accent,#FF5A60)}
-    .ev .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-    .ev .nm{font-family:var(--mono);font-size:12px;color:var(--tx)}
-    .ev[data-k="search"] .nm{color:var(--signal,#8B7CFF)}
-    .ev .tag{font-size:10px;padding:1px 7px;border-radius:999px;border:1px solid var(--glass-line, rgba(255,255,255,.11));color:var(--tx-4)}
-    .ev .t{font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin-left:auto}
-    .ev pre{margin:5px 0 0;font-family:var(--mono);font-size:11.5px;color:var(--tx-3);white-space:pre-wrap;
+[data-mv-app="trajectory"] .ev[data-k="search"]::before{background:var(--signal,#8B7CFF)}
+[data-mv-app="trajectory"] .ev[data-k="tool"]::before{background:var(--cyan,#4FD1C5)}
+[data-mv-app="trajectory"] .ev[data-k="approval"]::before{background:var(--public,#E0A33C)}
+[data-mv-app="trajectory"] .ev[data-k="user"]::before{background:var(--private,#3FCF95)}
+[data-mv-app="trajectory"] .ev[data-k="turn"]::before{background:var(--accent,#FF5A60)}
+[data-mv-app="trajectory"] .ev .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+[data-mv-app="trajectory"] .ev .nm{font-family:var(--mono);font-size:12px;color:var(--tx)}
+[data-mv-app="trajectory"] .ev[data-k="search"] .nm{color:var(--signal,#8B7CFF)}
+[data-mv-app="trajectory"] .ev .tag{font-size:10px;padding:1px 7px;border-radius:999px;border:1px solid var(--glass-line, rgba(255,255,255,.11));color:var(--tx-4)}
+[data-mv-app="trajectory"] .ev .t{font-family:var(--mono);font-size:10.5px;color:var(--tx-4);margin-left:auto}
+[data-mv-app="trajectory"] .ev pre{margin:5px 0 0;font-family:var(--mono);font-size:11.5px;color:var(--tx-3);white-space:pre-wrap;
       word-break:break-word;max-height:190px;overflow:auto;background:var(--glass-2, rgba(255,255,255,.06));padding:7px 9px;
       border-radius:7px}
-    .tj-empty{color:var(--tx-4);padding:24px 4px;max-width:56ch;line-height:1.6}
+[data-mv-app="trajectory"] .tj-empty{color:var(--tx-4);padding:24px 4px;max-width:56ch;line-height:1.6}
   `;
   root.appendChild(style);
 

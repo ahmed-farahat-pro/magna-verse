@@ -3,6 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { MagnaOS } from "./registry.js";
 import { createDesktopHandler } from "./http.js";
+import { createAuth } from "./auth.js";
+import { createSys } from "./sys.js";
+import { createData } from "./data.js";
 import { registerOsTools } from "./tools.js";
 import { wireBrain } from "./brain.js";
 import { catalogue, mutatePlugin } from "./market.js";
@@ -51,22 +54,14 @@ export const inject = ["webServer", "tools", "systemPrompt"];
 function harnessSurface(ctx) {
   const get = (k) => { try { return ctx.get ? ctx.get(k) : null; } catch { return null; } };
   return {
-    async skills(sessionId) {
-      const svc = get("skills");
-      if (!svc || !sessionId) return { available: !!svc, skills: [] };
-      try {
-        const list = await svc.list({ sessionId });
-        return { available: true, skills: list.skills || list || [] };
-      } catch (e) { return { available: true, skills: [], error: e.message }; }
-    },
-    async subagents(parentSessionId) {
-      const svc = get("subagents");
-      if (!svc) return { available: false, entries: [] };
-      try {
-        const r = await svc.list ? await svc.list({ parentSessionId }) : { entries: [] };
-        return { available: true, entries: r.entries || [] };
-      } catch (e) { return { available: true, entries: [], error: e.message }; }
-    },
+    /* `skills` and `subagents` used to live here too, as a second reader for
+       seams `os.sys` already holds live handles to — and the second reader was
+       the wrong one twice over: it called `skills.list({sessionId})` (the
+       registry takes a VIEW, not a session) and `await svc.list ? … : …`, which
+       parses as `(await svc.list) ? …` and so passed `{parentSessionId}` to a
+       method that takes no arguments and returns provider NAMES. Both returned
+       plausible-looking empty results and the tabs read as "you have none".
+       One reader per seam now: os.sys.skills() and os.sys.subagents(). */
     async models() {
       const svc = get("llm");
       if (!svc) return { available: false, groups: [] };
@@ -237,11 +232,96 @@ export function apply(ctx, raw = {}) {
     },
   };
 
+  /* Shell, filesystem and web, borrowed from the harness. Injected inside
+     createSys() through ctx.inject rather than declared at module level, so a
+     profile without them costs the nodes that need them and not the desktop. */
+  os.sys = createSys(ctx);
+
+  /* App data in Postgres, per workspace, as the signed-in user.
+     Set up here beside os.sys so an app reaches both the same way. It needs
+     auth, so it is attached after createAuth below — declared here only to keep
+     the two surfaces named together. */
+  os.data = null;
+
+  /* Every service the harness publishes, as of dsh 0.1.0-rc.7. Probed rather
+     than assumed: a name here that is missing at runtime means the profile
+     does not compose it, which is a different fact from "the harness cannot
+     do that" and leads to a different decision. */
+  const HARNESS_SERVICES = [
+    "fs", "shell", "subprocess", "sandbox", "web", "terminals",
+    "approval", "permissionPresets", "userQuestions",
+    "jobs", "workflowEngine", "skills", "subagents", "agents",
+    "storage", "storageDomain", "attachments", "spillStore", "workspaceRegistry",
+    "codeRuntime", "llm", "tools", "sessions", "systemPrompt",
+    "settings", "credentials", "tokenMeter", "webServer",
+  ];
+
+  /**
+   * Which layer-1 services this plugin can actually reach.
+   *
+   * Cordis refuses a property that was not declared in `inject`, so a bare
+   * `ctx.fs` here would throw rather than report. `ctx.get(name)` asks the
+   * container instead: present, absent, or present-but-not-injected are three
+   * different answers and this tells them apart.
+   */
+  function methodsOf(svc) {
+    const out = new Set();
+    for (let o = svc; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+      for (const k of Object.getOwnPropertyNames(o)) {
+        if (k === "constructor" || k.startsWith("_")) continue;
+        let d;
+        try { d = Object.getOwnPropertyDescriptor(o, k); } catch { continue; }
+        /* Only call `typeof` on data properties. Touching a getter here would
+           run it, and some of these getters have side effects. */
+        if (d && typeof d.value === "function") out.add(k);
+      }
+    }
+    return [...out].sort();
+  }
+
+  os.capabilities = function () {
+    const declared = new Set(inject);
+    return {
+      injectedByOs: inject.slice(),
+      services: HARNESS_SERVICES.map((name) => {
+        let svc = null;
+        try { svc = ctx.get(name); } catch { svc = null; }
+        return {
+          name,
+          present: svc != null,
+          injectedHere: declared.has(name),
+          /* The method list, read off the prototype. Reading the shape from
+             the live object rather than from a README is the whole point: a
+             README describes the version somebody wrote it against. */
+          methods: svc ? methodsOf(svc) : [],
+        };
+      }),
+    };
+  };
+
+  /* ---- identity ---------------------------------------------------------
+     Layer 2 owns the login, because layer 2 owns the thing being protected.
+     `consoleRoot` is the repo, which is where `.env` lives — so the single
+     documented start command brings the database connection with it instead
+     of quietly coming up without one. */
+  const auth = createAuth({ repoRoot: config.consoleRoot });
+  if (auth.enabled) {
+    /* Per-workspace app data, reached as the signed-in user so row-level
+       security decides what comes back. Null without auth, and apps check for
+       it: a single-user deployment with no database still opens, it just keeps
+       its documents in a storage domain instead. */
+    os.data = createData({ supabaseUrl: auth.supabaseUrl, anonKey: auth.anonKey });
+    console.log("[magna-os] sign-in enabled - " + auth.supabaseUrl);
+  } else {
+    console.log("[magna-os] single-user mode - no SUPABASE_URL, the desktop opens without a login");
+  }
+
   const handler = createDesktopHandler({
     root: resolve(HERE, "..", "public"),
     mount: config.mount,
     consoleRoot: config.consoleRoot,
     os,
+    auth,
   });
   ctx.effect(
     () => ctx.webServer.register({ kind: "prefix", path: config.mount, handler }),
@@ -311,6 +391,19 @@ export function apply(ctx, raw = {}) {
 
   /* Stage 0 boot line — the one signal that says the layer is up. */
   console.log("[magna-os] layer 2 up — desktop at " + config.mount + ", watching every session");
+
+  /* Which seams actually resolved, printed once.
+     `ctx.inject` fires whenever the service appears, so a seam listed in the
+     roster and a seam you can call are different facts — and until now the only
+     way to tell them apart was to call one and read the error. A profile that
+     drops a row should say so at boot rather than at the moment a user clicks
+     the feature. Deferred a tick because injections settle after apply(). */
+  setTimeout(() => {
+    const have = os.sys.available();
+    const miss = os.sys.missing();
+    console.log("[magna-os] seams reachable (" + have.length + "): " + have.join(", "));
+    if (miss.length) console.log("[magna-os] seams absent (" + miss.length + "): " + miss.join(", "));
+  }, 0);
   os.observe({ appId: "os", verb: "open", target: config.mount, actor: "system", summary: "MagnaVERSE OS mounted" });
 }
 

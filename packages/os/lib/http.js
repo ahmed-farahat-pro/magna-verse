@@ -1,4 +1,7 @@
 import { readFile } from "node:fs/promises";
+import { createCollections } from "./collections.js";
+import { createDocuments } from "./documents.js";
+import { createScope } from "./scope.js";
 import { extname, join, normalize, resolve, sep } from "node:path";
 
 const MIME = {
@@ -58,6 +61,42 @@ async function serveFrom(root, rel, req, res) {
 }
 
 /**
+ * Does this route need a signed-in caller?
+
+ * Written as a deny-by-default list of what is PUBLIC rather than a list of
+ * what is protected. A new route added next month is guarded automatically;
+ * with the polarity the other way it would be exposed automatically, and
+ * nothing would say so.
+ */
+/* The shell's own static files. Not a list of what is safe to leak — these
+   carry no data at all — but a list of what the sign-in page needs in order to
+   BE a sign-in page.
+
+   mv-dsh.js is on it because leaving it off broke the desktop in a way that
+   looked like an application bug: the Console pulls it in with a plain
+   <script src>, a 401 leaves window.MVDsh undefined, and since signing in does
+   not reload the page, the model picker never appeared until someone pressed
+   refresh. Guarding a static script guards nothing — every call it makes is
+   guarded on its own. */
+const SHELL_FILES = ["mv-dsh.js", "app.js"];
+
+/* Reached with an Authorization header instead of a cookie, by services that
+   have no session. They are not unguarded — the handler requires a bearer token
+   and proves it against the database — but the cookie guard must not refuse
+   them before they get there. */
+const BEARER_ROUTES = ["__os/scope-token"];
+
+function needsSession(rel) {
+  if (rel === "" || rel === "console") return false;              /* redirects to the shell */
+  if (rel.startsWith("console/")) return false;                    /* the shell: it holds the form */
+  if (rel.startsWith("vendor/") || rel.startsWith("assets/")) return false;
+  if (SHELL_FILES.indexOf(rel) >= 0) return false;                 /* the bridge the shell script-tags in */
+  if (rel.startsWith("hook/")) return false;                       /* app ingress: the app authenticates it */
+  if (BEARER_ROUTES.indexOf(rel) >= 0) return false;               /* guarded by the bearer token instead */
+  return true;
+}
+
+/**
  * Build the `/desktop` request handler.
  *
  * Serving the desktop from inside dsh is the entire architectural move: the
@@ -66,12 +105,33 @@ async function serveFrom(root, rel, req, res) {
  * worked around. `/api` is itself just a registered prefix route, so this one
  * is exactly as legitimate.
  *
- * @param opts {{root:string, mount:string, os:object}}
+ * @param opts {{root:string, mount:string, os:object, auth?:object}}
  */
 export function createDesktopHandler(opts) {
   const root = resolve(opts.root);
   const mount = opts.mount;
   const os = opts.os;
+  /* Identity, when a database is configured. Null means single-user mode:
+     the desktop opens straight away, exactly as it did before there was a
+     login at all. That is a deliberate mode, not a fallback that happens to
+     work — a developer with no Postgres should get a working desktop, and a
+     deployment with Postgres should get a locked one. */
+  const auth = opts.auth || null;
+  /* The folder tree, over PostgREST as the caller. Built only when there is a
+     database to reach — in single-user mode there is no JWT to carry. */
+  /* Scope tokens for the knowledge service. Its own signing key — a login
+     token and a capability token answer different questions and should not
+     share a signature. */
+  const scope = createScope({ repoRoot: opts.consoleRoot });
+  const collections = auth && auth.enabled
+    ? createCollections({ supabaseUrl: auth.supabaseUrl, anonKey: auth.anonKey, scope })
+    : null;
+  /* Documents in the knowledge base. The CRUD half of the split with the
+     knowledge service: this side owns identity, placement and access; that side
+     owns chunking, embedding and search. */
+  const documents = auth && auth.enabled
+    ? createDocuments({ supabaseUrl: auth.supabaseUrl, anonKey: auth.anonKey })
+    : null;
   /* The MagnaVERSE Console lives in the repo, not in this package. Serving it
      under `<mount>/console/` is not cosmetic: the file references its sibling
      apps relatively ("app-docs.html") and Monaco as "../vendor/monaco/". At
@@ -102,6 +162,56 @@ export function createDesktopHandler(opts) {
     if (rel.includes("\0")) {
       res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
       res.end("bad request");
+      return;
+    }
+
+    /* ---- identity --------------------------------------------------------
+       `<mount>/auth/*` is this plugin's own namespace, so it disappears with
+       the plugin like every other OS route. */
+    if (auth && rel.startsWith("auth/")) {
+      if (await auth.handle(rel, req, res, readBody, sendJson)) return;
+    }
+
+    /* ---- scope tokens ----------------------------------------------------
+       Hands out a short-lived capability naming exact folders, after checking
+       against the database that the caller can actually see them. */
+    if (collections && rel === "__os/scope-token") {
+      /* Two callers, two credentials. The desktop presents a session cookie;
+         another service presents the user's login token in an Authorization
+         header, because a service has no cookie and never will. Both end up as
+         the same caller object, and neither is trusted for the tenant — that
+         comes from the folder row. */
+      const caller = auth.bearerOf(req) || await auth.tenantOf(req);
+      if (await collections.mintScope(req, res, readBody, sendJson, caller)) return;
+    }
+
+    /* ---- the folder tree -------------------------------------------------
+       Placed before the method gate because it answers POST, PATCH and DELETE
+       as well as GET, and after the session guard because every one of them
+       needs a caller. */
+    /* Documents in the knowledge base. Same guard shape as collections: the
+       caller comes from the session, and RLS decides the rest. */
+    if (documents && (rel === "__os/documents" || rel.startsWith("__os/documents/"))) {
+      const caller = auth ? await auth.tenantOf(req) : null;
+      if (await documents.handle(rel.slice("__os/documents".length), req, res, readBody, sendJson, caller)) return;
+    }
+
+    if (collections && (rel === "__os/collections" || rel.startsWith("__os/collections/"))) {
+      if (auth.enabled && !auth.sessionOf(req)) { sendJson(res, 401, { ok: false, error: "not signed in" }); return; }
+      const caller = await auth.tenantOf(req);
+      if (await collections.handle(rel.slice("__os/collections".length), req, res, readBody, sendJson, caller)) return;
+    }
+
+    /* ---- the guard -------------------------------------------------------
+       Everything that can DO something needs a session: the command bus, the
+       marketplace, the journal, and the app client halves. The Console's own
+       markup and assets deliberately do not — the desktop's boot screen IS
+       the sign-in form, so withholding it would leave nowhere to sign in.
+
+       Serving the shell is not serving the system. A signed-out visitor gets
+       a page with a form and nothing behind it. */
+    if (auth && auth.enabled && needsSession(rel) && !auth.sessionOf(req)) {
+      sendJson(res, 401, { ok: false, error: "not signed in" });
       return;
     }
 
@@ -189,7 +299,16 @@ export function createDesktopHandler(opts) {
         return;
       }
       try {
-        const result = await os.invoke(body.appId, body.command, body.args || {});
+        /* The fourth argument is the caller, derived from the session cookie
+           and never from the request body — a workspace id taken from a body
+           is a workspace id a caller can forge. The OS already learned this
+           once: `scopeFor` stamps appId from the registration rather than
+           from whoever is calling, for exactly this reason. */
+        /* Awaited: tenantOf may refresh an expired access token first, so a
+           plugin that forwards `caller.jwt` to a service is never handed a
+           token that died an hour ago. */
+        const caller = auth ? await auth.tenantOf(req) : null;
+        const result = await os.invoke(body.appId, body.command, body.args || {}, caller);
         sendJson(res, 200, { ok: true, result: result === undefined ? null : result });
       } catch (e) {
         sendJson(res, 400, { ok: false, error: e.message });
@@ -212,6 +331,16 @@ export function createDesktopHandler(opts) {
       return;
     }
     if (rel === "__os/apps") { sendJson(res, 200, { apps: os.apps() }); return; }
+
+    /* ---- what the harness is actually offering us ----------------------
+       Which layer-1 services are reachable from where the OS sits. This is
+       not documentation — documentation about a plugin tree drifts the first
+       time somebody edits a bundle. It asks the live context.
+
+       It exists because the question "can an app just use ctx.fs?" was
+       answered wrongly once, and a 254-line in-plugin reimplementation of
+       shell, fs and http was written on the strength of that answer. */
+    if (rel === "__os/capabilities") { sendJson(res, 200, os.capabilities()); return; }
 
     /* ---- layer 3 assets -------------------------------------------------
        Each installed app serves its browser half from its own package

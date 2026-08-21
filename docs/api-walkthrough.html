@@ -1,0 +1,1153 @@
+<title>From Signup to Search</title>
+<style>
+/* Tokens. Bare :root is the complete light palette; the blocks below redefine
+   tokens only — a colour defined solely inside a media query never applies in
+   the un-stamped "system" state most readers are in. */
+:root{
+  --paper:#F5F3F1;      /* warm grey, biased a hair toward the accent */
+  --card:#FCFBFA;
+  --sunk:#EBE7E4;
+  --ink:#191512;
+  --ink-2:#4A423C;
+  --ink-3:#736A63;
+  --ink-4:#A39A92;
+  --rule:#DDD7D2;
+  --rule-2:#EAE5E1;
+
+  --accent:#B3202A;                          /* Magna's own red. One bold place. */
+  --accent-soft:rgba(179,32,42,.08);
+  --accent-line:rgba(179,32,42,.30);
+
+  --ok:#1F7A4D;   --ok-bg:rgba(31,122,77,.10);
+  --warn:#96650F; --warn-bg:rgba(150,101,15,.11);
+  --deny:#B3202A; --deny-bg:rgba(179,32,42,.09);
+
+  --shadow:0 1px 2px rgba(25,21,18,.05), 0 8px 22px rgba(25,21,18,.06);
+  --sans:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#141110; --card:#1C1917; --sunk:#252120;
+    --ink:#F0EBE7; --ink-2:#BEB4AC; --ink-3:#948A82; --ink-4:#6B625C;
+    --rule:#332E2B; --rule-2:#282322;
+    --accent:#F2727A; --accent-soft:rgba(242,114,122,.13); --accent-line:rgba(242,114,122,.34);
+    --ok:#5CC48A;   --ok-bg:rgba(92,196,138,.13);
+    --warn:#D9A445; --warn-bg:rgba(217,164,69,.13);
+    --deny:#F2727A; --deny-bg:rgba(242,114,122,.13);
+    --shadow:0 1px 2px rgba(0,0,0,.42), 0 8px 24px rgba(0,0,0,.36);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#141110; --card:#1C1917; --sunk:#252120;
+  --ink:#F0EBE7; --ink-2:#BEB4AC; --ink-3:#948A82; --ink-4:#6B625C;
+  --rule:#332E2B; --rule-2:#282322;
+  --accent:#F2727A; --accent-soft:rgba(242,114,122,.13); --accent-line:rgba(242,114,122,.34);
+  --ok:#5CC48A;   --ok-bg:rgba(92,196,138,.13);
+  --warn:#D9A445; --warn-bg:rgba(217,164,69,.13);
+  --deny:#F2727A; --deny-bg:rgba(242,114,122,.13);
+  --shadow:0 1px 2px rgba(0,0,0,.42), 0 8px 24px rgba(0,0,0,.36);
+}
+
+*{box-sizing:border-box}
+body{margin:0; background:var(--paper); color:var(--ink); font-family:var(--sans);
+  font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased; overflow-x:hidden}
+::selection{background:var(--accent-soft)}
+:focus-visible{outline:2px solid var(--accent); outline-offset:3px; border-radius:2px}
+@media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+
+.wrap{max-width:1000px; margin:0 auto; padding:0 26px}
+.col{max-width:70ch; margin:0 auto}
+
+/* ---- masthead ---- */
+header.top{background:var(--card); border-bottom:1px solid var(--rule)}
+.top .wrap{padding-block:56px 40px}
+.eyebrow{font-family:var(--mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--accent); margin:0 0 18px; display:flex; align-items:center; gap:11px}
+.eyebrow::before{content:""; width:24px; height:1px; background:var(--accent-line); flex:none}
+h1{margin:0; font-size:clamp(34px,5.6vw,58px); line-height:1.03; font-weight:800;
+  letter-spacing:-.033em; max-width:15ch; text-wrap:balance}
+.deck{margin:18px 0 0; max-width:58ch; font-size:18px; line-height:1.55; color:var(--ink-2); text-wrap:pretty}
+.model{margin:28px 0 0; padding:14px 16px; background:var(--sunk); border-radius:9px;
+  font-family:var(--mono); font-size:12.5px; color:var(--ink-2); display:flex; gap:9px;
+  flex-wrap:wrap; align-items:center}
+.model b{color:var(--accent); font-weight:600}
+.model i{color:var(--ink-4); font-style:normal}
+
+/* ---- sections ---- */
+section{padding-block:52px; border-bottom:1px solid var(--rule)}
+section:last-of-type{border-bottom:0}
+h2{margin:0 0 6px; font-size:clamp(23px,2.8vw,30px); font-weight:770; letter-spacing:-.025em; text-wrap:balance}
+.tag{font-family:var(--mono); font-size:10.5px; letter-spacing:.15em; text-transform:uppercase;
+  color:var(--ink-4); margin:0 0 12px}
+h3{margin:32px 0 8px; font-size:17px; font-weight:700; letter-spacing:-.012em}
+p{margin:0 0 15px; text-wrap:pretty}
+.col > p:last-child{margin-bottom:0}
+code{font-family:var(--mono); font-size:.875em; background:var(--sunk); padding:.12em .36em; border-radius:3px}
+
+/* ---- plain opener + tracks ---- */
+.plain{font-size:17px; line-height:1.68}
+.plain p{margin:0 0 17px}
+.plain p.lead{font-size:18.5px; color:var(--ink); font-weight:500}
+.words{display:grid; grid-template-columns:repeat(auto-fit,minmax(228px,1fr)); gap:1px;
+  background:var(--rule); border:1px solid var(--rule); border-radius:9px; overflow:hidden;
+  box-shadow:var(--shadow); margin:24px 0 0}
+.word{background:var(--card); padding:13px 15px}
+.word b{display:block; font-family:var(--mono); font-size:12px; color:var(--accent); margin-bottom:4px}
+.word span{font-size:12.5px; line-height:1.5; color:var(--ink-3)}
+
+.tracks{display:grid; grid-template-columns:repeat(auto-fit,minmax(288px,1fr)); gap:15px}
+.track{background:var(--card); border:1px solid var(--rule); border-radius:10px;
+  box-shadow:var(--shadow); overflow:hidden}
+.track > header{padding:15px 17px 12px; border-bottom:1px solid var(--rule); background:var(--sunk)}
+.track header .k{font-family:var(--mono); font-size:9.5px; letter-spacing:.15em;
+  text-transform:uppercase; color:var(--accent); margin:0 0 5px}
+.track header b{font-size:15.5px; font-weight:750; letter-spacing:-.014em; display:block}
+.track header span{display:block; margin-top:4px; font-size:12.5px; line-height:1.45; color:var(--ink-3)}
+.track ul{margin:0; padding:12px 17px 15px; list-style:none; display:flex; flex-direction:column; gap:10px}
+.track li{font-size:13px; line-height:1.5}
+.track li b{display:block; font-weight:660; color:var(--ink); margin-bottom:2px}
+.track li span{color:var(--ink-3)}
+.track li em{font-style:normal; font-family:var(--mono); font-size:10.5px; color:var(--ink-4)}
+
+/* ---- the call sheet ---- */
+.calls{display:flex; flex-direction:column; gap:14px}
+.call{background:var(--card); border:1px solid var(--rule); border-radius:11px;
+  box-shadow:var(--shadow); overflow:hidden}
+.call > .hd{display:grid; grid-template-columns:30px 1fr; gap:13px; padding:15px 17px 13px; align-items:start}
+.call .num{font-family:var(--mono); font-size:12px; font-weight:700; color:var(--accent);
+  padding-top:3px; font-variant-numeric:tabular-nums}
+.call .who{font-family:var(--mono); font-size:10px; letter-spacing:.11em; text-transform:uppercase;
+  color:var(--ink-4); margin:0 0 6px}
+.call .line{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px}
+.verb{font-family:var(--mono); font-size:10.5px; font-weight:700; letter-spacing:.06em;
+  padding:2.5px 7px; border-radius:4px; background:var(--sunk); color:var(--ink-2); flex:none}
+.verb.get{color:var(--ok); background:var(--ok-bg)}
+.verb.post{color:var(--accent); background:var(--accent-soft)}
+.verb.patch{color:var(--warn); background:var(--warn-bg)}
+.verb.del{color:var(--deny); background:var(--deny-bg)}
+.path{font-family:var(--mono); font-size:13.5px; font-weight:600; word-break:break-all}
+.call .why{margin:0; font-size:13.5px; line-height:1.5; color:var(--ink-3)}
+.call .why b{color:var(--ink-2); font-weight:640}
+.io{display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--rule-2); border-top:1px solid var(--rule)}
+@media (max-width:720px){ .io{grid-template-columns:1fr} }
+.io > div{background:var(--card); padding:12px 15px; min-width:0}
+.io .lbl{font-family:var(--mono); font-size:9.5px; letter-spacing:.13em; text-transform:uppercase;
+  color:var(--ink-4); margin:0 0 7px; display:flex; align-items:center; gap:7px}
+pre{margin:0; font-family:var(--mono); font-size:12px; line-height:1.55; overflow-x:auto;
+  color:var(--ink-2); white-space:pre}
+pre b{color:var(--ink); font-weight:600}
+pre u{color:var(--accent); text-decoration:none}
+pre i{color:var(--ink-4); font-style:normal}
+
+.status{font-family:var(--mono); font-size:10px; font-weight:700; padding:2px 6px; border-radius:3px}
+.status.s2{color:var(--ok); background:var(--ok-bg)}
+.status.s4{color:var(--deny); background:var(--deny-bg)}
+
+/* ---- notes ---- */
+.note{margin:24px 0; padding:15px 18px; border-left:3px solid var(--accent);
+  background:var(--card); border-radius:0 8px 8px 0}
+.note p:last-child{margin-bottom:0}
+.note .l{font-family:var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent); display:block; margin-bottom:6px}
+
+/* ---- diagrams ---- */
+figure{margin:0 0 22px}
+figure .mermaid{background:var(--card); border:1px solid var(--rule); border-radius:9px;
+  padding:18px 14px; overflow-x:auto; box-shadow:var(--shadow); display:flex; justify-content:center}
+figcaption{margin-top:9px; font-size:12.5px; line-height:1.5; color:var(--ink-3); text-wrap:pretty}
+figcaption b{color:var(--ink-2); font-weight:640}
+
+/* ---- tenancy proof table ---- */
+.scroll{overflow-x:auto; border:1px solid var(--rule); border-radius:9px;
+  background:var(--card); box-shadow:var(--shadow)}
+table{border-collapse:collapse; width:100%; min-width:560px; font-size:14px}
+th{text-align:left; padding:11px 15px; border-bottom:1px solid var(--rule); background:var(--sunk);
+  font-family:var(--mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--ink-3); font-weight:600; white-space:nowrap}
+td{padding:11px 15px; border-bottom:1px solid var(--rule-2); vertical-align:top; line-height:1.45}
+tr:last-child td{border-bottom:0}
+td.m{font-family:var(--mono); font-size:12.5px}
+
+footer{padding:32px 0 48px; color:var(--ink-4); font-size:12.5px}
+footer .wrap{display:flex; justify-content:space-between; gap:18px; flex-wrap:wrap}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">MagnaVERSE · every response below is real, captured from the running stack</p>
+    <h1>From Signup to Search</h1>
+    <p class="deck">Eleven calls, in order. What each one sends, what comes back, and which of them
+      is the thing actually stopping one company from reading another's documents.</p>
+    <p class="model">
+      <b>person</b> <i>belongs to</i> <b>workspace</b> <i>=</i> <b>tenant</b> <i>· holds</i>
+      <b>folders</b> <i>· holding</i> <b>documents</b> <i>· split into</i> <b>chunks</b>
+    </p>
+  </div>
+</header>
+
+<section id="start">
+  <div class="wrap"><div class="col plain">
+    <p class="tag">Start here</p>
+    <h2>The whole thing in one minute</h2>
+
+    <p class="lead">Somebody signs up. They get a company of their own. They make folders. Then a
+      separate search service asks us, on their behalf, "may this person read this folder?" — and
+      we answer with a signed note that says yes, for the next five minutes.</p>
+
+    <p>That signed note is the point of this page. Everything before it exists to make the answer
+      trustworthy; everything after it happens in a service we do not own.</p>
+
+    <p>The rule underneath all of it is short: <strong>you can see a folder if you belong to the
+      company that owns it.</strong> Not checked by our code — checked by the database itself, on
+      every single query, whoever is asking.</p>
+
+    <div class="words">
+      <div class="word"><b>workspace</b><span>One company's walled-off space. Also called the
+        tenant. You get one automatically when you sign up.</span></div>
+      <div class="word"><b>collection</b><span>A folder. It can hold folders. Depth is
+        unlimited.</span></div>
+      <div class="word"><b>login token</b><span>Proves who you are. Lasts an hour. We refresh it
+        for you before it expires.</span></div>
+      <div class="word"><b>scope token</b><span>Proves what you may touch <em>right now</em> —
+        which folders, and whether you may add to them. Lasts five minutes.</span></div>
+      <div class="word"><b>row-level security</b><span>The database refusing to show you rows that
+        are not yours. Works even if our code forgets to ask.</span></div>
+      <div class="word"><b>read / read_write</b><span>Two modes. A read token cannot add files, and
+        that is checked before anything else.</span></div>
+    </div>
+
+    <div class="note" style="margin-top:28px">
+      <span class="l">Why two tokens and not one</span>
+      <p>The login token says <em>who</em>. The scope token says <em>what, right now</em>. Keeping
+        them apart means the search service never holds a credential that could do anything else —
+        it gets a five-minute note about three folders, and nothing more. If that note leaks, it
+        expires before anyone can use it, and it was never good for anything except reading those
+        folders anyway.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="shape">
+  <div class="wrap"><div class="col">
+    <p class="tag">The whole thing, once</p>
+    <h2>Where our half ends</h2>
+    <p>Search is a <strong>separate service</strong>, and it is not ours. Our half of the contract is
+      one endpoint: it takes a login token and a folder id, checks against the database whether that
+      person can reach that folder, and either signs a short-lived token saying so or refuses.</p>
+    <p>Everything after that — expanding the roots, the vector query, the citations — happens on the
+      other side of the line, and this page stops at it.</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:20px"><div class="col">
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant OS as magna-os
+    participant G as GoTrue
+    participant K as Knowledge service
+    participant P as PostgreSQL
+
+    B->>OS: POST /desktop/auth/signup
+    OS->>G: create the user
+    G->>P: insert auth.users
+    P->>P: trigger writes profile, workspace, owner membership
+    G-->>OS: access_token + refresh_token
+    OS-->>B: Set-Cookie mv_session, HttpOnly
+    Note over B,OS: the browser gets an opaque id, never the JWT
+
+    B->>OS: POST /desktop/__os/collections
+    OS->>P: insert, as the user, via PostgREST
+    P-->>OS: the folder
+
+    B->>K: ask a question, with the login token
+    K->>OS: POST /desktop/__os/scope-token
+    Note over K,OS: Bearer login token + collection_id + mode
+    OS->>P: read that folder AS the caller
+    P-->>OS: the row, or nothing
+    alt caller can reach it
+        OS-->>K: scope token — tid, roots, mode, 5 min
+    else caller cannot
+        OS-->>K: 403, and no token is ever signed
+    end
+
+    K->>K: verify signature, exp, aud, then expand the roots
+    K->>P: search, filtered by tid and those folders
+    P->>P: RLS narrows again, independently
+    P-->>K: chunks
+    K-->>B: answer with citations
+      </pre>
+      <figcaption><b>Step 4 is the one people miss</b> — the profile, workspace and ownership row are
+        written by a trigger in the same transaction as the user, because a person with no workspace
+        has nowhere to put anything. <b>The alt block is the whole seam:</b> either a token is signed
+        or nothing is, and the knowledge service is never in a position to decide. Note it holds a
+        <em>login</em> token and no cookie — a service has no session, which is why the endpoint
+        accepts a bearer header.</figcaption>
+    </figure>
+  </div></div>
+</section>
+
+<section id="calls">
+  <div class="wrap"><div class="col">
+    <p class="tag">The call sheet</p>
+    <h2>Eleven calls, in order</h2>
+    <p>Real request bodies and real responses, taken from the stack running now. Ids are genuine.</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:26px"><div class="col">
+  <div class="calls">
+
+    <div class="call">
+      <div class="hd"><span class="num">01</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/auth/signup</span></div>
+        <p class="why">Creates the account. <b>No token is needed to call this</b> — it is one of the
+          four public routes, along with the Console's own HTML.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{
+  "email": "demo@magna.test",
+  "password": "correct horse battery",
+  "name": "Demo User"
+}</pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span> + Set-Cookie</p><pre>{
+  "ok": true,
+  "user": {
+    "id": "<u>4f1e9f47-ca9a-…</u>",
+    "email": "demo@magna.test",
+    "name": "Demo User"
+  },
+  "workspaces": [{
+    "id": "<u>6a0a0dfc-8048-…</u>",
+    "name": "<b>Personal</b>",
+    "role": "<b>owner</b>"
+  }]
+}</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">02</span><div>
+        <p class="who">PostgreSQL, by trigger — no API call</p>
+        <div class="line"><span class="verb">TRIGGER</span><span class="path">app.handle_new_user() on auth.users</span></div>
+        <p class="why">Three rows, one transaction, no application code involved. <b>Notice the
+          workspace already exists</b> in the signup response above — this is why.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">What runs</p><pre>insert into app.profiles …
+insert into app.workspaces
+  values ('Personal', new.id)
+insert into app.memberships
+  values (new.id, ws_id, '<b>owner</b>')</pre></div>
+        <div><p class="lbl">Rows now in the database</p><pre>profiles     | Demo User | demo@magna.test
+workspaces   | <b>Personal</b>  | 6a0a0dfc-8048-…
+memberships  | <b>owner</b>     | 6a0a0dfc-8048-…</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">03</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/auth/login</span></div>
+        <p class="why">Same response shape as signup. <b>One message for "no such account" and
+          "wrong password"</b> — telling them apart tells an attacker which addresses are registered.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{
+  "email": "demo@magna.test",
+  "password": "correct horse battery"
+}</pre></div>
+        <div><p class="lbl">If it is wrong <span class="status s4">401</span></p><pre>{ "error": "That email and password
+            do not match." }</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">04</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb get">GET</span><span class="path">/desktop/auth/me</span></div>
+        <p class="why">Who am I, and which tenants am I in. <b>The desktop calls this before showing
+          anything</b> — a 401 means show the sign-in form, a 200 means open the desktop.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre><i>no body — the cookie is the request</i>
+Cookie: mv_session=…</pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span></p><pre>{
+  "user": { … },
+  "workspaces": [{
+    "id": "6a0a0dfc-…",
+    "name": "Personal",
+    "role": "owner" }],
+  "<b>workspaceId</b>": "6a0a0dfc-…"
+}</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">05</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/auth/workspace</span></div>
+        <p class="why">Switch tenant. <b>The requested id is checked against the ones this session
+          actually belongs to</b> — trusting the body here would make every workspace reachable by
+          anyone who can type.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{ "workspaceId": "84071e49-…" }</pre></div>
+        <div><p class="lbl">Not a member <span class="status s4">403</span></p><pre>{ "error": "You are not a member
+            of that workspace." }</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">06</span><div>
+        <p class="who">Browser → magna-os → PostgREST</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/__os/collections</span></div>
+        <p class="why">Create a folder. <b><code>workspace_id</code> and <code>created_by</code> are
+          not in the request</b> — they come from the session. A field a caller could set is a field
+          a caller could forge.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{ "name": "Q3 Reports" }</pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span></p><pre>{ "ok": true, "collection": {
+  "id": "<u>25b87cc8-b97f-…</u>",
+  "workspace_id": "6a0a0dfc-…",
+  "parent_id": <b>null</b>,
+  "name": "Q3 Reports",
+  "created_by": "4f1e9f47-…" }}</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">07</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/__os/collections</span>
+          <span class="verb">nested</span></div>
+        <p class="why">A subfolder is the same call with a <code>parent_id</code>. <b>Depth is
+          unlimited</b> — the table references itself.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{ "name": "Drafts",
+  "<b>parent_id</b>": "25b87cc8-b97f-…" }</pre></div>
+        <div><p class="lbl">Duplicate name here <span class="status s4">409</span></p><pre>{ "ok": false,
+  "error": "There is already a
+     folder called \"Drafts\" here." }</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">08</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb get">GET</span><span class="path">/desktop/__os/collections</span></div>
+        <p class="why">The whole tree for the active workspace, flat, with <code>parent_id</code> to
+          rebuild it. <b>No <code>workspace_id</code> parameter</b> — you get yours, and only yours.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre><i>no parameters at all</i></pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span></p><pre>{ "ok": true, "collections": [
+ { "id":"916107c4-…",
+   "parent_id":"<b>25b87cc8-…</b>", "name":"Drafts" },
+ { "id":"54682342-…",
+   "parent_id":"<b>25b87cc8-…</b>", "name":"Final" },
+ { "id":"25b87cc8-…",
+   "parent_id":<b>null</b>, "name":"Q3 Reports" }]}</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">09</span><div>
+        <p class="who">Knowledge service → magna-os · the seam</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/__os/scope-token</span></div>
+        <p class="why"><b>One read answers both questions.</b> The OS fetches that folder <em>as the
+          caller</em>: if the row comes back they are a member, and the row itself names the tenant.
+          So there is no "active workspace" to supply — which is what makes this callable by a
+          service that has a token and no session.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>Authorization: Bearer <u>&lt;login token&gt;</u>
+
+{ "collection_id": "<u>25b87cc8-…</u>",
+  "mode": "<b>read</b>" }        <i>or read_write</i>
+
+<i>A cookie works too, for the desktop.</i>
+<i>A service has neither, so bearer it is.</i></pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span></p><pre>{ "ok": true,
+  "token": "eyJhbGciOiJIUzI1NiIs…",
+  "expires_in": <b>300</b>,
+  "scope": {
+    "tenant_id": "6a0a0dfc-…",
+    "collection_roots": [ <b>1 id</b> ],
+    "include_children": <b>true</b>,
+    "mode": "read" },
+  "reaches": [ <i>18 ids, echoed only</i> ]}
+
+<b>Refusals</b>
+another user's token   <span class="status s4">403</span>
+expired / forged token <span class="status s4">401</span>
+no credential at all   <span class="status s4">401</span>
+roots in two tenants   <span class="status s4">400</span></pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">10</span><div>
+        <p class="who">Inside the token — nothing to look up</p>
+        <div class="line"><span class="verb">DECODED</span><span class="path">the scope token's payload</span></div>
+        <p class="why"><b>The token names roots, not every descendant.</b> A folder tree eighteen
+          deep still produces a 517-character token, because the service walks down from an already
+          authorised root itself — a tree traversal, not a second access decision.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Payload, real</p><pre>{
+  "iss": "magna-os",
+  "aud": "<b>magna-knowledge-service</b>",
+  "sub": "4f1e9f47-…",     <i>who</i>
+  "tid": "6a0a0dfc-…",     <i>which tenant</i>
+  "scope": {
+    "<b>collection_roots</b>": ["25b87cc8-…"],
+    "<b>include_children</b>": true,
+    "mode": "read"
+  },
+  "jti": "9d7d7aad-…",
+  "exp": 1787238761       <i>+5 min</i>
+}
+
+<i>18 folders reachable.</i>
+<i>Token: <b>517 chars</b>, and it does not
+grow when the tree does.</i></pre></div>
+        <div><p class="lbl">If someone edits it</p><pre>add a root by hand
+   → <b>bad signature</b>
+
+sign it with another key
+   → <b>bad signature</b>
+
+replay it after 5 minutes
+   → <b>expired</b>
+
+send a login token instead
+   → <b>bad signature</b>
+
+<i>All four verified, not assumed.</i></pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">11</span><div>
+        <p class="who">Adding files → the same token, in write mode</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/__os/collections</span>
+          <span class="verb del">X-Magna-Scope</span></div>
+        <p class="why"><b>A read token cannot write.</b> Mode is checked before the folder is, so a
+          search token that reaches an upload endpoint is refused on the mode alone — otherwise
+          every search token would quietly double as an upload token.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">read_write, inside scope <span class="status s2">200</span></p><pre>X-Magna-Scope: &lt;read_write token&gt;
+
+{ "name": "Approved",
+  "parent_id": "25b87cc8-…" }
+
+<i>→ the folder is created</i></pre></div>
+        <div><p class="lbl">The two refusals <span class="status s4">403</span></p><pre>read-only token
+  → "<b>This token is read-only.</b>"
+
+read_write, folder outside scope
+  → "<b>That folder is not in this
+     token's scope.</b>"
+
+<i>Both verified against the running
+stack, not asserted.</i></pre></div>
+      </div>
+    </div>
+
+  </div>
+  </div></div>
+
+  <div class="wrap" style="margin-top:30px"><div class="col">
+    <div class="note">
+      <span class="l">Why the citation can name a page</span>
+      <p><code>page</code> and <code>heading_path</code> are stored on every chunk at ingestion time.
+        Without them a citation can only say <em>"somewhere in this file"</em>, which for a
+        forty-page board pack is the same as no citation at all.</p>
+    </div>
+
+    <div class="note">
+      <span class="l">The call that is missing from every diagram</span>
+      <p>Look at call 02 again. The cookie is set, the desktop appears — and <b>no page was
+        loaded</b>. Signing in changes no URL and fires no load event, because the boot screen and
+        the desktop are the same document.</p>
+      <p>That has a consequence which cost us two separate bugs. Anything the page fetched
+        <em>once, at script load</em> ran while nobody was signed in, got <code>401</code>, and
+        never tried again. First it was the model picker, which stayed empty until you pressed
+        reload. Then it was the app list — and that one was worse, because when the app list is
+        empty every plugin silently falls back to a built-in demo. Fifteen apps rendered mock data
+        and looked perfectly healthy.</p>
+      <p>So there is a twelfth call, and it has no HTTP verb of its own: <b>the desktop re-runs
+        its load-time fetches the moment the cookie exists.</b> If you add a new one, add it there
+        too — a <code>401</code> during boot is expected, not exceptional.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="agent">
+  <div class="wrap"><div class="col">
+    <p class="tag">The agent</p>
+    <h2>Three calls that hand a folder to a model</h2>
+    <p>The calls above move documents. These move <em>work</em> — they are what the Code app makes
+      when you open a project, and they are the shortest path from "a folder on disk" to "a model
+      allowed to change it, but only there".</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:26px"><div class="col">
+  <div class="calls">
+
+    <div class="call">
+      <div class="hd"><span class="num">A1</span><div>
+        <p class="who">Browser → harness</p>
+        <div class="line"><span class="verb post">RPC</span><span class="path">session.create</span></div>
+        <p class="why">Two fields, and both are load-bearing. <code>cwd</code> becomes the sandbox's
+          <code>workspaceRoot</code> — what every file tool resolves against — so <b>confinement is
+          a harness guarantee, not string filtering.</b> <code>agentPreset</code> is named
+          explicitly because the inherited default is <code>cordis</code>, the preset-<em>authoring</em>
+          agent, which is not what anyone opening a project wants.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{
+  "cwd": "/Users/you/projects/api",
+  "agentPreset": "standard"
+}</pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span></p><pre>{ "sessionId": "s_9f2c…" }</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">A2</span><div>
+        <p class="who">Browser → magna-os</p>
+        <div class="line"><span class="verb post">POST</span><span class="path">/desktop/__os/invoke &nbsp;·&nbsp; code.claim</span></div>
+        <p class="why">Tells the app which session belongs to which project, so its approval gate
+          knows whose writes to stop. Without it the gate would either catch every agent on the
+          desktop or none.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">Request</p><pre>{ "app": "code", "command": "claim",
+  "args": { "sessionId": "s_9f2c…",
+            "root": "/Users/you/projects/api" } }</pre></div>
+        <div><p class="lbl">Response <span class="status s2">200</span></p><pre>{ "gated": true }</pre></div>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="hd"><span class="num">A3</span><div>
+        <p class="who">harness → browser (event stream)</p>
+        <div class="line"><span class="verb">EVENT</span><span class="path">tool/call → approval/asked</span></div>
+        <p class="why">The agent decides to write. The <code>tool/call</code> frame carries the whole
+          diff and arrives <b>before</b> the write happens; the <code>approval/asked</code> that
+          follows is the app's <code>tools/pre-execute</code> listener returning
+          <code>{kind:"ask"}</code>. Rejecting sends the refusal back to the model, which can then
+          try something else.</p>
+      </div></div>
+      <div class="io">
+        <div><p class="lbl">tool/call</p><pre>{ "name": "write",
+  "args": { "file_path": "src/index.js",
+            "content": "…" } }</pre></div>
+        <div><p class="lbl">approval/asked</p><pre>{ "toolName": "write",
+  "reason": "wants to write src/index.js" }</pre></div>
+      </div>
+    </div>
+
+  </div>
+  </div></div>
+
+  <div class="wrap" style="margin-top:30px"><div class="col">
+    <div class="note">
+      <span class="l">A3 was broken, and the way it broke is worth knowing</span>
+      <p>Returning <code>{kind:"ask"}</code> only <em>asks</em>. Something has to <b>answer</b>:
+        <code>ctx.approval.decide()</code> runs an <code>approval/request</code> waterfall whose
+        default resolves to <code>"unavailable"</code>, and the service is <b>fail-closed</b>.
+        With no answerer registered, every request was rejected before anyone saw it — the agent
+        reported <em>"the write was rejected"</em> and no prompt was ever shown.</p>
+      <p>The answerer is a listener that returns a <b>promise</b>, left unresolved until the
+        browser calls <code>decide</code>. That is what makes the agent wait rather than race
+        ahead. Scope it to the sessions your app owns and <code>next()</code> for everything else:
+        the package README is explicit that sibling listener order is not a priority mechanism, so
+        answering broadly takes over approvals for the whole harness.</p>
+      <p>The outcome word is <code>allowed-once</code>, not "approved". The grant covers that one
+        call. Ask again next time.</p>
+    </div>
+
+    <div class="note">
+      <span class="l">"May I write here" has three different answers</span>
+      <p>Same folder, same moment, three paths to disk — and they do not agree, which is the
+        single most confusing thing in this design until you have seen it once.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th class="m">Path</th><th>Fenced by</th><th>Writes to the open project?</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="m">agent tool call</td>
+              <td>the session's sandbox policy</td>
+              <td><b>Yes</b> — <code>session.create({cwd})</code> set the root</td>
+            </tr>
+            <tr>
+              <td class="m">os.sys.write</td>
+              <td><code>dsh-fs-sandbox</code>, per call</td>
+              <td><b>Only</b> if given <code>workspaceRoot</code> — otherwise fenced to the
+                directory dsh was started in</td>
+            </tr>
+            <tr>
+              <td class="m">ctx.subprocess</td>
+              <td>nothing</td>
+              <td><b>Yes</b> — this seam is not sandboxed at all</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>So the model could write a file the app itself was refused, in the same folder, one second
+        apart. The fix is to pass the open project as <code>workspaceRoot</code> on the app's own
+        writes — widening the fence to match, not removing it.</p>
+    </div>
+
+    <div class="note">
+      <span class="l">Cloning is not one of these calls</span>
+      <p>"Clone this repo" looks like it belongs here and does not. It never touches the model, and
+        it deliberately never touches a shell: the URL goes into an <b>argv array</b> via
+        <code>ctx.subprocess</code>, not into a command string, because
+        <code>git clone "--upload-pack=touch /tmp/PWNED"</code> is parsed by git as an
+        <em>option</em> and executes. A <code>--</code> in the argv closes that, and the URL is
+        validated before it gets near one.</p>
+      <p>Any access token travels in the child's environment and is read by a credential helper —
+        never in argv, never in the URL. Both alternatives end up on disk: git writes a URL's
+        credentials verbatim into the clone's own <code>.git/config</code>.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="folders">
+  <div class="wrap"><div class="col">
+    <p class="tag">Folders</p>
+    <h2>One table, referencing itself</h2>
+    <p>A folder holds folders. That is the entire mechanism — <code>parent_id</code> points at
+      another row in the same table, so depth is unlimited and nothing special happens at level two.</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:20px"><div class="col">
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+    W["Workspace · Personal<br/>6a0a0dfc — THE TENANT"]
+    Q["Q3 Reports<br/>parent_id = null"]
+    D["Drafts<br/>parent_id = Q3"]
+    F["Final<br/>parent_id = Q3"]
+    DOC["Q3-Financial-Report.pdf"]
+    CH["chunks · page 4 · Financials &gt; Revenue"]
+    W --> Q
+    Q --> D
+    Q --> F
+    F --> DOC
+    DOC --> CH
+      </pre>
+      <figcaption>Every row from <code>Q3 Reports</code> downward carries the same
+        <code>workspace_id</code>. <b>The foreign key is composite</b> — it references
+        <code>(id, workspace_id)</code>, not just <code>id</code> — so a folder in one tenant
+        physically cannot be parented to a folder in another.</figcaption>
+    </figure>
+  </div></div>
+
+  <div class="wrap"><div class="col">
+    <h3>The other two operations</h3>
+    <p><code>PATCH /desktop/__os/collections/{id}</code> renames or moves; <code>DELETE</code> removes
+      the folder and everything under it, by cascade. Moving a folder <em>into its own descendant</em>
+      is refused — <em>"That would put the folder inside itself."</em> A cycle would make every
+      recursive walk of the tree hang rather than fail, and nobody would connect that to a move made
+      a week earlier.</p>
+  </div></div>
+</section>
+
+<section id="wall">
+  <div class="wrap"><div class="col">
+    <p class="tag">The part that matters</p>
+    <h2>What actually stops the leak</h2>
+    <p>The scope token is checked before it is signed, and the database is checked again after.
+      Neither is decorative: the token stops a request being made at all, and row-level security
+      means that even a forged or buggy one comes back empty.</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:20px"><div class="col">
+    <figure>
+      <pre class="mermaid">
+flowchart TB
+    A["1 · WHO<br/>session cookie, then the login JWT"]
+    B["2 · WHAT YOU MAY TOUCH RIGHT NOW<br/>scope token — folders resolved and signed"]
+    C["3 · WHAT YOU MAY SEE AT ALL<br/>row-level security, in Postgres"]
+    A --> B --> C --> R["rows"]
+    X["a folder from another tenant"] -.->|"refused at 2"| Y["403 — no token is ever signed"]
+    W["a token edited by hand"] -.->|"bad signature at 2"| Y
+    V["a stolen token, 6 minutes old"] -.->|"expired at 2"| Y
+    U["a bug in the service"] -.->|"gets past 2"| C
+    C -.->|"still zero rows"| Z["the wall holds anyway"]
+      </pre>
+      <figcaption><b>Two independent walls, and the second does not trust the first.</b> The scope
+        token narrows what a search may reach; row-level security decides what exists for that
+        person at all. A token naming a folder the database would refuse still returns nothing —
+        which is what makes a bug in the knowledge service a nuisance rather than a breach.</figcaption>
+    </figure>
+  </div></div>
+
+  <div class="wrap" style="margin-top:14px"><div class="col">
+    <h3>Tested with two real tenants</h3>
+  </div></div>
+  <div class="wrap" style="margin-top:12px"><div class="col">
+    <div class="scroll"><table>
+      <thead><tr><th>Bravo tries…</th><th>Result</th><th>Stopped by</th></tr></thead>
+      <tbody>
+        <tr><td>list Alpha's folders</td><td class="m"><span class="status s2">200</span> <code>[]</code></td><td>RLS — they are not rows he can see</td></tr>
+        <tr><td>create a folder in Alpha's workspace</td><td class="m"><span class="status s4">403</span></td><td>RLS <code>with check</code></td></tr>
+        <tr><td>parent his folder onto Alpha's</td><td class="m"><span class="status s4">409</span></td><td>the composite foreign key</td></tr>
+        <tr><td>query with no identity at all</td><td class="m"><span class="status s2">200</span> <code>0 rows</code></td><td>default-deny, not default-allow</td></tr>
+        <tr><td>ask for a scope token on Alpha's folder</td><td class="m"><span class="status s4">403</span></td><td>the folder is not in what he can read</td></tr>
+        <tr><td>add a root to a token by hand</td><td class="m"><span class="status s4">401</span> <code>bad signature</code></td><td>HMAC over the whole payload</td></tr>
+        <tr><td>replay a token six minutes later</td><td class="m"><span class="status s4">401</span> <code>expired</code></td><td>five-minute lifetime</td></tr>
+        <tr><td>add a file with a <b>read</b> token</td><td class="m"><span class="status s4">403</span></td><td>mode is checked before the folder is</td></tr>
+        <tr><td>add a file outside a <b>read_write</b> token's roots</td><td class="m"><span class="status s4">403</span></td><td>the folder is not under a granted root</td></tr>
+      </tbody>
+    </table></div>
+  </div></div>
+
+  <div class="wrap" style="margin-top:26px"><div class="col">
+    <div class="note">
+      <span class="l">What the scope token does and does not decide</span>
+      <p>It carries a decision; it does not make one. The roots inside it were checked by reading
+        the database <em>as you</em>, so a token can only ever name folders you could already reach.
+        Teams and per-folder sharing are still to come, and when they arrive they change
+        <strong>one function</strong> — the token's shape, the endpoint and the service all stay as
+        they are.</p>
+      <p><b>One consequence of carrying roots rather than a list.</b> A subfolder created after the
+        token was minted is inside its scope. That is right for cascading grants and wrong the day
+        you need <em>grant the parent, block one child</em> — at which point the token carries an
+        explicit exclude list and the size argument comes back. Worth deciding before someone asks
+        for the exception, not after.</p>
+      <p><b>One thing to know before this leaves one machine.</b> The token is signed HS256 with a
+        shared secret, so whoever can verify one can also mint one. That is the right trade while
+        both halves run on your laptop and it is the wrong one the day they do not — the fix is
+        RS256 and a public key the service fetches, which changes <code>sign()</code> and nothing
+        else.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="data">
+  <div class="wrap"><div class="col">
+    <p class="tag">Where the work lives</p>
+    <h2>Every app's data, in the database</h2>
+    <p>Until recently this page described a system whose apps all wrote to
+      <code>~/.dsh/storages/*.json</code> — one file per app, per machine.
+      <code>magna_docs.json</code> was 1&nbsp;KB on one laptop with no user in it, no workspace and
+      no policy. Two people on one deployment shared a file; the same person on a second machine
+      had nothing. The multi-tenant schema on this page was built, and no app used it.</p>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th class="m">Table</th><th>Holds</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="m">app.documents</td>
+            <td>Docs, Notes, decks, sheets, saved API requests, workflows</td>
+            <td>One table, because they differ only in what <code>body</code> means and share
+                every access question. One RLS policy to get right, not six chances to get one
+                wrong.</td></tr>
+          <tr><td class="m">app.tasks</td>
+            <td>Tasks, from a person, a meeting, Jira or the agent</td>
+            <td>Its own table because these columns <em>are</em> the questions: what is open, what
+                is due, what came from Jira.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Four RLS policies on each, keyed on membership. <code>updated_at</code> is maintained by a
+      trigger rather than by six callers who each have to remember — a caller who forgets makes a
+      row lie about when it changed, and the list query sorts on exactly that column.</p>
+
+    <div class="note">
+      <span class="l">The index that turns a sync into a sync</span>
+      <p><code>UNIQUE (workspace_id, external_id) WHERE external_id IS NOT NULL</code>. That is what
+        makes importing from Jira an UPDATE rather than a duplicate — the difference between
+        syncing and doubling the list every time somebody presses the button.</p>
+    </div>
+
+    <h3>os.data — the accessor every app uses</h3>
+    <p>A <code>fetch</code> proxy over PostgREST with the caller's own JWT, not a database client.
+      <code>@magna/os</code> has no runtime dependencies and <code>pg</code> would be the first —
+      plus a second path to the database that nothing else audits. Every method takes the caller
+      first, and an app handler receives it as its third argument:</p>
+<pre>async function invoke(command, args, <b>caller</b>) {
+  await os.data.list(caller, "docs")          <i>// no body — a list stays small</i>
+  await os.data.read(caller, id)
+  await os.data.create(caller, "docs", {title, kind, body, meta})
+  await os.data.update(caller, id, {title?, body?})
+  await os.data.remove(caller, id)            <i>// soft delete, so Trash can restore</i>
+  await os.data.search(caller, "docs", q)
+  await os.data.tasks(caller, {open:true})
+  await os.data.upsertExternal(caller, jiraIssues)
+}</pre>
+    <p><code>workspace_id</code> and <code>created_by</code> come from the session and are never
+      accepted from a request body. A caller able to name its own workspace is a caller able to file
+      a document into someone else's — RLS would refuse the write, but refusing late is worse than
+      not offering the field.</p>
+    <p><code>os.data</code> is <code>null</code> on a deployment with no database, and every app
+      falls back to a storage domain and says which store it is using. The test for what belongs
+      where: <em>if losing it when you switch laptops is a bug, it goes in Postgres.</em></p>
+  </div></div>
+</section>
+
+<section id="crud">
+  <div class="wrap"><div class="col">
+    <p class="tag">The knowledge base</p>
+    <h2>Folders and documents, and where the other service starts</h2>
+    <p>Three endpoints, all session-authenticated, all going through row-level security as the
+      signed-in user.</p>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th class="m">Endpoint</th><th>Methods</th><th>Owns</th></tr></thead>
+        <tbody>
+          <tr><td class="m">__os/collections</td><td>GET · POST · PATCH · DELETE</td>
+            <td>Folders. Cycle-checked on move: a CHECK stops a folder being its own parent,
+                but A→B→A needs walking the chain.</td></tr>
+          <tr><td class="m">__os/documents</td><td>GET · POST · PATCH · DELETE</td>
+            <td>Documents in the knowledge base. Created <code>queued</code>; the knowledge
+                service moves the status.</td></tr>
+          <tr><td class="m">__os/scope-token</td><td>POST</td>
+            <td>A five-minute capability naming exact folders, for the search service.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p><code>sha256</code> is required on create, and it is the one field worth insisting on: it is
+      what makes a re-upload <em>recognised</em> rather than silently duplicated, and only the caller
+      that read the bytes can compute it. A retry gets the existing row back with
+      <code>existing: true</code>.</p>
+
+    <p><code>status</code> is the handoff, and it is a column rather than a message on purpose —
+      anyone can see where a document has got to by reading the table, so a stuck queue is visible
+      instead of being something you learn from a user:</p>
+<pre>queued → processing → ready
+                   ↘ pending_review → ready | failed
+                   ↘ failed</pre>
+
+    <div class="note">
+      <span class="l">What the CRUD deliberately does not do</span>
+      <p>It does not upload bytes. A document row records <code>source_name</code>,
+        <code>mime_type</code>, <code>byte_size</code> and <code>sha256</code> — a description of a
+        file, not the file. Where the bytes live belongs to the ingestion endpoint, and keeping that
+        out of this layer is what lets the storage decision change without touching it.</p>
+      <p>It also will not let a <code>PATCH</code> change <code>collection_id</code> or
+        <code>workspace_id</code>. Processing a document must not be able to move it.</p>
+    </div>
+
+    <p>Scope tokens now carry <code>collection_names</code> beside <code>collection_roots</code> —
+      display only. A name is not unique, is renameable from the UI, and two folders under different
+      parents may share one, so authorising on it would be authorising on something the user can
+      change. It is there so a service can say <em>"nothing found in Board Packs"</em> instead of
+      <em>"nothing found in 7f3a-…"</em> without a second round trip for a string it was already
+      given.</p>
+  </div></div>
+</section>
+
+<section id="structure">
+  <div class="wrap"><div class="col">
+    <p class="tag">The shape of it</p>
+    <h2>What the app is actually made of</h2>
+    <p>Three layers and one rule: each one can only see the layer below it. An app cannot reach
+      the harness, and the harness does not know the desktop exists.</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:26px"><div class="col">
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>Layer</th><th class="m">Where</th><th>What it is</th><th class="m">Reaches</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td><b>1 · Harness</b></td>
+            <td class="m">@deepseek-ai/dsh</td>
+            <td>Sessions, agents, tools, sandbox, filesystem, shell, subprocess, storage, approvals.
+              195 pieces ship; 27 are composed in this profile.</td>
+            <td class="m">the machine</td>
+          </tr>
+          <tr>
+            <td><b>2 · The OS</b></td>
+            <td class="m">packages/os</td>
+            <td>Sign-in, the app registry, the command bus, the journal, and <code>os.sys</code> —
+              the one place a seam is borrowed, so no app holds a shell.</td>
+            <td class="m">layer 1</td>
+          </tr>
+          <tr>
+            <td><b>3 · Apps</b></td>
+            <td class="m">packages/app-*</td>
+            <td>Nineteen plugins — Notes, Tasks, Database and a live Task Manager joined since. Each is a manifest, a command handler, a browser half, and sometimes tools.</td>
+            <td class="m">layer 2 only</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+
+  <div class="wrap" style="margin-top:26px"><div class="col">
+    <h3>Layer 2 — one file per job</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th class="m">File</th><th>Job</th><th class="m">Lines</th></tr></thead>
+        <tbody>
+          <tr><td class="m">auth.js</td><td>Sign-in, refresh, the only file that names Supabase</td><td class="m">410</td></tr>
+          <tr><td class="m">http.js</td><td>Routes, and the deny-by-default session guard</td><td class="m">384</td></tr>
+          <tr><td class="m">registry.js</td><td>The app registry and the scoped observe handle</td><td class="m">331</td></tr>
+          <tr><td class="m">collections.js</td><td>Folders, through PostgREST as the signed-in user</td><td class="m">310</td></tr>
+          <tr><td class="m">sys.js</td><td>The borrowed seams: fs, shell, subprocess, web</td><td class="m">281</td></tr>
+          <tr><td class="m">scope.js</td><td>Scope tokens for the knowledge service</td><td class="m">230</td></tr>
+          <tr><td class="m">market.js</td><td>Real install and removal via the harness's plugin command</td><td class="m">201</td></tr>
+          <tr><td class="m">brain.js</td><td>The provenance graph over the session log</td><td class="m">172</td></tr>
+          <tr><td class="m">tools.js</td><td>The <code>os_*</code> tools the model can call</td><td class="m">157</td></tr>
+          <tr><td class="m">capture.js</td><td>The journal tap: one entry per write, none per read</td><td class="m">127</td></tr>
+          <tr><td class="m">public/mv-dsh.js</td><td>The browser bridge — sessions, streaming, the app mounter</td><td class="m">967</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:26px">Layer 3 — the fifteen apps</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th class="m">Package</th><th>Category</th><th class="m">Host</th><th class="m">Browser</th></tr></thead>
+        <tbody>
+          <tr><td class="m">app-code</td><td>Work with the agent</td><td class="m">23 cmds</td><td class="m">tabs, search, git diff</td></tr>
+          <tr><td class="m">app-slides</td><td>Work with the agent</td><td class="m">480</td><td class="m">620</td></tr>
+          <tr><td class="m">app-docs</td><td>Work with the agent</td><td class="m">460</td><td class="m">192</td></tr>
+          <tr><td class="m">app-sheets</td><td>Work with the agent</td><td class="m">260</td><td class="m">125</td></tr>
+          <tr><td class="m">app-terminal</td><td>Work with the agent</td><td class="m">45</td><td class="m">139</td></tr>
+          <tr><td class="m">app-workflow</td><td>Build</td><td class="m">814</td><td class="m">696</td></tr>
+          <tr><td class="m">app-api</td><td>Build</td><td class="m">272</td><td class="m">356</td></tr>
+          <tr><td class="m">app-brain</td><td>See what happened</td><td class="m">57</td><td class="m">381</td></tr>
+          <tr><td class="m">app-trajectory</td><td>See what happened</td><td class="m">48</td><td class="m">210</td></tr>
+          <tr><td class="m">app-approvals</td><td>See what happened</td><td class="m">52</td><td class="m">126</td></tr>
+          <tr><td class="m">app-ledger</td><td>See what happened</td><td class="m">45</td><td class="m">160</td></tr>
+          <tr><td class="m">app-connections</td><td>System</td><td class="m">429</td><td class="m">352</td></tr>
+          <tr><td class="m">app-market</td><td>System</td><td class="m">62</td><td class="m">511</td></tr>
+          <tr><td class="m">app-models</td><td>System</td><td class="m">45</td><td class="m">166</td></tr>
+          <tr><td class="m">app-mail</td><td>Connect</td><td class="m">558</td><td class="m">496</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:18px">The four viewer apps are small on the host on purpose — they read
+      the session log and decide nothing. Where a host half is large, it is because the app owns
+      real state: Code owns projects and the approval queue, Workflow owns a graph engine, Mail
+      owns IMAP.</p>
+
+    <div class="note" style="margin-top:22px">
+      <span class="l">The Code app, end to end</span>
+      <p><b>Open</b> — browse the disk, clone from GitHub or GitLab over an argv array, or create
+        an empty folder. <b>Edit</b> — Monaco over real files, with a live preview for HTML.
+        <b>Ask</b> — a <code>standard</code> agent whose <code>cwd</code> is that folder, and
+        whose prompt carries the open file so it is not guessing at what it changed last turn.
+        <b>Decide</b> — every write stops on a diff with Accept and Reject, including the ones a
+        weaker model describes in text instead of calling, and including the ones that cannot be
+        applied because the text they searched for is not there.</p>
+      <p>The through-line: <em>nothing is applied silently, and nothing fails silently.</em> Both
+        halves cost about the same amount of code, and the second half is the one that gets left
+        out.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="next">
+  <div class="wrap"><div class="col">
+    <p class="tag">Where this goes</p>
+    <h2>What to add to the backend next</h2>
+    <p>Everything on this page works today, on one machine, for one company. Below is what changes
+      when there is a second of either — ordered by when you will actually need it, not by how
+      interesting it is.</p>
+  </div></div>
+
+  <div class="wrap" style="margin-top:26px"><div class="bleed">
+    <div class="tracks">
+
+      <div class="track">
+        <header>
+          <p class="k">Soon</p>
+          <b>Before the next demo</b>
+          <span>Small, and each one is visible the moment it is missing.</span>
+        </header>
+        <ul>
+          <li><b>Sign-ins that survive a restart</b><span>They are held in memory. Restart the
+            server and everyone is signed out mid-sentence.</span> <em>one table</em></li>
+          <li><b>A record of every token issued</b><span>Who, which folders, what mode, when. Not
+            for compliance — for answering "how did that get read" six weeks later, when nobody
+            remembers.</span> <em>one table, write-only</em></li>
+          <li><b>Say when a token expired</b><span>Right now an expired scope token and a forged
+            one look the same to the caller. One should trigger a silent re-mint; the other should
+            not.</span> <em>a distinct error code</em></li>
+        </ul>
+      </div>
+
+      <div class="track">
+        <header>
+          <p class="k">With a second customer</p>
+          <b>Real sharing</b>
+          <span>Today the rule is all-or-nothing per company. This is the first thing a customer
+            will ask to change.</span>
+        </header>
+        <ul>
+          <li><b>Teams</b><span>A group inside a company. Sarah adds Bob to Finance.</span>
+            <em>two tables</em></li>
+          <li><b>Per-folder grants</b><span>"Finance can read Q3 Reports." The whole design already
+            assumes this arrives — it changes one function and nothing else.</span>
+            <em>one table, one function</em></li>
+          <li><b>Blocking one subfolder</b><span>Grants currently cascade with no exceptions. The
+            day someone needs "the parent but not that one child", the token has to carry an
+            exclude list.</span> <em>decide before it is asked for</em></li>
+          <li><b>Invitations</b><span>There is no way to add a person to a company that is not
+            theirs. Signup makes you an owner of a new one, and that is all.</span>
+            <em>a flow, not a table</em></li>
+        </ul>
+      </div>
+
+      <div class="track">
+        <header>
+          <p class="k">Before it leaves your machine</p>
+          <b>Hardening</b>
+          <span>Correct choices for a laptop that become wrong ones in a data centre.</span>
+        </header>
+        <ul>
+          <li><b>Public-key signing</b><span>Scope tokens use a shared secret, so whoever can check
+            one can also make one. Swapping to a public key changes one function on our side and a
+            URL on theirs.</span> <em>the one real security item</em></li>
+          <li><b>Rate limits on minting</b><span>Nothing stops a loop asking for ten thousand
+            tokens. Cheap to add, awkward to add later under load.</span> <em>per user, per
+            minute</em></li>
+          <li><b>Separate engine per person</b><span>One process serves everyone, and its sessions
+            and memory are shared. This is the actual ceiling on serving more than one
+            company.</span> <em>the scaling limit</em></li>
+          <li><b>Shorter tokens, or revocable ones</b><span>Five minutes is the only revocation
+            there is. If that is ever too slow, the token id is already in there waiting to be
+            checked against a list.</span> <em>do not build it speculatively</em></li>
+        </ul>
+      </div>
+
+    </div>
+  </div></div>
+
+  <div class="wrap" style="margin-top:28px"><div class="col">
+    <div class="note">
+      <span class="l">The one I would do this week</span>
+      <p><strong>Sign-ins surviving a restart.</strong> It is a single table and a few lines. Every
+        other item here can wait for a reason you will recognise when it arrives — a customer asks,
+        a second machine appears. That one has no trigger; it just quietly makes every demo worse
+        until it is fixed.</p>
+    </div>
+  </div></div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Captured from the local stack · PostgreSQL 17.6 · pgvector 0.8.2</span>
+    <span>Contract for the knowledge service: <code>docs/knowledge-contract.md</code></span>
+  </div>
+</footer>

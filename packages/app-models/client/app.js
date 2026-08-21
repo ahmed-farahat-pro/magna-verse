@@ -24,36 +24,36 @@ export function mount(host, root) {
     /* The root rule targets the attribute, not a class: this element is the
    Console's own window body and assigning className to it wipes win-body. */
 [data-mv-app="models"]{height:100%;display:flex;flex-direction:column;font-size:13px;overflow:hidden}
-    .md-bar{flex:none;padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:10px;
+[data-mv-app="models"] .md-bar{flex:none;padding:10px 14px;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));display:flex;gap:10px;
       align-items:center;flex-wrap:wrap}
-    .md-bar .st{font-size:11.5px;color:var(--tx-3)}
-    .md-bar .st b{color:var(--tx);font-weight:600}
-    .md-bar button{min-height:30px;padding:0 12px;border-radius:8px;font:inherit;font-size:12.5px;
+[data-mv-app="models"] .md-bar .st{font-size:11.5px;color:var(--tx-3)}
+[data-mv-app="models"] .md-bar .st b{color:var(--tx);font-weight:600}
+[data-mv-app="models"] .md-bar button{min-height:30px;padding:0 12px;border-radius:8px;font:inherit;font-size:12.5px;
       border:1px solid var(--glass-line, rgba(255,255,255,.11));background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx);cursor:pointer;margin-left:auto}
-    .md-body{flex:1;overflow:auto;padding:12px 14px}
-    .md-card{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:11px;padding:12px 14px;margin:0 0 10px;background:var(--glass, rgba(255,255,255,.04))}
-    .md-h{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}
-    .md-h .nm{font-weight:650;font-size:14px}
-    .md-h .rt{font-family:var(--mono);font-size:11px;color:var(--tx-4)}
-    .md-h .st{margin-left:auto;font-size:10.5px;padding:2px 9px;border-radius:999px;border:1px solid}
-    .md-h .st[data-a="true"]{color:var(--private,#3FCF95);border-color:currentColor}
-    .md-h .st[data-a="false"]{color:var(--tx-4);border-color:var(--glass-line, rgba(255,255,255,.11))}
-    .md-meta{font-family:var(--mono);font-size:11px;color:var(--tx-3);margin:7px 0 0}
-    .md-models{margin:8px 0 0;display:flex;gap:6px;flex-wrap:wrap}
-    .md-models span{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:6px;
+[data-mv-app="models"] .md-body{flex:1;overflow:auto;padding:12px 14px}
+[data-mv-app="models"] .md-card{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:11px;padding:12px 14px;margin:0 0 10px;background:var(--glass, rgba(255,255,255,.04))}
+[data-mv-app="models"] .md-h{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}
+[data-mv-app="models"] .md-h .nm{font-weight:650;font-size:14px}
+[data-mv-app="models"] .md-h .rt{font-family:var(--mono);font-size:11px;color:var(--tx-4)}
+[data-mv-app="models"] .md-h .st{margin-left:auto;font-size:10.5px;padding:2px 9px;border-radius:999px;border:1px solid}
+[data-mv-app="models"] .md-h .st[data-a="true"]{color:var(--private,#3FCF95);border-color:currentColor}
+[data-mv-app="models"] .md-h .st[data-a="false"]{color:var(--tx-4);border-color:var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="models"] .md-meta{font-family:var(--mono);font-size:11px;color:var(--tx-3);margin:7px 0 0}
+[data-mv-app="models"] .md-models{margin:8px 0 0;display:flex;gap:6px;flex-wrap:wrap}
+[data-mv-app="models"] .md-models span{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:6px;
       background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx-3)}
-    .md-form{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:11px;padding:13px 15px;margin:0 0 12px;background:var(--glass-2, rgba(255,255,255,.06))}
-    .md-form h4{margin:0 0 4px;font-size:13.5px}
-    .md-form p{margin:0 0 10px;font-size:12px;color:var(--tx-3)}
-    .md-form label{display:block;font-size:11.5px;color:var(--tx-3);margin:0 0 8px}
-    .md-form input{width:100%;font:inherit;font-size:12.5px;padding:6px 9px;border-radius:7px;margin-top:3px;
+[data-mv-app="models"] .md-form{border:1px solid var(--glass-line, rgba(255,255,255,.11));border-radius:11px;padding:13px 15px;margin:0 0 12px;background:var(--glass-2, rgba(255,255,255,.06))}
+[data-mv-app="models"] .md-form h4{margin:0 0 4px;font-size:13.5px}
+[data-mv-app="models"] .md-form p{margin:0 0 10px;font-size:12px;color:var(--tx-3)}
+[data-mv-app="models"] .md-form label{display:block;font-size:11.5px;color:var(--tx-3);margin:0 0 8px}
+[data-mv-app="models"] .md-form input{width:100%;font:inherit;font-size:12.5px;padding:6px 9px;border-radius:7px;margin-top:3px;
       border:1px solid var(--glass-line, rgba(255,255,255,.11));background:var(--glass, rgba(255,255,255,.04));color:var(--tx)}
-    .md-form .row{display:flex;gap:9px;align-items:center;margin-top:4px}
-    .md-form button{min-height:32px;padding:0 14px;border-radius:8px;font:inherit;font-size:12.5px;
+[data-mv-app="models"] .md-form .row{display:flex;gap:9px;align-items:center;margin-top:4px}
+[data-mv-app="models"] .md-form button{min-height:32px;padding:0 14px;border-radius:8px;font:inherit;font-size:12.5px;
       border:1px solid var(--glass-line, rgba(255,255,255,.11));background:var(--glass, rgba(255,255,255,.04));color:var(--tx);cursor:pointer}
-    .md-note{font-size:11.5px;color:var(--tx-3)}
-    .md-note[data-k="err"]{color:var(--accent,#FF5A60)}
-    .md-empty{color:var(--tx-4);padding:20px 2px;line-height:1.6}
+[data-mv-app="models"] .md-note{font-size:11.5px;color:var(--tx-3)}
+[data-mv-app="models"] .md-note[data-k="err"]{color:var(--accent,#FF5A60)}
+[data-mv-app="models"] .md-empty{color:var(--tx-4);padding:20px 2px;line-height:1.6}
   `;
   root.appendChild(style);
 

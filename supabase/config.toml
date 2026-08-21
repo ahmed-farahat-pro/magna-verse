@@ -102,6 +102,11 @@ openai_api_key = "env(OPENAI_API_KEY)"
 
 # Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
 # are monitored, and you can view the emails that would have been sent from the web interface.
+# The local mail catcher. Kept ON deliberately even though
+# `auth.email.enable_confirmations = false` today: the moment confirmations go
+# on, GoTrue needs somewhere to post the mail, and without this the signup
+# succeeds while the confirmation link goes nowhere — a failure that looks
+# exactly like a working signup until someone tries to sign in. 7 MB.
 [local_smtp]
 enabled = true
 # Port to use for the email testing server web interface.
@@ -371,8 +376,11 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
+# Deno edge functions. Nothing in MagnaVERSE deploys one — the OS plugin runs
+# inside dsh and talks to PostgREST directly — so this is 26 MB of container
+# for a feature with no callers. Turn it back on the day something needs it.
 [edge_runtime]
-enabled = true
+enabled = false
 # Supported request policies: `oneshot`, `per_worker`.
 # `per_worker` (default) — enables hot reload during local development.
 # `oneshot` — fallback mode if hot reload causes issues (e.g. in large repos or with symlinks).

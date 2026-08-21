@@ -2,7 +2,7 @@
   "name": "@magna/app-workflow",
   "version": "0.1.0",
   "private": true,
-  "description": "Build a workflow on a canvas and run it against the tools you actually have.",
+  "description": "Describe a workflow in words or start from a template, then edit it on a canvas and run it against the tools you actually have.",
   "type": "module",
   "main": "lib/index.js",
   "license": "MIT",
@@ -26,7 +26,7 @@
       "deny": []
     },
     "category": "Build",
-    "tagline": "Build a workflow on a canvas and run it against the tools you actually have.",
+    "tagline": "Describe it in words, or start from a shape. Then edit it on a real canvas.",
     "glyph": "⎇"
   },
   "peerDependencies": {

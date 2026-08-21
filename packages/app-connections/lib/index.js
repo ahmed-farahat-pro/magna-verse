@@ -322,6 +322,78 @@ export async function apply(ctx) {
         return { connectors: await Promise.all(IDS.map(connectorRow)) };
 
       /**
+       * Repositories a connected git host can see.
+       *
+       * The token is never passed in. It is resolved from the credential store
+       * by ref, so the browser asks for "the repos" and never holds the secret —
+       * which is also why this cannot be driven from the connect form: it works
+       * only after `connect` has stored something.
+       *
+       * The Code app calls this to offer a pick-list instead of asking someone
+       * to paste a clone URL, and the URLs returned are deliberately the
+       * credential-free https ones its validator accepts.
+       */
+      case "repos": {
+        const id = String(args.id || "");
+        const def = CONNECTORS[id];
+        if (!def || !def.repos) throw new Error("connections: " + id + " cannot list repositories");
+        const conn = getConn(id);
+        if (!conn) throw new Error("Connect " + (def.name || id) + " first, in Connections.");
+        const secret = await secretOf(conn);
+        return { id, name: def.name, repos: await def.repos(conn.config || {}, secret) };
+      }
+
+      /**
+       * Issues a connected tracker can see. The `repos` contract, for work
+       * items instead of repositories.
+       *
+       * The Tasks app calls this. It deliberately holds no credential and
+       * declares no egress of its own: the token stays here, the network call
+       * happens here, and the app that displays the result never touches
+       * either. An app's manifest should be able to say "this never leaves the
+       * machine" and be true.
+       */
+      case "issues": {
+        const id = String(args.id || "");
+        const def = CONNECTORS[id];
+        if (!def || !def.issues) throw new Error("connections: " + id + " cannot list issues");
+        const conn = getConn(id);
+        if (!conn) throw new Error("Connect " + (def.name || id) + " first, in Connections.");
+        const secret = await secretOf(conn);
+        const out = await def.issues(conn.config || {}, secret, {
+          jql: args.jql, limit: args.limit,
+        });
+        return { id, name: def.name, ...out };
+      }
+
+      /**
+       * Is one connector connected — without asking the service.
+       *
+       * `connectors` above probes every live connection, which is right for a
+       * screen a person is looking at and wrong for another app polling to
+       * decide whether to show a Sync button: that would mean an HTTPS round
+       * trip to Atlassian every few seconds to answer a question this process
+       * already knows the answer to. This reads the stored row and nothing
+       * else, so "connected" here means "a credential was stored after the
+       * service answered", which is the fact the caller actually wants.
+       */
+      case "connection": {
+        const id = String(args.id || "");
+        const def = CONNECTORS[id];
+        if (!def) return { id, known: false, connected: false };
+        const conn = getConn(id);
+        return {
+          id, known: true, name: def.name, tier: def.tier,
+          connected: !!conn,
+          account: conn ? conn.account : "",
+          site: conn ? (conn.config || {}).site || (conn.config || {}).host || "" : "",
+          verifiedAt: conn ? conn.verifiedAt : null,
+          lastError: conn ? conn.lastError : null,
+          can: { repos: !!def.repos, issues: !!def.issues },
+        };
+      }
+
+      /**
        * Try a credential set WITHOUT storing it.
        *
        * Separate from `connect` so a wrong token is reported while the form is
@@ -415,11 +487,13 @@ export async function apply(ctx) {
     permissions: { grant: ["conn:read", "conn:write", "net:egress"], deny: ["fs:write"] },
     contributes: {
       tools: [],
-      commands: ["state", "connectors", "testConnector", "connect", "disconnect"],
+      commands: ["state", "connectors", "testConnector", "connect", "disconnect",
+                 "repos", "issues", "connection"],
       /* Reading what is connected changes nothing, so it must not journal.
          `testConnector` reaches the network but stores nothing, so it counts as
-         a read here. */
-      readOnly: ["state", "connectors", "testConnector"],
+         a read here. `connection` is polled by the Tasks app, so leaving it off
+         this list would flood the journal on its own. */
+      readOnly: ["state", "connectors", "testConnector", "repos", "issues", "connection"],
     },
     clientRoot: resolve(HERE, "..", "client"),
     clientEntry: "app.js",

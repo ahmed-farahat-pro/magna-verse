@@ -1,0 +1,38 @@
+{
+  "name": "@magna/app-code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Code for the MagnaVERSE desktop - a real editor over a real folder, with tabs, project search, diffs against git HEAD and an explicit stage-and-commit path, driven by the harness's standard coding agent.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "code",
+    "title": "Code",
+    "publisher": "Magna",
+    "permissions": {
+      "grant": [
+        "fs:read",
+        "fs:write"
+      ],
+      "deny": [
+        "net:egress"
+      ]
+    },
+    "category": "Work with the agent",
+    "tagline": "Open a real folder and let the standard agent edit it - every write shown as a diff first, and nothing staged or committed unless you press the button.",
+    "glyph": "◨"
+  }
+}

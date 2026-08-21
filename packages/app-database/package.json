@@ -1,0 +1,39 @@
+{
+  "name": "@magna/app-database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Database for the MagnaVERSE desktop - the account's own rows, its workspaces, and what row-level security actually permits.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "db",
+    "title": "Database",
+    "publisher": "Magna",
+    "permissions": {
+      "grant": [
+        "data:read"
+      ],
+      "deny": [
+        "data:write",
+        "fs:write",
+        "net:egress"
+      ]
+    },
+    "category": "System",
+    "tagline": "Your rows, your workspaces, and what the database will actually let you do.",
+    "glyph": "◫"
+  }
+}

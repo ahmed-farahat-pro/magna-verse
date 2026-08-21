@@ -50,7 +50,7 @@ export class MagnaOS extends Service {
    * to remember to clean them up.
    *
    * @param manifest {object} id, name, and optional icon/window/placement/permissions
-   * @param invoke   {Function=} command handler: (command, args) => any
+   * @param invoke   {Function=} command handler: (command, args, caller) => any
    * @returns {() => void} disposer
    */
   registerApp(manifest, invoke) {
@@ -142,6 +142,13 @@ export class MagnaOS extends Service {
           entities: action && action.entities,
         });
       },
+      /* The harness's shell, filesystem and web, reached through the OS so
+         that an app never holds a live shell of its own and every call is
+         attributable. `self.sys` is assigned by the plugin at startup. */
+      get sys() {
+        if (!self.sys) throw new Error("magnaOS.sys is not available in this build");
+        return self.sys;
+      },
       invoke(otherAppId, command, args) { return self.invoke(otherAppId, command, args); },
       apps() { return self.apps(); },
     };
@@ -215,6 +222,12 @@ export class MagnaOS extends Service {
          "coding, then email, then the PO" one story rather than three. */
       entities: Array.isArray(action.entities) ? action.entities.slice(0, 12) : [],
       sessionId: action.sessionId ?? null,
+      /* Which workspace this happened in. `actor` above is deliberately
+         flattened to human/agent/system — the brain reasons about the kind of
+         actor, not the person — so identity is kept here instead, where it can
+         scope the journal without changing what the brain reads. Null in
+         single-user mode, which is honest: there is no workspace to name. */
+      workspaceId: action.workspaceId ?? null,
     };
     this._push(this.recentActions, record);
     this._notify();
@@ -272,7 +285,12 @@ export class MagnaOS extends Service {
     if (!handler) {
       throw new Error('magnaOS.invoke: "' + appId + '" is not installed, or registered no command handler');
     }
-    const result = await handler(command, args ?? {});
+    /* The third argument is the caller: who invoked this, and in which
+       workspace. It used to be dropped here — `invoke` accepted `opts` and
+       then called `handler(command, args)`, so no app could ever know who it
+       was acting for. That single missing argument is what stood between the
+       existing out-of-band channel and every app being workspace-aware. */
+    const result = await handler(command, args ?? {}, opts ?? null);
     /* Reads are not actions.
        Every app polls its own data — Docs and Sheets every 2s, Brain every 8s —
        and recording those made the journal 98% machinery: 492 of 500 entries
@@ -287,8 +305,11 @@ export class MagnaOS extends Service {
       this.observe({
         appId: appId, verb: "run", target: command,
         summary: "invoked " + command,
-        actor: opts && opts.actor,
+        /* Agent tools pass `actor` directly; a browser click passes a session
+           instead, whose email is the same fact under a different name. */
+        actor: (opts && (opts.actor || opts.email)) || undefined,
         entities: opts && opts.entities,
+        workspaceId: (opts && opts.workspaceId) || undefined,
       });
     }
     return result;

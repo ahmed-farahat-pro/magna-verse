@@ -1,6 +1,6 @@
 {
   "name": "@magna/app-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Send real HTTP requests and read the real response.",
   "type": "module",
@@ -12,9 +12,9 @@
     "appId": "api",
     "title": "API Studio",
     "publisher": "Magna",
-    "permissions": { "grant": ["api:read", "net:egress"], "deny": ["fs:write"] },
+    "permissions": { "grant": ["api:read", "api:write", "net:egress"], "deny": ["fs:write"] },
     "category": "Build",
-    "tagline": "Send real HTTP requests and read the real response.",
+    "tagline": "Collections, environments and assertions — and a request composed from a sentence, never sent without you.",
     "glyph": "⇋"
   },
   "peerDependencies": {

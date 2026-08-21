@@ -1,0 +1,39 @@
+{
+  "name": "@magna/app-slides",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Slides for the MagnaVERSE desktop - a layer-3 app plugin.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "slides",
+    "title": "Slides",
+    "publisher": "Magna",
+    "permissions": {
+      "grant": [
+        "slides:read",
+        "slides:write"
+      ],
+      "deny": [
+        "fs:write",
+        "net:egress"
+      ]
+    },
+    "category": "Work with the agent",
+    "tagline": "Decks the agent can build, a presenter view, and an export with no network in it.",
+    "glyph": "◰"
+  }
+}

@@ -284,6 +284,99 @@ export const BUILTINS = {
   },
 };
 
+/* ---- what a node DOES ---------------------------------------------------
+   The palette was grouped by where a node came from — "Mail", "Sheets",
+   "Tools", "Harness". That is the right grouping for the person who INSTALLED
+   the plugins and the wrong one for everybody else, because nobody opens this
+   app wanting a Sheets node. They open it wanting to put something somewhere,
+   and with 136 node types spread across seventeen source groups there was no
+   heading that answered that.
+
+   So the primary grouping is intent, derived from the same two facts the
+   approval gate already reads — `access` and `egress` — plus the handful of
+   built-ins whose purpose is known exactly. Nothing new has to be maintained
+   by hand: a plugin installed tomorrow lands in the right group because its
+   declared permissions put it there. The source group survives as the second
+   line on every entry, so "where did this come from" is still answerable. */
+
+export const DOES = [
+  { k: "start",  l: "When it starts",       blurb: "Every workflow begins with one of these." },
+  { k: "fetch",  l: "Bring information in", blurb: "Reads something and hands it on." },
+  { k: "think",  l: "Ask a model",          blurb: "Sends what it was given to an LLM." },
+  { k: "decide", l: "Decide and repeat",    blurb: "Branches, loops and waits. Touches nothing." },
+  { k: "shape",  l: "Reshape the data",     blurb: "Filters, merges and transforms values." },
+  { k: "record", l: "Save or record it",    blurb: "Writes. Always asks before it runs." },
+  { k: "send",   l: "Send it somewhere",    blurb: "Leaves this machine. Always asks first." },
+  { k: "run",    l: "Run something",        blurb: "Executes code or a command. The sharpest edge here." },
+];
+
+/** Built-ins whose purpose is known precisely rather than inferred. */
+const DOES_EXACT = {
+  "logic.if": "decide", "logic.each": "decide", "logic.wait": "decide",
+  "logic.filter": "shape", "logic.merge": "shape",
+  /* Transform is `exec` and gated like bash, and it is still filed under
+     "reshape": that is what people come here looking for, and the exec chip
+     travels with the node wherever it is listed. Filing it under "run" would
+     hide the commonest honest use behind the scariest heading. */
+  "code.transform": "shape",
+  "ai.prompt": "think",
+};
+
+/**
+ * Which intent bucket a node belongs in.
+ *
+ * Order matters. `exec` outranks everything because a node that can run a
+ * command is a node that can do anything, and it should be found under the
+ * heading that says so rather than under whatever it is nominally for.
+ */
+export function doesOf(type, def) {
+  if (DOES_EXACT[type]) return DOES_EXACT[type];
+  if (String(type).indexOf("trig.") === 0) return "start";
+  if (def.access === "model") return "think";
+  if (def.access === "exec") return "run";
+  /* Egress splits on direction. `web_search` and `sys.http` leave the machine
+     to BRING something back; `send_message` leaves it to PUT something there.
+     The access class already knows which is which. */
+  if (def.egress && def.access !== "read") return "send";
+  if (def.egress) return "fetch";
+  if (def.access === "write") return "record";
+  if (def.access === "read") return "fetch";
+  return "decide";
+}
+
+/* ---- what the generator may target --------------------------------------
+   The describe-it-in-words generator can only aim at a node whose parameters
+   are DESCRIBED somewhere. That is not a limitation of the model, it is a
+   property of the catalogue: a tool with a JSON Schema and an app command with
+   declared `commandParams` both say what they accept, and an app command
+   without them accepts one opaque `args` blob whose shape lives only in that
+   app's source.
+
+   Letting the model guess at the blob would produce nodes that look right,
+   validate as "a real node type", and fail at run time with a shape error —
+   the exact class of plausible-but-wrong output this project keeps deleting.
+   So those are excluded, the exclusion is counted, and the count is shown to
+   the user. See `coverage()` in lib/generate.js. */
+
+/**
+ * Can the generator aim at this node, and if not, why not.
+ *
+ * @returns {{ok:boolean, why:string}}
+ */
+export function targetable(type, def) {
+  if (def.unavailable) {
+    return { ok: false, why: "not available in this deployment" };
+  }
+  if (def.appId && !def.declaredParams) {
+    return {
+      ok: false,
+      why: "the " + def.appId + " app does not describe this command's arguments, " +
+           "so anything the model wrote for them would be a guess",
+    };
+  }
+  return { ok: true, why: "" };
+}
+
 /* Icons the Console's sprite sheet may not carry. The client falls back to a
    generic glyph rather than rendering an empty <use>, so an unknown id is a
    cosmetic issue and never a broken node. */
@@ -297,8 +390,18 @@ export const BUILTINS = {
  */
 export function buildPalette(toolSchemas, apps) {
   /* SYS carries its own implementations (see lib/sys.js), so these entries can
-     never become a promise with nothing behind them. */
-  const cat = { ...BUILTINS, ...stripRun(SYS) };
+     never become a promise with nothing behind them.
+
+     Each built-in is COPIED rather than referenced. `{...BUILTINS}` copies the
+     map and shares every descriptor inside it, so a caller that annotated one —
+     with `does`, or with an `unavailable` note when no model provider is
+     configured — was writing into module state that outlived the call and was
+     never cleared. Configuring a provider then left `ai.prompt` marked
+     unavailable until the process restarted. The `params` arrays are still
+     shared, and nothing mutates them: `paletteWire` builds new ones. */
+  const cat = {};
+  for (const k of Object.keys(BUILTINS)) cat[k] = { ...BUILTINS[k] };
+  Object.assign(cat, stripRun(SYS));
 
   /* Which app owns which tool, so a plugin's own declared permissions can
      answer the access question instead of a heuristic. */
@@ -364,6 +467,12 @@ export function buildPalette(toolSchemas, apps) {
       };
     }
   }
+
+  /* Intent last, over everything, so built-ins, sys nodes, harness tools and
+     app commands are all bucketed by one rule with no per-source exceptions.
+     `g` is untouched: it is still the source group, and the sidebar shows it
+     as the second line under the name. */
+  for (const type of Object.keys(cat)) cat[type].does = doesOf(type, cat[type]);
 
   return cat;
 }

@@ -22,6 +22,25 @@ import { randomBytes } from "node:crypto";
  * the graph invalidates the grant and disables the trigger (see `save` in
  * index.js).
  *
+ * ── Why this is not `dsh-schedule` ─────────────────────────────────────────
+ * The harness ships `@deepseek-ai/dsh-schedule`, and the name invites exactly
+ * one conclusion. It is the wrong one, so it is written down here rather than
+ * re-derived every few months.
+ *
+ * `dsh-schedule` gives a live root Agent three SESSION-SCOPED reminder tools —
+ * `schedule_create`, `schedule_list`, `schedule_delete` — for the model to
+ * call. State lives in that session's event log, intervals have a five-minute
+ * floor, and a fork does not inherit its parent's reminders.
+ *
+ * A workflow trigger is none of those things. It fires a graph on a cron
+ * expression with no session, no agent and no model in the loop, and it has to
+ * survive a restart that ends every session there was. Same word, different
+ * machine.
+ *
+ * If the desktop ever gains a long-lived root Agent (see docs/dsh-harness.html,
+ * "Gate 2"), `dsh-schedule` becomes worth composing for what it is actually
+ * for — letting the agent remind itself — and still would not replace this.
+ *
  * @module @magna/app-workflow/triggers
  */
 

@@ -2,7 +2,11 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { openStore, parseWorkflow } from "./store.js";
-import { buildPalette } from "./palette.js";
+import { buildPalette, DOES } from "./palette.js";
+import { createLibrary } from "./library.js";
+import { validateGraph } from "./validate.js";
+import { listTemplates, buildTemplate } from "./templates.js";
+import { buildPrompt, parseReply, assemble, coverage } from "./generate.js";
 import { Run } from "./run.js";
 import { parseCron, newToken, startScheduler, webhookAllowed } from "./triggers.js";
 import { timingSafeEqual, createHash } from "node:crypto";
@@ -69,6 +73,20 @@ export async function apply(ctx) {
   const os = ctx.magnaOS;
   const store = await openStore(ctx);
 
+  /**
+   * The library, in Postgres, per workspace.
+   *
+   * `store` is no longer where a workflow lives — it is where THIS MACHINE
+   * keeps a copy of one. A workflow took an afternoon to draw and should be on
+   * every machine its author signs in from, which by the test in
+   * `os/lib/data.js` puts it in `app.documents` under app_id "workflow".
+   *
+   * Null when the deployment has no database, and unused when nobody is signed
+   * in. Both cases fall back to the storage domain and say so in the UI rather
+   * than throwing — a developer with no Postgres must still get a working app.
+   */
+  const library = createLibrary(os);
+
   ctx.effect(() => () => { store.close().catch(() => {}); }, "app-workflow: close storage domain");
 
   /* Live runs, by run id. A run is in memory while it executes and in the
@@ -80,6 +98,79 @@ export async function apply(ctx) {
      node type instead of preventing the whole app from activating. */
   function optional(key) {
     try { return ctx.get ? ctx.get(key) : null; } catch { return null; }
+  }
+
+  /* ---- where a workflow lives -------------------------------------------
+     Two stores, and the split is not arbitrary. Postgres holds the LIBRARY:
+     the definitions a person owns, which follow them between machines. The
+     storage domain holds two things that are properly machine-local — the run
+     history, which is a log of what happened on this box, and a mirror of every
+     definition, which is the only reason a schedule can fire.
+
+     That mirror is the load-bearing detail. Every method on `library` needs
+     `caller.jwt`, and a 06:00 cron tick has no caller and no session. So the
+     graph is copied locally whenever a person saves, approves or runs it, and
+     the scheduler and the webhook read the copy. */
+
+  /** The library, if there is a database AND somebody signed in to reach it. */
+  const pg = (caller) => (library && library.usable(caller) ? library : null);
+
+  /** What the UI should say about where things are being kept. */
+  function storeInfo(caller) {
+    const on = !!pg(caller);
+    return {
+      kind: on ? "postgres" : "local",
+      durable: on ? true : store.durable,
+      workspaceId: on ? caller.workspaceId : null,
+      where: on
+        ? "Your workspace, in Postgres. This machine keeps a copy as well, so a schedule can " +
+          "still fire when nobody is signed in."
+        : os.data
+          ? "This machine only — no one is signed in, so there is no workspace to file these under."
+          : store.durable
+            ? "This machine only — this deployment has no database."
+            : "In memory only. Durable storage could not be opened, so these will be lost on restart.",
+    };
+  }
+
+  /**
+   * Copy a definition into the local store.
+   *
+   * Failure is logged and swallowed on purpose: losing the mirror costs the
+   * ability to run this workflow unattended on THIS machine, which is worth a
+   * line in the log and is not worth failing a save that already succeeded in
+   * the place the definition actually lives.
+   */
+  async function mirror(wf) {
+    try { await store.put(wf); }
+    catch (e) { console.error("[app-workflow] could not mirror " + wf.id + " locally: " + e.message); }
+  }
+
+  /** One workflow, from wherever this caller's workflows are kept. */
+  async function readWf(id, caller) {
+    const L = pg(caller);
+    if (L) return parseWorkflow(await L.read(caller, id));
+    const w = store.get(id);
+    if (!w) throw new Error('workflow: no workflow "' + id + '"');
+    return w;
+  }
+
+  /** The same, for the one caller that has to tell "missing" from "error". */
+  async function readWfOrNull(id, caller) {
+    try { return await readWf(id, caller); } catch { return null; }
+  }
+
+  /** Write a definition to the library if there is one, and always to the mirror. */
+  async function writeWf(wf, caller, { creating }) {
+    const L = pg(caller);
+    if (L) {
+      const saved = creating ? await L.create(caller, wf) : await L.update(caller, wf.id, wf);
+      wf.id = saved.id;
+      wf.created = saved.created;
+      wf.modified = saved.modified;
+    }
+    await mirror(wf);
+    return wf;
   }
 
   /* ---- palette ---------------------------------------------------------- */
@@ -124,6 +215,58 @@ export async function apply(ctx) {
     return out;
   }
 
+  /* Listing models asks every configured provider, over the network for the
+     hosted ones. `validate` runs on a debounce while somebody is typing into
+     the inspector, and asking Ollama for its catalogue on every keystroke is
+     not a thing to do — so the answer is memoised for a minute. Long enough to
+     stop the storm, short enough that adding an API key shows up while you are
+     still looking at the screen. */
+  let choicesAt = 0;
+  let choicesMemo = null;
+  async function modelChoicesCached() {
+    if (choicesMemo && Date.now() - choicesAt < 60000) return choicesMemo;
+    choicesMemo = await modelChoices();
+    choicesAt = Date.now();
+    return choicesMemo;
+  }
+
+  /**
+   * Mark the two nodes whose existence depends on an optional service.
+   *
+   * Replaced, not mutated. `buildPalette` hands back its own copies now, but
+   * writing `unavailable` in place is the shape of the bug that once put a
+   * permanent "no model provider" note on `ai.prompt` — the note outlived the
+   * call, and configuring a provider did not clear it. This stays non-mutating
+   * whatever the palette does.
+   */
+  function markAvailability(cat, hasModel, hasCode) {
+    if (cat["ai.prompt"]) {
+      cat["ai.prompt"] = { ...cat["ai.prompt"],
+        unavailable: hasModel ? null : "No model provider is configured, so this node cannot run yet." };
+    }
+    if (cat["code.transform"]) {
+      cat["code.transform"] = { ...cat["code.transform"],
+        unavailable: hasCode ? null : "The code runtime is not mounted in this composition." };
+    }
+    return cat;
+  }
+
+  /**
+   * The palette with availability resolved.
+   *
+   * This is THE catalogue: what the sidebar lists, what the validator checks
+   * against, and what the generator is allowed to aim at. One function, so
+   * those three can never disagree about whether a node type exists — which
+   * they would the moment each built its own view of the world.
+   */
+  async function liveCatalogue() {
+    return markAvailability(
+      palette(),
+      (await modelChoicesCached()).length > 0,
+      !!optional("codeRuntime"),
+    );
+  }
+
   /**
    * Resolve a `pick` field into real options.
    *
@@ -159,8 +302,8 @@ export async function apply(ctx) {
   }
 
   async function paletteWire() {
-    const cat = palette();
-    const choices = await modelChoices();
+    const cat = await liveCatalogue();
+    const choices = await modelChoicesCached();
     const out = {};
     for (const key of Object.keys(cat)) {
       const n = cat[key];
@@ -177,18 +320,19 @@ export async function apply(ctx) {
         params = await Promise.all(params.map((f) => (f.t === "pick" ? resolvePick(n.appId, f) : f)));
       }
       out[key] = {
-        g: n.g, name: n.name, icon: n.icon, tile: n.tile,
+        g: n.g,
+        /* What it DOES, which is how the sidebar groups. `g` survives as the
+           second line on every entry, so "which plugin gave me this" is still
+           answerable — it is just no longer the first question the UI asks. */
+        does: n.does,
+        name: n.name, icon: n.icon, tile: n.tile,
         ins: n.ins, outs: n.outs,
         access: n.access, egress: !!n.egress, why: n.why || "",
         certain: n.certain !== false,
         desc: n.desc || "",
         declaredParams: !!n.declaredParams,
         appId: n.appId || null, command: n.command || null,
-        unavailable: key === "ai.prompt" && !choices.length
-          ? "No model provider is configured, so this node cannot run yet."
-          : (key === "code.transform" && !optional("codeRuntime")
-            ? "The code runtime is not mounted in this composition."
-            : null),
+        unavailable: n.unavailable || null,
         params,
       };
     }
@@ -346,6 +490,10 @@ export async function apply(ctx) {
       exec: { tool: callTool, command: callCommand },
       model: callModel,
       code: callCode,
+      /* The OS's shell/fs/web surface. Reached through magnaOS rather than
+         injected here, so this plugin never holds a live shell of its own and
+         every call it makes is stamped with this app's id. */
+      sys: os.sys,
       onEvent: (ev) => {
         state.events.push(ev);
         if (state.events.length > 400) state.events.shift();
@@ -404,12 +552,22 @@ export async function apply(ctx) {
 
   /* ---- commands --------------------------------------------------------- */
 
-  async function invoke(command, args) {
+  async function invoke(command, args, caller) {
     switch (command) {
       case "palette":
-        return { nodes: await paletteWire(), durable: store.durable };
+        return {
+          nodes: await paletteWire(),
+          /* The intent groups, in the order the sidebar shows them. Sent from
+             here rather than hard-coded in the browser so one file owns both
+             the classification and the headings it produces. */
+          groups: DOES,
+          durable: store.durable,
+          store: storeInfo(caller),
+        };
 
-      case "list":
+      case "list": {
+        const L = pg(caller);
+        if (L) return { workflows: await L.list(caller), store: storeInfo(caller) };
         return {
           workflows: store.list().map((w) => ({
             id: w.id, name: w.name,
@@ -420,20 +578,21 @@ export async function apply(ctx) {
             quarantined: !!w.quarantined,
             modified: w.modified,
           })),
-          durable: store.durable,
+          store: storeInfo(caller),
         };
-
-      case "read": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
-        return w;
       }
+
+      case "read":
+        return readWf(args.id, caller);
 
       case "save": {
         const now = Date.now();
-        const prev = args.id ? store.get(args.id) : null;
+        const prev = args.id ? await readWfOrNull(args.id, caller) : null;
         const wf = parseWorkflow({
-          id: args.id || nextId("wf"),
+          /* A local id only when there is no library. With one, the row's own
+             uuid becomes the id after the insert — so the mirror and the
+             library agree on what to call this workflow. */
+          id: args.id && prev ? args.id : nextId("wf"),
           name: (args.name || "Untitled workflow").slice(0, 120),
           nodes: args.nodes || [],
           edges: args.edges || [],
@@ -453,18 +612,25 @@ export async function apply(ctx) {
           wf.grant = null;
           if (wf.trigger) wf.trigger.enabled = false;
         }
-        await store.put(wf);
+        await writeWf(wf, caller, { creating: !prev });
         os.observe({
           appId: "workflow", verb: prev ? "write" : "create", target: wf.id,
           summary: (prev ? "saved" : "created") + ' workflow "' + wf.name + '"',
           entities: ["workflow:" + wf.id],
         });
-        return { id: wf.id, name: wf.name, modified: wf.modified, grantCleared: !!(prev && prev.grant && !wf.grant) };
+        return {
+          id: wf.id, name: wf.name, modified: wf.modified,
+          grantCleared: !!(prev && prev.grant && !wf.grant),
+          store: storeInfo(caller),
+        };
       }
 
       case "remove": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        const w = await readWf(args.id, caller);
+        const L = pg(caller);
+        if (L) await L.remove(caller, args.id);
+        /* The mirror goes either way. A workflow removed from the library must
+           stop being something this machine will run at 06:00. */
         await store.delete(args.id);
         os.observe({
           appId: "workflow", verb: "delete", target: args.id,
@@ -474,11 +640,12 @@ export async function apply(ctx) {
       }
 
       case "rename": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        const w = await readWf(args.id, caller);
         w.name = String(args.name || w.name).slice(0, 120);
         w.modified = Date.now();
-        await store.put(w);
+        const L = pg(caller);
+        if (L) await L.rename(caller, args.id, w.name);
+        await mirror(w);
         return { id: w.id, name: w.name };
       }
 
@@ -486,17 +653,106 @@ export async function apply(ctx) {
          sees before approving a trigger, and the same list the inspector shows
          so nothing is a surprise at approval time. */
       case "capabilities": {
-        const w = args.id ? store.get(args.id) : { nodes: args.nodes || [], edges: args.edges || [] };
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        const w = args.id
+          ? await readWf(args.id, caller)
+          : { nodes: args.nodes || [], edges: args.edges || [] };
         return { capabilities: capabilitiesOf(w, palette()) };
       }
 
+      /**
+       * Everything wrong with a graph, each problem naming its node.
+       *
+       * Takes a definition rather than an id so the editor can check what is on
+       * the canvas right now, unsaved. Read-only and debounced by the browser —
+       * see `contributes.readOnly`, or every keystroke would enter the journal.
+       */
+      case "validate": {
+        const cat = await liveCatalogue();
+        const w = args.id
+          ? await readWf(args.id, caller)
+          : { nodes: args.nodes || [], edges: args.edges || [] };
+        return validateGraph(w, cat);
+      }
+
+      /** The starting shapes, each marked with whether this machine can build it. */
+      case "templates":
+        return { templates: listTemplates(await liveCatalogue()) };
+
+      /** One template, as a definition. Returned for editing — never saved here. */
+      case "template":
+        return buildTemplate(args.id, await liveCatalogue());
+
+      /**
+       * What the generator can and cannot aim at.
+       *
+       * Its own command because the answer belongs on screen NEXT TO the box
+       * people type into, not in a release note. See `coverage()`.
+       */
+      case "generator": {
+        const cat = await liveCatalogue();
+        const choices = await modelChoicesCached();
+        return { coverage: coverage(cat), models: choices, model: choices[0] || null };
+      }
+
+      /**
+       * Describe a workflow; get a graph.
+       *
+       * Deliberately NOT read-only: this leaves the machine and costs money, so
+       * it belongs in the journal in a way that polling `palette` does not.
+       *
+       * It returns a definition and stops. Nothing here saves, and nothing here
+       * runs — see the module comment in lib/generate.js for why that line is
+       * where it is.
+       */
+      case "generate": {
+        const request = String(args.request || "").trim();
+        if (!request) throw new Error("Describe what you want the workflow to do first.");
+
+        const cat = await liveCatalogue();
+        const choices = await modelChoicesCached();
+        const choice = String(args.model || "") || choices[0];
+        if (!choice) {
+          throw new Error(
+            "No model provider is configured, so a workflow cannot be generated. " +
+            "Add one in Settings → Models, or build the graph from a template.",
+          );
+        }
+
+        const { text, catalogue } = buildPrompt(request, cat);
+        const built = assemble(parseReply(await callModel(text, { model: choice, format: "json" })), cat);
+
+        os.observe({
+          appId: "workflow", verb: "run", target: "generate",
+          summary: 'generated a workflow from "' + request.slice(0, 60) + '"',
+          actor: "human",
+        });
+
+        return {
+          ...built,
+          model: choice,
+          /* What a run of this would be allowed to do, shown in the review
+             banner. A generated graph is reviewed BEFORE it is trusted, and
+             that review is worth nothing without this list. */
+          capabilities: capabilitiesOf(built, cat),
+          catalogue: {
+            total: Object.keys(cat).length,
+            targetable: catalogue.targetableCount,
+            sent: catalogue.sent,
+            ranked: catalogue.ranked,
+          },
+        };
+      }
+
       case "run": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        /* Read from the library, not the mirror: the definition a person is
+           about to run should be the current one, not whatever this machine
+           last saw. Mirroring it here is also what keeps the scheduler's copy
+           fresh without a sync process. */
+        const w = await readWf(args.id, caller);
         if (w.quarantined) {
           throw new Error("This workflow was imported and has not been reviewed yet, so it cannot run.");
         }
+        await mirror(w);
         return startRun(w, "manual", args.payload);
       }
 
@@ -545,8 +801,7 @@ export async function apply(ctx) {
       /* ---- triggers and grants ------------------------------------------ */
 
       case "setTrigger": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        const w = await readWf(args.id, caller);
         const kind = args.kind === "schedule" || args.kind === "webhook" ? args.kind : "manual";
         if (kind === "schedule") {
           /* Validated now, at the moment someone can fix it — not at 06:00 when
@@ -565,7 +820,7 @@ export async function apply(ctx) {
            "may this run unattended, this way" — change the way, ask again. */
         w.grant = null;
         w.modified = Date.now();
-        await store.put(w);
+        await writeWf(w, caller, { creating: false });
         return { trigger: w.trigger, capabilities: capabilitiesOf(w, palette()) };
       }
 
@@ -579,8 +834,7 @@ export async function apply(ctx) {
        * graph changes.
        */
       case "grant": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        const w = await readWf(args.id, caller);
         if (!w.trigger) throw new Error("workflow: set a trigger before granting capabilities");
         const cat = palette();
         const caps = capabilitiesOf(w, cat);
@@ -599,7 +853,10 @@ export async function apply(ctx) {
         };
         w.trigger.enabled = true;
         w.modified = Date.now();
-        await store.put(w);
+        /* Both stores, and the mirror is the point: this is the moment a person
+           said "run this without me", and the machine that has to honour it at
+           06:00 will have no session to read the library with. */
+        await writeWf(w, caller, { creating: false });
         os.observe({
           appId: "workflow", verb: "write", target: w.id,
           summary: 'approved ' + caps.length + ' capability(ies) for "' + w.name + '" (' + w.trigger.kind + ")",
@@ -609,12 +866,11 @@ export async function apply(ctx) {
       }
 
       case "revoke": {
-        const w = store.get(args.id);
-        if (!w) throw new Error('workflow: no workflow "' + args.id + '"');
+        const w = await readWf(args.id, caller);
         w.grant = null;
         if (w.trigger) w.trigger.enabled = false;
         w.modified = Date.now();
-        await store.put(w);
+        await writeWf(w, caller, { creating: false });
         os.observe({
           appId: "workflow", verb: "write", target: w.id,
           summary: 'revoked the capability grant for "' + w.name + '"', actor: "human",
@@ -683,14 +939,23 @@ export async function apply(ctx) {
     contributes: {
       tools: [],
       commands: ["palette", "list", "read", "save", "remove", "rename",
-                 "capabilities", "run", "runStatus", "decide", "cancel", "runs",
+                 "capabilities", "validate", "templates", "template",
+                 "generator", "generate",
+                 "run", "runStatus", "decide", "cancel", "runs",
                  "setTrigger", "grant", "revoke"],
       /* Opts this app into /desktop/hook/workflow/* so a webhook can reach it
          from outside the desktop. The secret is checked in `__ingress`. */
       ingress: true,
       /* Polling `runStatus` must not enter the activity journal. The Brain app
-         once filled 492 of 500 entries by reading itself. */
-      readOnly: ["palette", "list", "read", "runs", "runStatus", "capabilities"],
+         once filled 492 of 500 entries by reading itself.
+
+         `validate` is the sharpest case on this list: the editor calls it on a
+         debounce while somebody is typing into a parameter, so leaving it off
+         would put a journal entry behind every pause in a sentence. `generate`
+         is deliberately absent — it leaves the machine and costs money, and
+         that is exactly what the journal is for. */
+      readOnly: ["palette", "list", "read", "runs", "runStatus", "capabilities",
+                 "validate", "templates", "template", "generator"],
     },
     clientRoot: resolve(HERE, "..", "client"),
     clientEntry: "app.js",
@@ -708,9 +973,21 @@ export async function apply(ctx) {
 
   void dispose;
 
-  const cat = palette();
+  /* Coverage at boot, because it is the number that decides whether the
+     generator is useful HERE — it is a property of what is installed, so it
+     differs per deployment and cannot be written down once.
+
+     `optional("llm")` rather than the model list: listing models is a network
+     call per provider and this is the boot path. The two disagree only when an
+     LLM runtime is mounted with nothing configured behind it, and in that case
+     `generate` refuses outright with a message that says so. The live figure,
+     resolved properly, is on screen in the Describe panel. */
+  const cat = markAvailability(palette(), !!optional("llm"), !!optional("codeRuntime"));
+  const cov = coverage(cat);
   console.log(
-    "[app-workflow] layer 3 registered - 12 commands, " + Object.keys(cat).length + " node types" +
+    "[app-workflow] layer 3 registered - 20 commands, " + Object.keys(cat).length + " node types, " +
+    cov.targetable + " of them (" + cov.percent + "%) reachable by the generator" +
+    (library ? ", library in Postgres" : ", library on this machine only") +
     (store.durable ? "" : " (IN-MEMORY: definitions will not survive a restart)"),
   );
 }

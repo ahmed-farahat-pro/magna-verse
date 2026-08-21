@@ -4,6 +4,13 @@ import { dirname, resolve } from "node:path";
 /**
  * Approvals — layer-3 app plugin.
  * Reads approval/asked and approval/decided straight from the session log.
+ * Not to be confused with `ctx.approval`, which is a different thing wearing a
+ * similar name. That seam DECIDES — it takes a request, asks the composed
+ * answerers, and records an audit pair — and it requires an open agent turn to
+ * enclose that pair in. This app decides nothing. It READS `approval/asked`
+ * and `approval/decided` back out of the session log and renders them, which
+ * needs no turn and no agent.
+ *
  * @module @magna/app-approvals
  */
 export const name = "magna-app-approvals";
