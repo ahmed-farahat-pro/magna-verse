@@ -84,20 +84,86 @@ export function mount(host, root, win) {
 [data-mv-app="code"] .cd-blank{display:flex;align-items:center;justify-content:center;height:100%;
   color:var(--tx-4, #6d7480);padding:20px;text-align:center;line-height:1.6}
 
-[data-mv-app="code"] .cd-side{width:330px;flex:none;display:flex;flex-direction:column;min-height:0;
-  border-left:1px solid var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="code"] .cd-side{width:380px;flex:none;display:flex;flex-direction:column;min-height:0;
+  position:relative;border-left:1px solid var(--glass-line, rgba(255,255,255,.11))}
+/* Draggable edge. 330px was fixed, and the composer is no longer one line —
+   a tray of chips and a sentence of meter need room, and how much depends on
+   whether you are reading code or talking to the agent. */
+[data-mv-app="code"] .cd-grip{flex:none;width:5px;cursor:col-resize;background:transparent;
+  margin:0 -2px;z-index:2}
+[data-mv-app="code"] .cd-grip:hover,[data-mv-app="code"] .cd-grip.on{background:var(--accent, #3b82f6)}
 [data-mv-app="code"] .cd-tabs{display:flex;flex:none;border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11))}
 [data-mv-app="code"] .cd-tabs button{flex:1;border:0;border-radius:0;background:transparent;min-height:32px;
   border-bottom:2px solid transparent;color:var(--tx-3, #9aa1ad)}
 [data-mv-app="code"] .cd-tabs button[aria-selected="true"]{color:var(--tx, #fff);border-bottom-color:var(--accent, #3b82f6)}
 [data-mv-app="code"] .cd-pane{flex:1;overflow-y:auto;padding:10px;display:none;min-height:0}
 [data-mv-app="code"] .cd-pane.on{display:block}
-[data-mv-app="code"] .cd-ask{flex:none;display:flex;gap:6px;padding:8px;
-  border-top:1px solid var(--glass-line, rgba(255,255,255,.11))}
+/* ---- the composer -------------------------------------------------------
+   A column now, not a row: the tray of attachments sits above the input and
+   the meter below it, so what the agent is about to be shown is visible
+   without opening anything. The row of controls is its own flex line. */
+[data-mv-app="code"] .cd-ask{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px;
+  position:relative;border-top:1px solid var(--glass-line, rgba(255,255,255,.11))}
+[data-mv-app="code"] .cd-askrow{display:flex;gap:6px;align-items:flex-end}
 [data-mv-app="code"] .cd-ask textarea{flex:1;font:inherit;font-size:12.5px;resize:none;min-height:34px;
-  max-height:120px;padding:7px 9px;border-radius:8px;background:var(--glass-1, rgba(255,255,255,.04));
+  max-height:160px;padding:7px 9px;border-radius:8px;background:var(--glass-1, rgba(255,255,255,.04));
   color:var(--tx, #fff);border:1px solid var(--glass-line-2, rgba(255,255,255,.14))}
 [data-mv-app="code"] .cd-ask textarea:focus{outline:0;border-color:var(--accent, #3b82f6)}
+[data-mv-app="code"] .cd-clip{flex:none;width:30px;min-height:30px;padding:0;font-size:15px;line-height:1}
+
+/* The tray. Hidden when empty so the composer does not grow a permanent
+   empty shelf, which is what a "0 attachments" row amounts to. */
+[data-mv-app="code"] .cd-tray{display:flex;flex-wrap:wrap;gap:5px}
+[data-mv-app="code"] .cd-tray:empty{display:none}
+[data-mv-app="code"] .cd-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  padding:3px 4px 3px 7px;border-radius:7px;font-size:11px;line-height:1.5;
+  background:var(--glass-2, rgba(255,255,255,.06));
+  border:1px solid var(--glass-line-2, rgba(255,255,255,.14));color:var(--tx-2, #c6cad2)}
+[data-mv-app="code"] .cd-chip .k{flex:none;opacity:.75;font-size:10px}
+[data-mv-app="code"] .cd-chip .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px;
+  font-family:var(--mono, ui-monospace, Menlo, monospace)}
+[data-mv-app="code"] .cd-chip .s{flex:none;opacity:.6;font-variant-numeric:tabular-nums}
+[data-mv-app="code"] .cd-chip button{flex:none;width:17px;height:17px;min-height:0;padding:0;border:0;
+  border-radius:5px;background:transparent;color:inherit;opacity:.6;font-size:12px;line-height:1}
+[data-mv-app="code"] .cd-chip button:hover{opacity:1;background:var(--glass-2, rgba(255,255,255,.06))}
+[data-mv-app="code"] .cd-chip.img{border-color:var(--accent, #3b82f6)}
+[data-mv-app="code"] .cd-chip img{width:20px;height:20px;object-fit:cover;border-radius:4px;flex:none}
+/* An attachment the model provably cannot read. Marked on the chip rather than
+   only in the meter, so it is obvious WHICH one is the problem. */
+[data-mv-app="code"] .cd-chip.blocked{border-color:var(--fail, #f26d6d);color:var(--fail, #f26d6d)}
+
+/* A sentence, not a row of cells. This was display:flex with a gap, which
+   turned each span into a flex item and broke one line of prose into four
+   ragged columns as soon as it had anything to say. */
+[data-mv-app="code"] .cd-meter{display:block;font-size:10.5px;line-height:1.5;
+  color:var(--tx-4, #6d7480);min-height:14px}
+[data-mv-app="code"] .cd-meter span{display:inline}
+[data-mv-app="code"] .cd-meter b{font-weight:600;color:var(--tx-3, #9aa1ad);font-variant-numeric:tabular-nums}
+[data-mv-app="code"] .cd-meter .warn{color:var(--warn, #e8b339)}
+[data-mv-app="code"] .cd-meter .bad{color:var(--fail, #f26d6d)}
+
+/* Drop target. The whole side panel accepts a drag, because aiming at a 30px
+   button with a file under the cursor is a needless test of dexterity. */
+[data-mv-app="code"] .cd-side.drop{outline:2px dashed var(--accent, #3b82f6);outline-offset:-4px}
+[data-mv-app="code"] .cd-drop{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  background:var(--glass-2, rgba(255,255,255,.06));font-size:12px;color:var(--tx-2, #c6cad2);
+  border-radius:8px;pointer-events:none;z-index:3}
+[data-mv-app="code"] .cd-side.drop .cd-drop{display:flex}
+
+/* @-mention. Anchored to the composer and above it, because the composer is
+   already at the bottom of the panel. */
+[data-mv-app="code"] .cd-ment{position:absolute;left:8px;right:8px;bottom:100%;margin-bottom:4px;z-index:6;
+  max-height:210px;overflow-y:auto;border-radius:9px;
+  background:var(--bg-2, #16181d);border:1px solid var(--glass-line-2, rgba(255,255,255,.14));
+  box-shadow:0 10px 30px rgba(0,0,0,.45)}
+[data-mv-app="code"] .cd-ment[hidden]{display:none}
+[data-mv-app="code"] .cd-ment .r{display:flex;align-items:center;gap:7px;width:100%;border:0;border-radius:0;
+  background:transparent;padding:6px 9px;font-size:11.5px;text-align:left;color:var(--tx-2, #c6cad2);
+  font-family:var(--mono, ui-monospace, Menlo, monospace)}
+[data-mv-app="code"] .cd-ment .r .k{opacity:.6;font-size:10px;font-family:var(--ui, inherit)}
+[data-mv-app="code"] .cd-ment .r[aria-selected="true"]{background:var(--accent, #3b82f6);color:#fff}
+[data-mv-app="code"] .cd-ment .hint{padding:6px 9px;font-size:10.5px;color:var(--tx-4, #6d7480);
+  border-top:1px solid var(--glass-line, rgba(255,255,255,.11))}
 [data-mv-app="code"] .cd-msg{margin-bottom:12px;padding:9px 11px;border-radius:9px;line-height:1.6;
   font-size:12.5px;white-space:pre-wrap;word-break:break-word}
 [data-mv-app="code"] .cd-msg.me{background:var(--accent, #3b82f6);color:#fff;margin-left:24px}
@@ -541,15 +607,100 @@ export function mount(host, root, win) {
   gitPane.className = "cd-pane";
   const ask = document.createElement("div");
   ask.className = "cd-ask";
+
+  /* What the agent will be shown, above the box you type in. */
+  const tray = document.createElement("div");
+  tray.className = "cd-tray";
+
+  /* File suggestions for @. Built once, filled on each keystroke. */
+  const ment = document.createElement("div");
+  ment.className = "cd-ment";
+  ment.hidden = true;
+  ment.setAttribute("role", "listbox");
+  ment.setAttribute("aria-label", "Attach a file");
+
+  const askRow = document.createElement("div");
+  askRow.className = "cd-askrow";
   const askBox = document.createElement("textarea");
   askBox.rows = 1;
-  askBox.placeholder = "Ask the agent to change this project…";
+  askBox.placeholder = "Ask the agent to change this project…  @ to attach a file";
   askBox.setAttribute("aria-label", "Message to the agent");
+  const bClip = mk("＋");
+  bClip.className += " cd-clip";
+  bClip.title = "Attach a file, a folder or an image";
+  bClip.setAttribute("aria-label", "Attach");
   const bSend = mk("Send", "primary");
-  ask.append(askBox, bSend);
-  side.append(sideTabs, chatPane, diffPane, gitPane, ask);
+  askRow.append(askBox, bClip, bSend);
 
-  bodyEl.append(left, mid, side);
+  /* Says what the attachments cost and what the model can do with them. */
+  const meter = document.createElement("div");
+  meter.className = "cd-meter";
+
+  /* A hidden input is the only way to open the OS file chooser, and it is how
+     an image gets in from outside the project — a screenshot on the Desktop is
+     not a file the project tree can reach. */
+  const filePick = document.createElement("input");
+  filePick.type = "file";
+  filePick.accept = "image/png,image/jpeg,image/gif,image/webp";
+  filePick.multiple = true;
+  filePick.hidden = true;
+
+  const dropHint = document.createElement("div");
+  dropHint.className = "cd-drop";
+  dropHint.textContent = "Drop images to attach";
+
+  ask.append(tray, ment, askRow, meter, filePick);
+  side.append(sideTabs, chatPane, diffPane, gitPane, ask, dropHint);
+
+  /* ---- resizing the agent panel -----------------------------------------
+     A pointer capture rather than window-level mousemove: the pointer crosses
+     the Monaco iframe-like surface during a drag, and without capture the
+     editor swallows the move events and the panel sticks. */
+  const grip = document.createElement("div");
+  grip.className = "cd-grip";
+  grip.setAttribute("role", "separator");
+  grip.setAttribute("aria-label", "Resize the agent panel");
+  grip.setAttribute("aria-orientation", "vertical");
+
+  const SIDE_MIN = 300, SIDE_MAX = 780;
+  const clampSide = (px) => Math.max(SIDE_MIN, Math.min(SIDE_MAX, px));
+  try {
+    const saved = parseInt(localStorage.getItem("mv.code.side") || "", 10);
+    if (saved) side.style.width = clampSide(saved) + "px";
+  } catch { /* private mode; the default width is fine */ }
+
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    /* Best effort. Capture is what keeps the drag alive as the pointer crosses
+       Monaco, but it throws NotFoundError when the pointer is not one the input
+       system knows about — and an uncaught throw here skipped every line below
+       it, so the grip highlighted and then did nothing at all. A drag without
+       capture still works; it just stops if the pointer leaves the element. */
+    try { grip.setPointerCapture(e.pointerId); } catch { /* drag uncaptured */ }
+    grip.classList.add("on");
+    const move = (ev) => {
+      /* Measured from the RIGHT edge of the body, because the panel is the
+         right-hand column — using clientX directly would invert the drag. */
+      const w = clampSide(bodyEl.getBoundingClientRect().right - ev.clientX);
+      side.style.width = w + "px";
+    };
+    const up = () => {
+      grip.classList.remove("on");
+      try { grip.releasePointerCapture(e.pointerId); } catch { /* never captured */ }
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      try { localStorage.setItem("mv.code.side", String(parseInt(side.style.width, 10) || 380)); }
+      catch { /* nothing to persist to */ }
+      /* Monaco lays out to its container and does not observe it. Without this
+         the editor keeps the width it had before the drag and its cursor lands
+         in the wrong column. */
+      if (editor) { try { editor.layout(); } catch { /* disposed */ } }
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+  });
+
+  bodyEl.append(left, mid, grip, side);
 
   /* ---- the git strip ----------------------------------------------------
      Read-only. Every button on it opens the panel where a decision is made;
@@ -1590,19 +1741,467 @@ export function mount(host, root, win) {
    */
   function withOpenFile(text) {
     if (!openPath) return text;
+    /* Not when it is already in the tray. Attaching the open file and then
+       having this quietly prepend it as well sends the same file twice, pays
+       for it twice, and gives the model two copies to reconcile if the editor
+       has unsaved edits — they would not be identical. The tray wins, because
+       the user put it there on purpose. */
+    if (attached.some((a) => a.kind !== "image" && a.path === openPath)) return text;
     const body = editorValue();
     if (!body || body.length > CONTEXT_CHARS) return text;
     return "The file " + openPath + " currently contains:\n\n```\n" + body + "\n```\n\n" +
       "Rewrite the WHOLE file when you change it — do not describe a partial edit.\n\n" + text;
   }
 
+  /* ---- attachments ---------------------------------------------------------
+     What the agent gets to look at, chosen deliberately and shown before it is
+     sent. Three kinds, and they travel differently:
+
+       file / dir   a PATH. Contents are fetched at SEND time, not at attach
+                    time, so a file edited between the two goes over as it is
+                    now. Attaching a stale copy of a file you just changed is
+                    the exact failure `withOpenFile` was written to fix.
+       image        BYTES, base64, carried in the chip itself. A screenshot on
+                    the Desktop has no path inside the project, so there is
+                    nothing to re-read later — the bytes are all there is.
+
+     Files and folders become one `bundle` text block. Images become one
+     `{type:'image'}` block each, and the harness promotes them to durable refs
+     before the turn, so the session log stores a reference and never the bytes.
+  ------------------------------------------------------------------------- */
+  /* Chars of file content per turn. Deliberately below the server's ceiling:
+     the conversation itself needs room, and a window filled with attachments
+     leaves none. Declared before anything reads it — a `const` is in its
+     temporal dead zone until its own line runs, unlike a function. */
+  const BUNDLE_BUDGET = 48000;
+
+  const attached = [];
+  let attachSeq = 0;
+  /* Last measurement from `bundle`, kept so the meter does not re-read the disk
+     on every keystroke. Invalidated whenever the tray changes. */
+  let sized = null;
+  /* {image:true|false|null, contextWindow} for the CURRENT model. `null` means
+     unknown, which the harness distinguishes from "no" and so do we. */
+  let modelCan = null;
+
+  const IMG_RE = /\.(png|jpe?g|gif|webp)$/i;
+  const KB = (n) => (n < 1024 ? n + " B"
+    : n < 1024 * 1024 ? Math.round(n / 1024) + " KB"
+    : (n / 1024 / 1024).toFixed(1) + " MB");
+
+  function attachedKey(a) { return a.kind + ":" + (a.path || a.name); }
+
+  /** Attached paths that are also open in the editor with unsaved edits. */
+  function dirtyAttachments() {
+    return attached
+      .filter((a) => a.kind === "file" && tabs.some((t) => t.path === a.path && t.dirty))
+      .map((a) => a.name);
+  }
+
+  function addAttachment(a) {
+    /* Attaching the same thing twice is always a mistake and never an
+       instruction — the second copy costs budget and says nothing new. */
+    if (attached.some((x) => attachedKey(x) === attachedKey(a))) return false;
+    a.id = "at" + (++attachSeq);
+    attached.push(a);
+    sized = null;
+    renderTray();
+    return true;
+  }
+
+  function dropAttachment(id) {
+    const i = attached.findIndex((a) => a.id === id);
+    if (i < 0) return;
+    attached.splice(i, 1);
+    sized = null;
+    renderTray();
+  }
+
+  function renderTray() {
+    tray.textContent = "";
+    for (const a of attached) {
+      const chip = document.createElement("span");
+      chip.className = "cd-chip" + (a.kind === "image" ? " img" : "");
+      /* An image on a model that cannot see is marked on the chip, so it is
+         obvious which attachment is the problem when there are several. */
+      if (a.kind === "image" && modelCan && modelCan.image === false) chip.classList.add("blocked");
+
+      if (a.kind === "image") {
+        const th = document.createElement("img");
+        th.src = "data:" + a.mediaType + ";base64," + a.data;
+        th.alt = "";
+        chip.appendChild(th);
+      } else {
+        const k = document.createElement("span");
+        k.className = "k";
+        k.textContent = a.kind === "dir" ? "▣" : "▤";
+        chip.appendChild(k);
+      }
+
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = a.name;
+      n.title = a.path || a.name;
+      chip.appendChild(n);
+
+      if (a.bytes) {
+        const s = document.createElement("span");
+        s.className = "s";
+        s.textContent = KB(a.bytes);
+        chip.appendChild(s);
+      }
+
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.setAttribute("aria-label", "Remove " + a.name);
+      x.addEventListener("click", () => dropAttachment(a.id));
+      chip.appendChild(x);
+      tray.appendChild(chip);
+    }
+    refreshMeter();
+  }
+
+  /** Ask the harness what the selected model can actually do. */
+  async function loadModelCan() {
+    const m = window.MVDsh && MVDsh.model;
+    if (!m || !m.provider) { modelCan = null; return; }
+    try {
+      const r = await host.invoke("modelInfo", { models: [{ provider: m.provider, model: m.model }] });
+      modelCan = (r.models || [])[0] || null;
+    } catch { modelCan = null; }
+  }
+
+  /**
+   * The exact text a bundle becomes on the wire.
+   *
+   * One function, used by the meter AND by send, because they were two and they
+   * disagreed: send appended the names of every file whose contents did not fit,
+   * which the meter never counted, so a tray reported as ~12k tokens went over
+   * as ~15k. A meter that is 25% under is worse than no meter.
+   *
+   * The appendix is also mostly redundant. When a FOLDER is attached, `bundle`'s
+   * listing already names every file in it — repeating 301 of those names says
+   * nothing new and costs a quarter of the budget. So the names are spelled out
+   * only when they appear nowhere else, and otherwise it is a sentence.
+   */
+  function contextText(b, namesNeeded) {
+    let s = "Context the user attached from this project:\n\n" + b.text;
+    if (!b.listed.length) return s;
+    s += "\n\n" + b.listed.length + " more file" + (b.listed.length === 1 ? "" : "s") +
+         " matched but " + (b.listed.length === 1 ? "its contents were" : "their contents were") +
+         " not included — the attachment budget filled up. Read " +
+         (b.listed.length === 1 ? "it" : "them") + " with your own tools if you need " +
+         (b.listed.length === 1 ? "it" : "them") + ".";
+    /* Named only when the listing above does not already name them, which is
+       the case when individual files were attached rather than a folder. */
+    if (namesNeeded) s += "\n" + b.listed.map((p) => "  " + p).join("\n");
+    return s;
+  }
+
+  /** True when nothing in the tray is a folder, so no listing names the misses. */
+  const needsListedNames = () => !attached.some((a) => a.kind === "dir");
+
+  let meterRun = 0;
+  async function refreshMeter() {
+    const run = ++meterRun;
+    const imgs = attached.filter((a) => a.kind === "image");
+    const paths = attached.filter((a) => a.kind !== "image");
+
+    if (!attached.length) { meter.textContent = ""; return; }
+    meter.textContent = "measuring…";
+
+    if (paths.length && !sized) {
+      try {
+        sized = await host.invoke("bundle", {
+          root: project.root, paths: paths.map((p) => p.path), budget: BUNDLE_BUDGET,
+        });
+      } catch (e) { sized = { error: e.message }; }
+    }
+    if (run !== meterRun) return;          /* a newer refresh overtook this one */
+
+    meter.textContent = "";
+    const say = (t, cls) => {
+      const s = document.createElement("span");
+      if (cls) s.className = cls;
+      s.textContent = t;
+      meter.appendChild(s);
+      return s;
+    };
+
+    if (sized && sized.error) { say(sized.error, "bad"); return; }
+
+    if (sized) {
+      /* Four characters to a token is the usual rule of thumb and it is only
+         that — labelled "~" rather than presented as a count, because the real
+         number depends on a tokeniser we do not have here.
+
+         Measured on the FINAL text, not on `sized.chars`: the wrapper and the
+         appendix are part of what gets sent. */
+      const tok = Math.round(contextText(sized, needsListedNames()).length / 4);
+      const b = document.createElement("b");
+      b.textContent = "~" + (tok >= 1000 ? (tok / 1000).toFixed(1) + "k" : tok) + " tokens";
+      meter.appendChild(b);
+      say(" of context from " + sized.included.length + " file" +
+          (sized.included.length === 1 ? "" : "s"));
+      /* The whole reason `bundle` reports three lists. Saying nothing here
+         would let a folder go over one tenth read, with no sign of it. */
+      if (sized.listed.length) {
+        say(" · " + sized.listed.length + " listed by name only (budget full)", "warn");
+      }
+      if (sized.walkCapped) say(" · the project walk itself was capped", "warn");
+      /* `bundle` reads the DISK. A tab with unsaved edits therefore goes over
+         as the last saved version — which looks identical in the tray and is
+         not what is on screen. Saying so is the difference between the agent
+         answering about the wrong code and the user knowing why. */
+      const stale = dirtyAttachments();
+      if (stale.length) {
+        say(" · " + stale.join(", ") + (stale.length === 1 ? " has" : " have") +
+            " unsaved edits — the saved version is what will be sent", "warn");
+      }
+    }
+
+    if (imgs.length) {
+      if (sized) say(" · ");
+      const wire = imgs.reduce((n, i) => n + (i.bytes || 0), 0);
+      say(imgs.length + " image" + (imgs.length === 1 ? "" : "s") + " (" + KB(wire) + ")");
+      /* Image token cost is provider-specific — tiles for one, patches for
+         another. Guessing a number here would be inventing data, so the count
+         and the byte size are what is reported. */
+      if (modelCan && modelCan.image === false) {
+        say(" — " + (MVDsh.model.label || MVDsh.model.model) + " cannot read images", "bad");
+      } else if (modelCan && modelCan.image === null) {
+        say(" — unknown whether this model reads images", "warn");
+      }
+    }
+  }
+
+  /** Attach a file or folder from the project by relative path. */
+  async function attachPath(rel, kind) {
+    if (!project) return;
+    const path = rel.replace(/\/+$/, "");
+    return addAttachment({
+      kind: kind || (rel.endsWith("/") ? "dir" : "file"),
+      path,
+      /* "." is the project root, and a chip reading "." tells you nothing about
+         what you attached. The project's own name does. */
+      name: path === "." ? project.name || "this project" : path.split("/").pop() || path,
+    });
+  }
+
+  /** Attach an image that is already in the browser — pasted, dropped, picked. */
+  function attachBlob(file) {
+    return new Promise((resolve) => {
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+        bubble("ai", file.name + " is a " + (file.type || "unknown type") +
+               " — a model can read PNG, JPEG, GIF or WebP.");
+        return resolve(false);
+      }
+      const fr = new FileReader();
+      fr.onload = () => {
+        /* readAsDataURL gives "data:image/png;base64,AAAA…". The wire wants the
+           payload only — sending the prefix too is a base64 decode error at the
+           provider, several seconds later, with no clue why. */
+        const s = String(fr.result);
+        const comma = s.indexOf(",");
+        resolve(addAttachment({
+          kind: "image",
+          name: file.name || "pasted image",
+          mediaType: file.type,
+          data: s.slice(comma + 1),
+          bytes: file.size,
+        }));
+      };
+      fr.onerror = () => resolve(false);
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /** Attach an image that lives inside the project — read as bytes server-side. */
+  async function attachProjectImage(rel) {
+    try {
+      const r = await host.invoke("readImage", { root: project.root, path: rel });
+      return addAttachment({
+        kind: "image", name: rel.split("/").pop(), path: rel,
+        mediaType: r.mediaType, data: r.data, bytes: r.bytes,
+      });
+    } catch (e) { bubble("ai", e.message); return false; }
+  }
+
+  /** Put text at the caret. Used by the ＋ menu to start an @ mention. */
+  function insertAt(s) {
+    const a = askBox.selectionStart, b = askBox.selectionEnd;
+    askBox.value = askBox.value.slice(0, a) + s + askBox.value.slice(b);
+    askBox.selectionStart = askBox.selectionEnd = a + s.length;
+  }
+
+  /**
+   * A small menu anchored under a button.
+   *
+   * Not a <select> and not a modal: this is four verbs, one of which opens the
+   * OS file chooser. A modal for that would be a dialog to open a dialog.
+   */
+  function popMenu(anchor, opts) {
+    const old = side.querySelector(".cd-menu");
+    if (old) old.remove();
+    const m = document.createElement("div");
+    m.className = "cd-ment cd-menu";
+    m.setAttribute("role", "menu");
+    for (const [label, fn] of opts) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "r";
+      b.textContent = label;
+      b.addEventListener("click", () => { m.remove(); fn(); });
+      m.appendChild(b);
+    }
+    ask.appendChild(m);
+    const away = (e) => {
+      if (m.contains(e.target) || e.target === anchor) return;
+      m.remove(); document.removeEventListener("mousedown", away, true);
+    };
+    /* Registered on the next frame: the click that OPENED the menu is still
+       propagating, and would close it again immediately. */
+    setTimeout(() => document.addEventListener("mousedown", away, true), 0);
+  }
+
+  /* ---- @ mention -----------------------------------------------------------
+     Type @ and part of a filename to attach it. The same `find` command the
+     go-to-file palette uses, so the matching behaves identically in both
+     places rather than being two fuzzy matchers that disagree.
+
+     The @token is REMOVED from the message when a file is picked, because the
+     file becomes a chip. Leaving "@src/main.py" in the text as well would send
+     the path twice — once as a word and once as 400 lines of content. */
+  let mentItems = [], mentAt = -1, mentSel = 0, mentTimer = 0;
+
+  const mentOpen = () => !ment.hidden;
+  function mentClose() { ment.hidden = true; mentItems = []; mentAt = -1; }
+
+  function mentScan() {
+    clearTimeout(mentTimer);
+    if (!project) return mentClose();
+    const caret = askBox.selectionStart;
+    const before = askBox.value.slice(0, caret);
+    /* @ at a word boundary only, so an email address in a sentence does not
+       open a file picker. */
+    const m = /(^|\s)@([^\s@]*)$/.exec(before);
+    if (!m) return mentClose();
+    mentAt = caret - m[2].length - 1;
+    mentTimer = setTimeout(() => mentFill(m[2]), 90);
+  }
+
+  async function mentFill(q) {
+    let files = [];
+    try {
+      const r = await host.invoke("find", { root: project.root, q, limit: 8 });
+      files = r.files || [];
+    } catch { return mentClose(); }
+
+    ment.textContent = "";
+    mentItems = files;
+    mentSel = 0;
+    if (!files.length) {
+      const h = document.createElement("div");
+      h.className = "hint";
+      h.textContent = q ? "No file matches “" + q + "”" : "Type part of a file name";
+      ment.appendChild(h);
+      ment.hidden = false;
+      return;
+    }
+    files.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "r";
+      b.setAttribute("role", "option");
+      b.setAttribute("aria-selected", String(i === 0));
+      const n = document.createElement("span");
+      n.textContent = p;
+      b.appendChild(n);
+      if (IMG_RE.test(p)) {
+        const k = document.createElement("span");
+        k.className = "k";
+        k.textContent = "image";
+        b.appendChild(k);
+      }
+      b.addEventListener("mousedown", (e) => { e.preventDefault(); mentPick(i); });
+      ment.appendChild(b);
+    });
+    const h = document.createElement("div");
+    h.className = "hint";
+    h.textContent = "↑↓ to choose · Enter to attach · Esc to dismiss";
+    ment.appendChild(h);
+    ment.hidden = false;
+  }
+
+  function mentMark() {
+    [...ment.querySelectorAll(".r")].forEach((b, i) => {
+      b.setAttribute("aria-selected", String(i === mentSel));
+      if (i === mentSel) b.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  async function mentPick(i) {
+    const rel = mentItems[i];
+    if (!rel) return;
+    const caret = askBox.selectionStart;
+    /* Cut the @token out before attaching, so the message reads as a sentence
+       and the file arrives as content. */
+    askBox.value = askBox.value.slice(0, mentAt) + askBox.value.slice(caret);
+    askBox.selectionStart = askBox.selectionEnd = mentAt;
+    mentClose();
+    askBox.focus();
+    /* An image mention attaches as a PICTURE, not as text. Bundling a PNG
+       through the text path is how you get 400 KB of replacement characters
+       in the prompt. */
+    if (IMG_RE.test(rel)) await attachProjectImage(rel);
+    else await attachPath(rel, "file");
+  }
+
+  /** @returns true when the mention list consumed the key. */
+  function mentKey(e) {
+    if (e.key === "ArrowDown") { e.preventDefault(); mentSel = Math.min(mentSel + 1, mentItems.length - 1); mentMark(); return true; }
+    if (e.key === "ArrowUp")   { e.preventDefault(); mentSel = Math.max(mentSel - 1, 0); mentMark(); return true; }
+    if (e.key === "Escape")    { e.preventDefault(); mentClose(); return true; }
+    if ((e.key === "Enter" || e.key === "Tab") && mentItems.length) {
+      e.preventDefault(); mentPick(mentSel); return true;
+    }
+    return false;
+  }
+
   async function send() {
     const text = askBox.value.trim();
-    if (!text || busy) return;
+    if ((!text && !attached.length) || busy) return;
     if (!project) { bubble("ai", "Open a project first — the agent works inside one folder."); return; }
+
+    /* Refuse a picture the model provably cannot read, HERE, with the reason
+       and the fix. The alternative is a MODEL_DOES_NOT_SUPPORT_IMAGES several
+       seconds later, after the prompt has been cleared and the tray emptied,
+       which reads as "attachments are broken" rather than "this model is text
+       only". `null` is unknown and is allowed through — refusing on unknown
+       would block every model whose adapter simply declares nothing. */
+    const imgs = attached.filter((a) => a.kind === "image");
+    if (imgs.length) {
+      await loadModelCan();
+      if (modelCan && modelCan.image === false) {
+        renderTray();
+        bubble("ai", (MVDsh.model.label || MVDsh.model.model) + " cannot read images — it is a " +
+               "text-only model, so the " + imgs.length + " attached picture" +
+               (imgs.length === 1 ? "" : "s") + " would be dropped. Pick a model that reads " +
+               "images from the menubar, then send again. Your message and attachments are kept.");
+        return;
+      }
+    }
+
     askBox.value = "";
     busy = true; bSend.disabled = true;
-    bubble("me", text);
+
+    /* Show what was sent, not just what was typed — a turn whose real content
+       was four files and a screenshot should not read back as one sentence. */
+    bubble("me", text + (attached.length
+      ? "\n\n" + attached.map((a) => (a.kind === "image" ? "🖼 " : a.kind === "dir" ? "▣ " : "▤ ") +
+          (a.path || a.name)).join("\n")
+      : ""));
     const out = bubble("ai");
     const think = document.createElement("div");
     think.className = "think";
@@ -1610,7 +2209,35 @@ export function mount(host, root, win) {
     out.appendChild(think);
     try {
       await ensureSession();
-      await MVDsh.send(winKey, withOpenFile(text), out, () => {
+
+      /* Build the turn. Order is deliberate: context, then pictures, then the
+         instruction last, so the thing being asked is the most recent text the
+         model sees rather than being buried under 40k characters of files. */
+      const blocks = [];
+      const paths = attached.filter((a) => a.kind !== "image").map((a) => a.path);
+      if (paths.length) {
+        /* Re-bundled at send time even when the meter already measured it: the
+           file may have changed since it was attached, including by the agent's
+           own last turn. */
+        const b = await host.invoke("bundle", {
+          root: project.root, paths, budget: BUNDLE_BUDGET,
+        });
+        /* Tell the MODEL what was withheld too. Without it, the model reasons
+           about a folder it has seen part of while believing it has seen all
+           of it — and reports something as missing when it was merely not sent.
+           Same function the meter measured, so the two cannot drift. */
+        blocks.push({ type: "text", text: contextText(b, needsListedNames()) });
+      }
+      for (const im of imgs) {
+        blocks.push({ type: "image", mediaType: im.mediaType, data: im.data });
+      }
+      blocks.push({ type: "text", text: withOpenFile(text) });
+
+      /* Cleared only once the turn is built and about to go. Clearing earlier
+         loses the attachments if bundling throws. */
+      attached.length = 0; sized = null; renderTray();
+
+      await MVDsh.send(winKey, blocks, out, () => {
         busy = false; bSend.disabled = false;
         /* The agent may have changed files under us. */
         refreshOpenFiles();
@@ -3060,12 +3687,83 @@ export function mount(host, root, win) {
     openDiff(t.path);
   });
   askBox.addEventListener("keydown", (e) => {
+    /* The mention list owns the arrows and Enter while it is open, or picking
+       a file with the keyboard would send the message instead. */
+    if (mentOpen() && mentKey(e)) return;
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
   });
   askBox.addEventListener("input", () => {
     askBox.style.height = "auto";
-    askBox.style.height = Math.min(askBox.scrollHeight, 120) + "px";
+    askBox.style.height = Math.min(askBox.scrollHeight, 160) + "px";
+    mentScan();
   });
+  askBox.addEventListener("blur", () => { setTimeout(mentClose, 120); });
+
+  /* ---- getting things into the tray ---------------------------------------
+     Four ways in, because a screenshot and a source file arrive differently:
+     paste (the fastest, and how a screenshot usually travels), drop, the ＋
+     menu, and @ in the message itself. */
+
+  askBox.addEventListener("paste", (e) => {
+    const items = [...((e.clipboardData && e.clipboardData.items) || [])];
+    const files = items.filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter(Boolean);
+    /* Only intercept when there IS an image. Pasting ordinary text must still
+       paste text — the Console's own handler got this wrong in the other
+       direction and read every pasted file as text into a fake filesystem. */
+    if (!files.length) return;
+    e.preventDefault();
+    files.forEach((f) => attachBlob(f));
+  });
+
+  let dragDepth = 0;
+  side.addEventListener("dragenter", (e) => {
+    if (![...(e.dataTransfer.types || [])].includes("Files")) return;
+    e.preventDefault(); dragDepth++; side.classList.add("drop");
+  });
+  side.addEventListener("dragover", (e) => {
+    if ([...(e.dataTransfer.types || [])].includes("Files")) e.preventDefault();
+  });
+  side.addEventListener("dragleave", () => {
+    /* A counter, not a boolean: dragleave fires when the pointer crosses into
+       a CHILD element, so clearing on the first one makes the outline flicker
+       off while the file is still over the panel. */
+    if (--dragDepth <= 0) { dragDepth = 0; side.classList.remove("drop"); }
+  });
+  side.addEventListener("drop", (e) => {
+    if (![...(e.dataTransfer.types || [])].includes("Files")) return;
+    e.preventDefault();
+    dragDepth = 0; side.classList.remove("drop");
+    [...(e.dataTransfer.files || [])].forEach((f) => attachBlob(f));
+  });
+
+  filePick.addEventListener("change", () => {
+    [...(filePick.files || [])].forEach((f) => attachBlob(f));
+    filePick.value = "";           /* so the same file can be picked twice */
+  });
+
+  bClip.addEventListener("click", () => {
+    if (!project) { flash("open a project first"); return; }
+    /* The open file is the overwhelmingly common case, so it is one click and
+       named. Everything else goes through the file box, which already exists
+       and already fuzzy-matches. */
+    const opts = [];
+    if (openPath) opts.push(["▤  " + openPath, () => attachPath(openPath, "file")]);
+    opts.push(["▤  A file…", () => { askBox.focus(); insertAt("@"); mentScan(); }]);
+    opts.push(["▣  This whole project", () => attachPath(".", "dir")]);
+    opts.push(["🖼  An image from this Mac…", () => filePick.click()]);
+    popMenu(bClip, opts);
+  });
+
+  document.addEventListener("mv:model", () => {
+    /* The chosen model changed, so "can it read a picture" changed with it.
+       Re-ask and redraw, or a chip stays marked unreadable after switching to
+       a model that reads it perfectly well. */
+    loadModelCan().then(renderTray);
+  });
+  /* Asked once at mount too. Without this the first image attached in a window
+     is unmarked until a send is attempted — the meter would stay silent about
+     the one thing it exists to warn about. */
+  loadModelCan().then(() => { if (attached.length) renderTray(); });
 
   /* ---- search, palette, source ------------------------------------------ */
   findInput.addEventListener("input", scheduleSearch);
