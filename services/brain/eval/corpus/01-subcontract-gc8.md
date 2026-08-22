@@ -1,3 +1,9 @@
+---
+status: current
+doc_type: contract
+project: C2
+lang_primary: en
+---
 # Subcontract GC-8 — Facade Package C2
 
 Between Riyadh Tower Development Company ("the Employer") and Al-Yamama Steel

@@ -39,7 +39,7 @@ SERVICE = "http://127.0.0.1:3090"
 
 #: Ordered so the table reads from "should be easy" to "should be hard".
 KIND_ORDER = ["lexical", "paraphrase", "arabic", "crosslingual",
-              "distractor", "multihop", "negative"]
+              "distractor", "filtered", "multihop", "negative"]
 
 
 # ── scoring ─────────────────────────────────────────────────────────────────
@@ -184,6 +184,8 @@ def run(cases: list[dict], *, collection: str, k: int, rerank: bool,
         for i, case in enumerate(cases, 1):
             body = {"q": case["q"], "k": k, "graph": False,
                     "collection": collection, "rerank": rerank}
+            if case.get("where"):
+                body["where"] = case["where"]
             if candidates:
                 body["candidates"] = candidates
             try:

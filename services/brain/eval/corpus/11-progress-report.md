@@ -1,3 +1,8 @@
+---
+status: current
+doc_type: report
+project: C2
+---
 # Monthly Progress Report — August 2026 — Package C2
 
 Baseline r7. Facade activities are 11 days behind plan.

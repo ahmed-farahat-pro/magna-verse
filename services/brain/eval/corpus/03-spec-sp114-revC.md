@@ -1,3 +1,9 @@
+---
+status: current
+doc_type: specification
+project: C2
+revision: C
+---
 # Specification SP-114 revision C — Aluminium Composite Panel
 
 Supersedes revision B in full. Issued 12 February 2026.

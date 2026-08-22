@@ -32,6 +32,12 @@
 # document was right; the answer was in two pieces. Checked per chunk and never
 # across the concatenation, since spanning two passages IS the failure.
 
+# `where` applies a metadata filter, exactly as a caller would. The three
+# `filtered` cases below are the counterpart to the `distractor` ones: the same
+# questions, asked with `{"status": "current"}`, which is the only thing that
+# reliably keeps a superseded revision out. Retrieval alone cannot — the two
+# revisions score 0.690876 and 0.690775.
+
 cases:
   # ── lexical: rare identifiers ────────────────────────────────────────────
   - id: lex-po-number
@@ -241,3 +247,41 @@ cases:
     note: >
       The IT policy shares no vocabulary with the construction corpus. If a
       contract outranks it here, the index is returning on topic drift.
+
+  # ── filtered: the answer to the distractor problem ───────────────────────
+  - id: flt-panel-thickness-current
+    kind: filtered
+    q: "what is the specified panel thickness?"
+    where: {status: current}
+    expect: [03-spec-sp114-revC.md]
+    must_not: [04-spec-sp114-revB-superseded.md]
+    answer_in_one_chunk: ["4 mm nominal"]
+
+  - id: flt-anchor-spacing-current
+    kind: filtered
+    q: "what is the required anchor spacing on the facade?"
+    where: {status: current}
+    expect: [03-spec-sp114-revC.md, 07-rfi-207.md]
+    must_not: [04-spec-sp114-revB-superseded.md]
+    answer_in_one_chunk: ["450 mm centres"]
+
+  - id: flt-fire-class-current
+    kind: filtered
+    q: "what fire class must the aluminium panels achieve?"
+    where: {status: current}
+    expect: [03-spec-sp114-revC.md]
+    must_not: [04-spec-sp114-revB-superseded.md]
+
+  - id: flt-scope-by-doctype
+    kind: filtered
+    q: "what are the payment terms?"
+    where: {doc_type: contract}
+    expect: [02-subcontract-gc8-ar.md]
+    must_not: [12-it-policy.md]
+    note: Scoping to contracts keeps the IT policy out of a commercial question.
+
+  - id: flt-corporate-separate
+    kind: filtered
+    q: "what is the minimum password length?"
+    where: {project: corporate}
+    expect: [12-it-policy.md]

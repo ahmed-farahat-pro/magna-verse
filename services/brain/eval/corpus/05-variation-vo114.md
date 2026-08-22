@@ -1,3 +1,8 @@
+---
+status: current
+doc_type: variation
+project: C2
+---
 # Variation Order VO-2026-114
 
 ## 1.1 Scope

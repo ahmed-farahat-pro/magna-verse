@@ -1,3 +1,9 @@
+---
+status: current
+doc_type: procedure
+project: C2
+lang_primary: ar
+---
 # إجراء السلامة رقم HSE-07 — الرفع بالقرب من الواجهات
 
 ## ١. النطاق

@@ -6,11 +6,11 @@
     "collection": "eval"
   },
   "summary": {
-    "n": 35,
-    "hit_rate": 0.9688,
-    "recall": 0.8958,
-    "mrr": 0.9531,
-    "ok": 0.9143,
+    "n": 40,
+    "hit_rate": 0.973,
+    "recall": 0.9099,
+    "mrr": 0.9595,
+    "ok": 0.925,
     "by_kind": {
       "lexical": {
         "n": 7,
@@ -47,6 +47,13 @@
         "mrr": 0.8333,
         "ok": 0.6667
       },
+      "filtered": {
+        "n": 5,
+        "hit_rate": 1.0,
+        "recall": 1.0,
+        "mrr": 1.0,
+        "ok": 1.0
+      },
       "multihop": {
         "n": 4,
         "hit_rate": 1.0,
@@ -63,18 +70,18 @@
       }
     },
     "separation": {
-      "median_positive": 0.594204,
+      "median_positive": 0.613903,
       "median_negative": 0.427469,
       "worst_positive": 0.388883,
       "best_negative": 0.456124
     },
     "answer_intact": {
-      "checked": 4,
-      "intact": 3
+      "checked": 6,
+      "intact": 5
     },
     "found_by": {
       "both": 13,
-      "dense": 41,
+      "dense": 53,
       "sparse": 0,
       "rescued_by_sparse": 1,
       "rescued_by_dense": 1
@@ -122,7 +129,7 @@
         "11-progress-report.md"
       ],
       "forbidden_returned": [],
-      "top_score": 0.032787,
+      "top_score": 0.032522,
       "top_similarity": 0.483603,
       "hit": true,
       "rank": 1,
@@ -208,11 +215,11 @@
       "q": "SBC 201",
       "returned": [
         "03-spec-sp114-revC.md",
-        "01-subcontract-gc8.md",
-        "06-memo-cladding-ar.md"
+        "06-memo-cladding-ar.md",
+        "01-subcontract-gc8.md"
       ],
       "forbidden_returned": [],
-      "top_score": 0.032522,
+      "top_score": 0.032787,
       "top_similarity": 0.398968,
       "hit": true,
       "rank": 1,
@@ -244,8 +251,8 @@
         "10-hse-procedure-ar.md"
       ],
       "forbidden_returned": [],
-      "top_score": 0.032522,
-      "top_similarity": 0.459713,
+      "top_score": 0.032787,
+      "top_similarity": 0.502452,
       "hit": true,
       "rank": 1,
       "recall": 1.0,
@@ -1133,6 +1140,157 @@
       "found_by": {
         "both": 0,
         "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "flt-panel-thickness-current",
+      "kind": "filtered",
+      "q": "what is the specified panel thickness?",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "03-spec-sp114-revC.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.690775,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": true,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "flt-anchor-spacing-current",
+      "kind": "filtered",
+      "q": "what is the required anchor spacing on the facade?",
+      "returned": [
+        "07-rfi-207.md",
+        "03-spec-sp114-revC.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.639725,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": true,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 3,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "flt-fire-class-current",
+      "kind": "filtered",
+      "q": "what fire class must the aluminium panels achieve?",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "01-subcontract-gc8.md",
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.67118,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "flt-scope-by-doctype",
+      "kind": "filtered",
+      "q": "what are the payment terms?",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.572929,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "flt-corporate-separate",
+      "kind": "filtered",
+      "q": "what is the minimum password length?",
+      "returned": [
+        "12-it-policy.md",
+        "12-it-policy.md",
+        "12-it-policy.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.653718,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "12-it-policy.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 3,
         "sparse": 0,
         "rescued_by_sparse": 0,
         "rescued_by_dense": 0

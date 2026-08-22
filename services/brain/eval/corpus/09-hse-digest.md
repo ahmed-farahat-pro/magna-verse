@@ -1,3 +1,8 @@
+---
+status: current
+doc_type: hse
+project: C2
+---
 # HSE Incident Digest — Package C2
 
 Two near-miss reports were filed this week on the facade scaffold at levels 12

@@ -40,6 +40,37 @@ class Parsed:
     engine: str
     pages: int | None = None
     note: str | None = None
+    #: Declared by the document itself, via front matter. See split_front_matter.
+    meta: dict | None = None
+
+
+def split_front_matter(text: str) -> tuple[dict, str]:
+    """
+    Pull a leading `---` YAML block off a document.
+
+    The authoring path for metadata, and deliberately the document's own words
+    rather than a separate database entry: a specification that has been
+    superseded should say so in the file, so the fact travels with it through a
+    copy, a git history and an email attachment.
+
+    Returns ({}, text) unchanged when there is no front matter, when it is not
+    a mapping, or when it does not parse — a malformed header must not cost the
+    document its content.
+    """
+    if not text.startswith("---"):
+        return {}, text
+    end = text.find("\n---", 3)
+    if end == -1:
+        return {}, text
+    block, rest = text[3:end], text[end + 4:]
+    try:
+        import yaml
+        got = yaml.safe_load(block)
+    except Exception:  # noqa: BLE001
+        return {}, text
+    if not isinstance(got, dict):
+        return {}, text
+    return {str(k): v for k, v in got.items()}, rest.lstrip("\n")
 
 
 def file_hash(path: Path) -> str:
@@ -80,7 +111,9 @@ def parse(path: Path) -> Parsed:
     ext = path.suffix.lower()
 
     if ext in PLAIN or ext in CODE:
-        return Parsed(text=path.read_text(errors="replace"), engine="plain")
+        raw = path.read_text(errors="replace")
+        meta, body = split_front_matter(raw)
+        return Parsed(text=body, engine="plain", meta=meta or None)
 
     if ext in OFFICE:
         got = _markitdown(path)

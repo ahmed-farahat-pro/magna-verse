@@ -50,7 +50,7 @@ def publish(event: dict) -> None:
 
 
 def enqueue_ingest(collection_id: str, source: str, *, kind: str = "file",
-                   reindex: bool = False) -> dict:
+                   reindex: bool = False, meta: dict | None = None) -> dict:
     """
     Queue one document, debounced.
 
@@ -70,7 +70,8 @@ def enqueue_ingest(collection_id: str, source: str, *, kind: str = "file",
         RETURNING id, state, run_after
         """,
         {"c": collection_id,
-         "p": json.dumps({"source": source, "kind": kind, "reindex": reindex}),
+         "p": json.dumps({"source": source, "kind": kind, "reindex": reindex,
+                          "meta": meta or {}}),
          "d": settings.debounce_seconds},
     )
     return {"job": row["id"], "state": row["state"], "runs_at": row["run_after"].isoformat()}
@@ -139,17 +140,23 @@ async def _ingest(job: dict) -> dict:
     doc = db.q1(
         """
         INSERT INTO rag.document (collection_id, source, source_kind, title,
-                                  content_hash, bytes, lang, status, ingested_at)
-        VALUES (%(c)s::uuid, %(s)s, %(k)s, %(t)s, %(h)s, %(b)s, %(l)s, 'embedding', now())
+                                  content_hash, bytes, lang, status, ingested_at, meta)
+        VALUES (%(c)s::uuid, %(s)s, %(k)s, %(t)s, %(h)s, %(b)s, %(l)s, 'embedding',
+                now(), %(m)s::jsonb)
         ON CONFLICT (collection_id, source) DO UPDATE
           SET content_hash = EXCLUDED.content_hash, title = EXCLUDED.title,
-              bytes = EXCLUDED.bytes, lang = EXCLUDED.lang,
+              bytes = EXCLUDED.bytes, lang = EXCLUDED.lang, meta = EXCLUDED.meta,
               status = 'embedding', error = NULL, updated_at = now()
         RETURNING id::text
         """,
         {"c": coll, "s": src, "k": job["payload"].get("kind", "file"),
          "t": path.name, "h": digest, "b": path.stat().st_size,
-         "l": detect_lang(got.text[:4000])},
+         "l": detect_lang(got.text[:4000]),
+         # The document's own front matter, overridden by anything the caller
+         # passed to /ingest. The caller is the more specific instruction: a
+         # bulk import that knows these are all superseded should win over a
+         # file that forgot to say so.
+         "m": json.dumps({**(got.meta or {}), **(job["payload"].get("meta") or {})})},
     )
     doc_id = doc["id"]
 

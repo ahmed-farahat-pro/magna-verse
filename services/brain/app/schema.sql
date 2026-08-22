@@ -222,3 +222,20 @@ CREATE INDEX IF NOT EXISTS job_pick ON rag.job (state, run_after);
 CREATE UNIQUE INDEX IF NOT EXISTS job_one_per_source
   ON rag.job ((payload->>'source'))
   WHERE state IN ('queued','running') AND kind = 'ingest';
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Document metadata.
+--
+-- Added because retrieval demonstrably cannot do this job. Two revisions of one
+-- specification, near-identical in wording, score 0.690876 and 0.690775 — a gap
+-- of 0.0001, with the word SUPERSEDED sitting in the heading. No amount of
+-- chunking or fusion tuning separates those, and returning the superseded one
+-- reads as authoritative. Some facts about a document are declarations, not
+-- things to be inferred from its prose.
+--
+-- jsonb rather than columns: what needs filtering differs per deployment
+-- (project, discipline, party, status, retention class) and a schema migration
+-- per field would mean nobody adds one.
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE rag.document ADD COLUMN IF NOT EXISTS meta jsonb NOT NULL DEFAULT '{}'::jsonb;
+CREATE INDEX IF NOT EXISTS document_meta ON rag.document USING gin (meta);

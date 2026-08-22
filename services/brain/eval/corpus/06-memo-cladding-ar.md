@@ -1,3 +1,9 @@
+---
+status: current
+doc_type: memo
+project: C2
+lang_primary: ar
+---
 # مذكرة داخلية — اعتماد كسوة الواجهات C2
 
 الرقم المرجعي: MEM-2026-058

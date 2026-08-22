@@ -1,3 +1,8 @@
+---
+status: current
+doc_type: policy
+project: corporate
+---
 # Information Security Policy — Acceptable Use
 
 ## 2.1 Passwords

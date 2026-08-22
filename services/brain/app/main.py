@@ -151,6 +151,9 @@ class IngestIn(BaseModel):
     source: str
     collection: str | None = None
     kind: str = "file"
+    #: Applied to every document ingested by this call, and merged OVER any the
+    #: documents declare in their own front matter.
+    meta: dict | None = None
     #: Re-embed even when the bytes are unchanged. For pipeline changes — a
     #: fixed chunker, a new embedding model — where the file is identical but
     #: what we derive from it is not.
@@ -170,11 +173,11 @@ async def ingest(body: IngestIn):
         for f in sorted(p.rglob("*")):
             if f.is_file() and not any(part.startswith(".") for part in f.parts):
                 queued.append(worker.enqueue_ingest(coll["id"], str(f), kind=body.kind,
-                                                    reindex=body.reindex))
+                                                    reindex=body.reindex, meta=body.meta))
         return {"queued": len(queued), "collection": coll["name"]}
     return {"queued": 1, "collection": coll["name"],
             **worker.enqueue_ingest(coll["id"], str(p), kind=body.kind,
-                                    reindex=body.reindex)}
+                                    reindex=body.reindex, meta=body.meta)}
 
 
 # ── query ───────────────────────────────────────────────────────────────────
@@ -189,6 +192,10 @@ class QueryIn(BaseModel):
     #: because it is the main lever on the recall/latency trade, and because an
     #: evaluation that cannot vary it cannot show what it buys.
     candidates: int | None = Field(default=None, ge=1, le=500)
+    #: Restrict to documents whose metadata contains these keys and values —
+    #: `{"status": "current"}`, `{"project": "C2"}`. jsonb containment, so a
+    #: document with extra keys still matches.
+    where: dict | None = None
 
 
 @app.post("/query")
@@ -202,7 +209,8 @@ async def query(body: QueryIn):
     """
     coll = _collection(body.collection)
     hits = await retrieve.search(body.q, collection_id=coll["id"], k=body.k,
-                                 candidates=body.candidates, rerank_on=body.rerank)
+                                 candidates=body.candidates, rerank_on=body.rerank,
+                                 where=body.where)
     out = {
         "query": body.q,
         "collection": coll["name"],
@@ -284,7 +292,7 @@ async def documents(collection: str | None = None, limit: int = 200):
     coll = _collection(collection)
     return {"documents": db.q(
         """SELECT d.id::text, d.source, d.title, d.status, d.error, d.lang, d.bytes,
-                  d.ingested_at, count(c.id) AS chunks
+                  d.meta, d.ingested_at, count(c.id) AS chunks
              FROM rag.document d LEFT JOIN rag.chunk c ON c.document_id = d.id
             WHERE d.collection_id = %(c)s::uuid
             GROUP BY d.id ORDER BY d.updated_at DESC LIMIT %(n)s""",

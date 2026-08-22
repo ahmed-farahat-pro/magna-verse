@@ -64,10 +64,19 @@ async def search(
     k: int | None = None,
     candidates: int | None = None,
     rerank_on: bool | None = None,
+    where: dict | None = None,
 ) -> list[Hit]:
     k = k or settings.top_k
     cand = candidates or settings.candidates
     lang = detect_lang(q)
+
+    # Applied inside BOTH halves rather than to the fused list. Filtering after
+    # fusion silently shrinks the result set — each half would still spend its
+    # candidate budget on documents that are about to be discarded, so a narrow
+    # filter would quietly return far fewer than k. Filtering first means each
+    # half returns `cand` candidates that are actually eligible.
+    import json as _json
+    wjson = _json.dumps(where or {})
 
     qvec = db.vec(await embed_one(q))
 
@@ -83,10 +92,11 @@ async def search(
           JOIN rag.document d ON d.id = c.document_id
          WHERE c.embedding IS NOT NULL
            AND (%(coll)s::uuid IS NULL OR c.collection_id = %(coll)s::uuid)
+           AND d.meta @> %(where)s::jsonb
          ORDER BY c.embedding <=> %(v)s::vector
          LIMIT %(n)s
         """,
-        {"v": qvec, "coll": collection_id, "n": cand},
+        {"v": qvec, "coll": collection_id, "n": cand, "where": wjson},
     )
 
     # ---- sparse half ------------------------------------------------------
@@ -110,12 +120,13 @@ async def search(
           JOIN rag.document d ON d.id = c.document_id
           CROSS JOIN qq
          WHERE (%(coll)s::uuid IS NULL OR c.collection_id = %(coll)s::uuid)
+           AND d.meta @> %(where)s::jsonb
            AND (c.fts_en @@ qq.t OR c.fts_ar @@ qq.t
                 OR c.fts_en @@ qq.s OR c.fts_ar @@ qq.s)
          ORDER BY rank DESC
          LIMIT %(n)s
         """,
-        {"q": q, "coll": collection_id, "n": cand},
+        {"q": q, "coll": collection_id, "n": cand, "where": wjson},
     )
 
     # ---- fusion -----------------------------------------------------------

@@ -1,3 +1,8 @@
+---
+status: current
+doc_type: instruction
+project: C2
+---
 # Site Instruction SI-2026-041
 
 ## 4.1 Instruction

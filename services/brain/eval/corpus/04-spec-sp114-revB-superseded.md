@@ -1,3 +1,10 @@
+---
+status: superseded
+doc_type: specification
+project: C2
+revision: B
+superseded_by: SP-114 revision C
+---
 # Specification SP-114 revision B — Aluminium Composite Panel — SUPERSEDED
 
 This revision is superseded by revision C and is retained for record only. Do not
