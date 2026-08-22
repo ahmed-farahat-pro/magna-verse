@@ -123,7 +123,16 @@ def parse(path: Path) -> Parsed:
 
 
 def engines() -> dict:
-    """What is actually installed, for /health."""
+    """
+    What is actually installed, and whether its models are already on disk.
+
+    The model cache matters more than it looks. Docling's layout and OCR models
+    are NOT shipped in the wheel — the first parse downloads roughly half a
+    gigabyte from HuggingFace. That is a one-time setup egress, not per document,
+    but on a deployment whose whole claim is that nothing leaves the machine it
+    is the difference between a true statement and a footnote. Reported here so
+    it is visible before someone discovers it in a firewall log.
+    """
     def has(mod: str) -> bool:
         try:
             __import__(mod)
@@ -132,10 +141,32 @@ def engines() -> dict:
             return False
 
     md, dl = has("markitdown"), has("docling")
+
+    hf = Path.home() / ".cache" / "huggingface"
+    cached = hf.exists() and any(hf.rglob("*.safetensors")) or False
+    try:
+        size_mb = round(sum(f.stat().st_size for f in hf.rglob("*") if f.is_file()) / 1e6)
+    except Exception:
+        size_mb = None
+
+    notes = []
+    if not (md and dl):
+        notes.append(
+            "PDFs and Office files will not index until these are installed: "
+            + " ".join(n for n, ok in (("markitdown", md), ("docling", dl)) if not ok)
+            + " — run: uv sync --extra parse"
+        )
+    if dl and not cached:
+        notes.append(
+            "Docling's layout and OCR models are not cached yet. The FIRST parse "
+            "downloads roughly 500 MB from HuggingFace. Pre-seed "
+            "~/.cache/huggingface for an air-gapped install."
+        )
+
     return {
         "markitdown": md,
         "docling": dl,
-        "note": None if (md and dl) else
-        "PDFs and Office files will not index until these are installed: "
-        f"{'markitdown ' if not md else ''}{'docling' if not dl else ''}".strip(),
+        "modelsCached": bool(cached),
+        "modelCacheMb": size_mb,
+        "note": " ".join(notes) or None,
     }

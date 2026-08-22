@@ -108,6 +108,12 @@ const CSS = `
   border-bottom:1px solid var(--glass-line,rgba(255,255,255,.09));vertical-align:top}
 [data-mv-app="brain"] th{font-family:var(--mono,ui-monospace,monospace);font-size:10px;
   letter-spacing:.08em;text-transform:uppercase;color:var(--tx-3,#87959c);font-weight:600}
+[data-mv-app="brain"] .bn-reix{border:1px solid var(--glass-line-2,rgba(255,255,255,.14));
+  border-radius:7px;background:transparent;color:var(--tx-3,#87959c);font:inherit;font-size:11px;
+  padding:3px 9px;white-space:nowrap}
+[data-mv-app="brain"] .bn-reix:hover:not(:disabled){color:var(--tx,#fff);
+  border-color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .bn-reix:disabled{opacity:.5}
 [data-mv-app="brain"] .ok{color:var(--ok,#4ade80)}
 [data-mv-app="brain"] .bad{color:var(--fail,#ef8080)}
 [data-mv-app="brain"] .warn{color:var(--warn,#e8b339)}
@@ -115,6 +121,25 @@ const CSS = `
   font-size:12.5px;margin-bottom:16px}
 [data-mv-app="brain"] .bn-kv .k{color:var(--tx-3,#87959c);font-family:var(--mono,ui-monospace,monospace);
   font-size:11px}
+
+[data-mv-app="brain"] .bn-add{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding:11px 14px;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.11))}
+[data-mv-app="brain"] .bn-add input{flex:1;min-width:220px;font:inherit;font-size:12.5px;
+  padding:8px 11px;border-radius:8px;background:var(--glass-1,rgba(255,255,255,.04));
+  color:var(--tx,#fff);border:1px solid var(--glass-line-2,rgba(255,255,255,.14));
+  font-family:var(--mono,ui-monospace,monospace)}
+[data-mv-app="brain"] .bn-add input:focus{outline:0;border-color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .bn-add .hint{font-size:10.5px;color:var(--tx-4,#5f6e75);
+  width:100%;line-height:1.5}
+[data-mv-app="brain"] .bn-q{flex:none;display:none;align-items:center;gap:10px;padding:9px 14px;
+  background:var(--glass-1,rgba(255,255,255,.04));
+  border-bottom:1px solid var(--glass-line,rgba(255,255,255,.11));font-size:11.5px;
+  font-family:var(--mono,ui-monospace,monospace);color:var(--tx-2,#b3c0c6)}
+[data-mv-app="brain"] .bn-q.on{display:flex}
+[data-mv-app="brain"] .bn-q .bar{flex:1;height:5px;border-radius:99px;overflow:hidden;
+  background:var(--glass-2,rgba(255,255,255,.07))}
+[data-mv-app="brain"] .bn-q .bar i{display:block;height:100%;background:var(--accent,#3fd3b6);
+  transition:width .5s ease}
 `;
 
 const KIND_COLOUR = {
@@ -329,8 +354,87 @@ export function mount(host, root) {
   bFit.addEventListener("click", () => G && G.zoomToFit(600, 50));
 
   /* ---- Documents -------------------------------------------------------- */
+  /* Without this there is no way for a person to put anything IN. Ingest was
+     reachable only from the agent or curl, which makes the whole app a viewer
+     of something someone else filled. */
+  const addBar = el("div", "bn-add");
+  const addIn = document.createElement("input");
+  addIn.placeholder = "/absolute/path/to/a/file/or/folder";
+  addIn.setAttribute("aria-label", "Path to index");
+  const addBtn = el("button", "primary", "Index");
+  const addHint = el("div", "hint",
+    "A folder is walked and each file queued separately, so one unreadable " +
+    "document cannot fail the rest. An unchanged file is skipped — use Reindex " +
+    "on a row to re-embed one anyway, which is what a chunker or model change needs.");
+  addBar.append(addIn, addBtn, addHint);
+
+  /* Queue depth, shown. Drop in a folder of 400 PDFs and the Brain is minutes
+     behind; saying nothing makes that look like a broken index rather than a
+     working one that is busy. */
+  const qStrip = el("div", "bn-q");
+  const qText = el("span", null, "");
+  const qBar = el("div", "bar");
+  const qFill = document.createElement("i");
+  qFill.style.width = "0%";
+  qBar.appendChild(qFill);
+  qStrip.append(qText, qBar);
+
   const docsBody = el("div", "bn-body");
-  panes.docs.append(docsBody);
+  panes.docs.append(addBar, qStrip, docsBody);
+
+  let qPeak = 0;
+  function showQueue(q) {
+    const busy = (q.queued || 0) + (q.running || 0);
+    qStrip.classList.toggle("on", busy > 0 || (q.failed || 0) > 0);
+    if (!busy && !q.failed) { qPeak = 0; return; }
+    qPeak = Math.max(qPeak, busy);
+    qText.textContent =
+      busy ? busy + " document" + (busy === 1 ? "" : "s") + " waiting"
+           : q.failed + " failed";
+    qFill.style.width = qPeak ? Math.round((1 - busy / qPeak) * 100) + "%" : "0%";
+    qFill.style.background = busy ? "var(--accent,#3fd3b6)" : "var(--fail,#ef8080)";
+  }
+
+  async function addPath() {
+    const source = addIn.value.trim();
+    if (!source) return;
+    addBtn.disabled = true;
+    const was = addBtn.textContent;
+    addBtn.textContent = "Queueing…";
+    try {
+      const r = await host.invoke("ingest", { source });
+      addIn.value = "";
+      docsBody.insertAdjacentHTML("afterbegin",
+        '<div class="bn-empty">Queued <b>' + (r.queued || 0) + "</b> document(s). " +
+        "Indexing starts after a short quiet period — a file saved repeatedly is " +
+        "embedded once, when the editing stops.</div>");
+      lastSig = "";                       /* force the next poll to redraw */
+    } catch (e) {
+      docsBody.insertAdjacentHTML("afterbegin",
+        '<div class="bn-err">' + esc(e.message) + "</div>");
+    } finally {
+      addBtn.disabled = false;
+      addBtn.textContent = was;
+    }
+  }
+  addBtn.addEventListener("click", addPath);
+  addIn.addEventListener("keydown", (e) => { if (e.key === "Enter") addPath(); });
+
+  // Delegated, because the rows are rebuilt on every poll and per-row listeners
+  // would be re-bound each time.
+  docsBody.addEventListener("click", async (e) => {
+    const b = e.target.closest && e.target.closest(".bn-reix");
+    if (!b) return;
+    b.disabled = true;
+    b.textContent = "Queued";
+    try {
+      await host.invoke("ingest", { source: b.dataset.src, reindex: true });
+      lastSig = "";                       /* force the next poll to redraw */
+    } catch (err) {
+      b.textContent = "Failed";
+      b.title = err.message;
+    }
+  });
 
   async function loadDocs() {
     docsBody.innerHTML = '<div class="bn-empty">Reading…</div>';
@@ -345,14 +449,22 @@ export function mount(host, root) {
       }
       docsBody.innerHTML =
         "<table><thead><tr><th>Document</th><th>Status</th><th>Lang</th>" +
-        "<th>Chunks</th><th>Indexed</th></tr></thead><tbody>" +
+        "<th>Chunks</th><th>Indexed</th><th></th></tr></thead><tbody>" +
         d.map((x) => {
           const cls = x.status === "ready" ? "ok" : x.status === "failed" ? "bad" : "warn";
           return "<tr><td>" + esc(x.title || x.source) +
             (x.error ? '<br><span class="bad" style="font-size:11px">' + esc(x.error) + "</span>" : "") +
             '</td><td class="' + cls + '">' + esc(x.status) + "</td><td>" + esc(x.lang || "—") +
             "</td><td>" + x.chunks + "</td><td>" +
-            (x.ingested_at ? new Date(x.ingested_at).toLocaleString() : "—") + "</td></tr>";
+            (x.ingested_at ? new Date(x.ingested_at).toLocaleString() : "—") +
+            // Re-embed a file whose bytes have not changed. Needed after the
+            // pipeline changes rather than the document — a fixed chunker
+            // leaves every indexed file on its old chunks, because the hash
+            // that guards re-ingest covers the file and not what we derive
+            // from it.
+            '</td><td><button class="bn-reix" data-src="' + esc(x.source) +
+            '" title="Re-embed this document even though the file is unchanged. ' +
+            'Use after a chunker or embedding-model change.">Reindex</button></td></tr>';
         }).join("") + "</tbody></table>";
     } catch (e) {
       docsBody.innerHTML = '<div class="bn-err">' + esc(e.message) + "</div>";
@@ -426,6 +538,7 @@ export function mount(host, root) {
         return;
       }
       const c = h.counts || {}, q = h.queue || {};
+      showQueue(q);
       live.classList.add("on");
       live.querySelector("span").textContent =
         q.queued || q.running

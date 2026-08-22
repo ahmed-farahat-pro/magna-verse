@@ -62,6 +62,14 @@ A file saved repeatedly is embedded **once**, when the editing stops — the
 debounce is a partial unique index on `rag.job`, so it is correct under
 concurrency rather than merely usually right.
 
+Unchanged bytes are skipped entirely, which is right until the thing that
+changes is the **pipeline** rather than the document. The content hash guards
+the file, not the chunker, so a fixed chunker or a new embedding model leaves
+every indexed document sitting on its old output with nothing to trigger a
+re-run. `{"reindex": true}` on `/ingest` — or the **Reindex** button on a row in
+the Documents tab — re-embeds regardless. That is the switch to reach for after
+changing anything upstream of the vectors.
+
 ## Retrieval
 
 Dense (pgvector, HNSW, cosine) and sparse (Postgres `tsvector`, BM25-ish) run in
@@ -93,6 +101,26 @@ asked *who approved the cladding revision*:
 | with | schedule 10/10 | **the memo 10/10** | contract 0/10 | contract 0/10 |
 
 Cost: 0.2 s → 7.1 s. That trade is why it is opt-in rather than always on.
+
+## Chunking, and the bug that argues for it
+
+Splitting is heading-aware: Markdown headings plus the numbered-clause style
+contracts actually use — `8.4 Liquidated damages`, `ARTICLE 12`, `المادة 5`.
+
+A heading pattern that keys only on "starts with a number" is wrong, and wrong
+silently. A wrapped prose line — `14 March 2026, and countersigned by the
+Project Director.` — matched, and did two invisible kinds of damage: it cut an
+approval clause so the approver's name and the date landed in different chunks,
+and it then became the breadcrumb for every section below it, filing an Arabic
+delivery clause under a date fragment. Retrieval still returned results; they
+were just cited to the wrong clause and missing half the answer.
+
+The rule that separates the two is not length. It is that a heading is a label
+and prose is a sentence, so a candidate ending in terminal punctuation is not a
+heading. A colon still is one, since `8.4 Damages:` is real.
+
+This is the argument for `reindex` in one paragraph: the fix changed no file, so
+nothing would have re-run without it.
 
 ## Arabic and English in one index
 
@@ -141,7 +169,7 @@ extra steps.
 | | |
 |---|---|
 | `GET /health` | capabilities, counts, queue depth, collections |
-| `POST /ingest` | `{source}` — a file or a folder; folders enqueue per file |
+| `POST /ingest` | `{source, reindex}` — a file or a folder; folders enqueue per file |
 | `POST /query` | `{q, k, hops, graph, rerank}` — hits with provenance |
 | `GET /graph` | the entity graph, or a neighbourhood around one node |
 | `GET /documents` | what is indexed, what failed, and why |

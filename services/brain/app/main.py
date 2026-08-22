@@ -98,6 +98,10 @@ class IngestIn(BaseModel):
     source: str
     collection: str | None = None
     kind: str = "file"
+    #: Re-embed even when the bytes are unchanged. For pipeline changes — a
+    #: fixed chunker, a new embedding model — where the file is identical but
+    #: what we derive from it is not.
+    reindex: bool = False
 
 
 @app.post("/ingest")
@@ -112,10 +116,12 @@ async def ingest(body: IngestIn):
         queued = []
         for f in sorted(p.rglob("*")):
             if f.is_file() and not any(part.startswith(".") for part in f.parts):
-                queued.append(worker.enqueue_ingest(coll["id"], str(f), kind=body.kind))
+                queued.append(worker.enqueue_ingest(coll["id"], str(f), kind=body.kind,
+                                                    reindex=body.reindex))
         return {"queued": len(queued), "collection": coll["name"]}
     return {"queued": 1, "collection": coll["name"],
-            **worker.enqueue_ingest(coll["id"], str(p), kind=body.kind)}
+            **worker.enqueue_ingest(coll["id"], str(p), kind=body.kind,
+                                    reindex=body.reindex)}
 
 
 # ── query ───────────────────────────────────────────────────────────────────

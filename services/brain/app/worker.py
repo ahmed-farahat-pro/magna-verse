@@ -49,7 +49,8 @@ def publish(event: dict) -> None:
             _subs.discard(q)
 
 
-def enqueue_ingest(collection_id: str, source: str, *, kind: str = "file") -> dict:
+def enqueue_ingest(collection_id: str, source: str, *, kind: str = "file",
+                   reindex: bool = False) -> dict:
     """
     Queue one document, debounced.
 
@@ -68,7 +69,8 @@ def enqueue_ingest(collection_id: str, source: str, *, kind: str = "file") -> di
                       updated_at = now()
         RETURNING id, state, run_after
         """,
-        {"c": collection_id, "p": json.dumps({"source": source, "kind": kind}),
+        {"c": collection_id,
+         "p": json.dumps({"source": source, "kind": kind, "reindex": reindex}),
          "d": settings.debounce_seconds},
     )
     return {"job": row["id"], "state": row["state"], "runs_at": row["run_after"].isoformat()}
@@ -115,12 +117,19 @@ async def _ingest(job: dict) -> dict:
     # Idempotency. Re-ingesting unchanged content is pure cost — the embeddings
     # would be identical and the old rows would have to be deleted to make room
     # for them.
+    #
+    # `reindex` is the escape hatch, and it exists because the hash covers the
+    # FILE and not the pipeline. When the chunker was fixed, every document
+    # already indexed kept its bad chunks forever: the bytes had not changed, so
+    # nothing re-ran, and the only way back was to delete and re-add each one.
+    # A pipeline change is exactly when re-embedding is worth paying for.
     prior = db.q1(
         """SELECT id::text, content_hash, status FROM rag.document
             WHERE collection_id = %(c)s::uuid AND source = %(s)s""",
         {"c": coll, "s": src},
     )
-    if prior and prior["content_hash"] == digest and prior["status"] == "ready":
+    if (prior and prior["content_hash"] == digest and prior["status"] == "ready"
+            and not job["payload"].get("reindex")):
         return {"document": prior["id"], "skipped": "unchanged"}
 
     got = parse.parse(path)
@@ -167,7 +176,15 @@ async def _ingest(job: dict) -> dict:
                         to_tsvector('arabic',  %(t)s))
                 ON CONFLICT (document_id, ord) DO UPDATE
                   SET text = EXCLUDED.text, embedding = EXCLUDED.embedding,
-                      fts_en = EXCLUDED.fts_en, fts_ar = EXCLUDED.fts_ar
+                      fts_en = EXCLUDED.fts_en, fts_ar = EXCLUDED.fts_ar,
+                      -- These three were missing, and the omission was the same
+                      -- shape of bug as the heading regex: a re-ingest that
+                      -- reached this branch would refresh the text and keep the
+                      -- OLD breadcrumb, so a chunk would cite a section it no
+                      -- longer belongs to. Everything derived from the text has
+                      -- to move with it.
+                      heading_path = EXCLUDED.heading_path,
+                      lang = EXCLUDED.lang, page = EXCLUDED.page
                 """,
                 {"d": doc_id, "c": coll, "o": p.ord, "t": p.text, "l": lang,
                  "p": p.page, "h": p.heading_path, "v": db.vec(v)},

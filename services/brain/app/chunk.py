@@ -16,12 +16,27 @@ from .config import settings
 
 #: Markdown headings, and the numbered-clause style contracts actually use:
 #: "8.4 Liquidated damages", "ARTICLE 12", "المادة 5".
+#:
+#: The trailing lookbehind is load-bearing. Without it any line that merely
+#: STARTS with a number is a heading, and a wrapped prose line — "14 March 2026,
+#: and countersigned by the Project Director." — matched. That did two things,
+#: both silent: it cut the approval clause in half, stranding the date away from
+#: the name, and it then became the breadcrumb for every following section, so
+#: the Arabic delivery clause was cited as belonging to a date fragment.
+#:
+#: The rule that separates them is not length — the offending line was well
+#: inside the cap. It is that a heading is a LABEL and prose is a SENTENCE, and
+#: a sentence ends in terminal punctuation. A heading legitimately ending in a
+#: full stop is the rare loss; a colon is kept, since "8.4 Damages:" is real.
 _HEADING = re.compile(
-    r"^(?:#{1,6}\s+.+"
-    r"|\d+(?:\.\d+)*\s+\S.{0,90}"
-    r"|(?:ARTICLE|SECTION|CLAUSE|APPENDIX|SCHEDULE)\s+[\dIVXA-Z].{0,80}"
-    r"|المادة\s+\S.{0,80}"
-    r"|البند\s+\S.{0,80})\s*$",
+    r"^(?:"
+    r"#{1,6}\s+.+"                                        # markdown
+    r"|(?:"
+    r"\d+(?:\.\d+)*\s+\S"                                 # 8.4 Liquidated damages
+    r"|(?:ARTICLE|SECTION|CLAUSE|APPENDIX|SCHEDULE)\s+[\dIVXA-Z]"
+    r"|(?:المادة|البند)\s+\S"                              # المادة 5 التسليم
+    r")[^\n]{0,88}(?<![.,;!؟۔])"                          # …but never a sentence
+    r")\s*$",
     re.MULTILINE | re.IGNORECASE,
 )
 
@@ -36,6 +51,13 @@ class Chunk:
 
 def _sections(text: str) -> list[tuple[str | None, str]]:
     """Split into (heading, body). Text before the first heading keeps None."""
+    if not text.strip():
+        # Guarded here rather than at the call site: an empty document used to
+        # produce ONE empty chunk, which was then embedded (a wasted model call)
+        # and stored as a zero-length row that could still be returned by a
+        # search. A document with no text should produce no chunks and fail
+        # loudly upstream, not quietly index nothing.
+        return []
     marks = [(m.start(), m.group().strip()) for m in _HEADING.finditer(text)]
     if not marks:
         return [(None, text)]

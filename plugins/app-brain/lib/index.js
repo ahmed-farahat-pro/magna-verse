@@ -177,10 +177,18 @@ export async function apply(ctx) {
       case "ingest": {
         const source = String(args.source || "").trim();
         if (!source) throw new Error("brain: ingest needs a source path");
-        const r = await svc.post("/ingest", { source, collection: args.collection || null });
+        // reindex re-embeds a file whose bytes have NOT changed. The content
+        // hash guards the file, not the pipeline, so after a chunker or model
+        // change an already-indexed document would otherwise keep its old
+        // chunks forever.
+        const reindex = !!args.reindex;
+        const r = await svc.post("/ingest", {
+          source, collection: args.collection || null, reindex,
+        });
         os.observe({
-          appId: "brain", verb: "ingest", target: source,
-          summary: "queued " + (r.queued || 0) + " document(s) for indexing",
+          appId: "brain", verb: reindex ? "reindex" : "ingest", target: source,
+          summary: (reindex ? "re-embedding " : "queued ")
+            + (r.queued || 0) + " document(s) for indexing",
         });
         return r;
       }
