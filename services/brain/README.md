@@ -6,6 +6,21 @@ ingestion, embedding, hybrid search and the entity graph, with a Cordis plugin
 
 ## Running it
 
+`npm start` at the repository root brings it up with the desktop and the front
+door. On its own:
+
+```bash
+npm run brain
+```
+
+It reports what it can actually *do* on startup — the embedding model, the
+parsers, whether the live index is on — rather than only that it answered, since
+a brain with no embedding model returns 200 and indexes nothing. That restart
+also preserves the parse extra if it is installed; a plain `uv sync` prunes it,
+and the only symptom would be PDFs quietly ceasing to index.
+
+Directly, if you want the reload flag or a different port:
+
 ```bash
 cd services/brain
 uv sync

@@ -14,11 +14,12 @@
     "answers the question the caller actually asked."
   ],
   "scripts": {
-    "start": "bash harness/scripts/dsh.sh start && bash harness/scripts/api.sh start",
-    "restart": "bash harness/scripts/dsh.sh restart && bash harness/scripts/api.sh restart",
-    "stop": "bash harness/scripts/api.sh stop; bash harness/scripts/dsh.sh stop",
-    "status": "bash harness/scripts/api.sh status; bash harness/scripts/dsh.sh status",
+    "start": "bash harness/scripts/dsh.sh start && bash harness/scripts/api.sh start && bash harness/scripts/brain.sh start",
+    "restart": "bash harness/scripts/dsh.sh restart && bash harness/scripts/api.sh restart && bash harness/scripts/brain.sh restart",
+    "stop": "bash harness/scripts/brain.sh stop; bash harness/scripts/api.sh stop; bash harness/scripts/dsh.sh stop",
+    "status": "bash harness/scripts/api.sh status; bash harness/scripts/dsh.sh status; bash harness/scripts/brain.sh status",
     "api": "bash harness/scripts/api.sh restart",
+    "brain": "bash harness/scripts/brain.sh restart",
     "harness": "bash harness/scripts/dsh.sh restart",
     "test": "cd backend && uv run pytest -q",
     "logs": "tail -f /tmp/magna-api.log",
