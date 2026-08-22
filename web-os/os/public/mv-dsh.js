@@ -288,6 +288,24 @@
       },
     },
 
+    /**
+     * Does the CURRENTLY selected model read images?
+     *
+     * Resolves true / false / null, and the null is the point: the harness
+     * distinguishes "declares no image support" from "declares nothing", and a
+     * caller that collapses those two will either refuse an attachment that
+     * would have worked or accept one that silently will not.
+     *
+     * Callers should refuse on `false` and allow-with-a-warning on `null`.
+     */
+    readsImages: function () {
+      var key = MVDsh.model.provider + "/" + MVDsh.model.model;
+      return visionMap().then(function (map) {
+        var v = map[key];
+        return v === true ? true : (v === false ? false : null);
+      }).catch(function () { return null; });
+    },
+
     setModel: function (provider, model, label) {
       MVDsh.model = { provider: provider, model: model, label: label || model };
       /* Re-point every open session, so switching applies to the conversation

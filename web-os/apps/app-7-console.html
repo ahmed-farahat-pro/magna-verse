@@ -1994,6 +1994,35 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
   padding:10px 12px;font-size:13px;resize:none;min-height:42px;max-height:120px;outline:none}
 .ch-ta:focus{border-color:var(--glass-line-2)}
 .ch-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+
+/* ── attachments ──────────────────────────────────────────────────────────
+   The tray sits ABOVE the textarea, not below the chip row: an attachment is
+   part of the message being composed, and putting it under the controls reads
+   as a result of sending rather than an ingredient of it. Hidden when empty so
+   the composer does not carry a permanent empty shelf. */
+.ch-tray{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
+.ch-tray:empty{display:none}
+.ch-att{display:inline-flex;align-items:center;gap:6px;max-width:230px;
+  background:var(--glass-2);border:1px solid var(--glass-line);border-radius:9px;
+  padding:4px 6px 4px 5px;font-size:11.5px;line-height:1.25}
+.ch-att img{width:26px;height:26px;object-fit:cover;border-radius:5px;flex:none;display:block}
+.ch-att .ic{width:22px;height:26px;display:grid;place-items:center;flex:none;opacity:.75}
+.ch-att .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.ch-att .sz{opacity:.55;font-size:10px;font-variant-numeric:tabular-nums;flex:none}
+.ch-att .x{border:0;background:transparent;color:inherit;opacity:.5;cursor:pointer;
+  padding:0 1px;font-size:14px;line-height:1;flex:none}
+.ch-att .x:hover{opacity:1}
+/* An attachment the chosen model provably cannot read. Marked on the chip
+   itself rather than only in a toast, because the toast is gone by the time
+   the person presses send. */
+.ch-att.blind{border-color:var(--warn,#e8b339);background:rgba(232,179,57,.10)}
+.ch-att.blind .nm{text-decoration:line-through;opacity:.7}
+.ch-note{font-size:10.5px;opacity:.62;margin-bottom:6px;display:flex;gap:5px;align-items:flex-start}
+.ch-note.egress{color:var(--warn,#e8b339);opacity:.95}
+.ch-drop{position:absolute;inset:0;z-index:40;display:grid;place-items:center;
+  background:rgba(0,0,0,.45);backdrop-filter:blur(2px);border:2px dashed var(--accent,#3fd3b6);
+  border-radius:10px;font-size:13px;pointer-events:none}
+.ch{position:relative}
 .chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:99px;
   border:1px solid var(--glass-line);background:var(--glass-3);font-size:11.5px;color:var(--tx-2)}
 .chip:hover{color:var(--tx);border-color:var(--glass-line-2)}
@@ -10813,8 +10842,14 @@ MOUNT.chat = function(body, w){
         'slide deck, an official letter or a CSV — say the word and it appears in this thread.</p></div>'+
       '</div>'+
       '<div class="ch-comp">'+
-        '<textarea class="ch-ta" data-ta rows="1" placeholder="Message Console…"></textarea>'+
+        '<div class="ch-tray" data-tray></div>'+
+        '<div class="ch-note" data-note hidden></div>'+
+        '<textarea class="ch-ta" data-ta rows="1" '+
+          'placeholder="Message Console…  attach a file, or paste a screenshot"></textarea>'+
+        '<input type="file" data-file multiple hidden '+
+          'accept="image/*,.txt,.md,.markdown,.csv,.json,.yaml,.yml,.log,.py,.js,.ts,.tsx,.jsx,.sql,.sh,.html,.css,.xml">'+
         '<div class="ch-row">'+
+          '<button class="chip" data-attach title="Attach files or images">'+ico("i-file","xs")+'Attach</button>'+
           '<button class="chip" data-eff>'+ico("i-bolt","xs")+'<span data-efftx>High</span></button>'+
           '<button class="chip" aria-pressed="true" data-kb>'+ico("i-db","xs")+'Company Knowledge</button>'+
           '<button class="chip" data-ask="Build me a board deck for Thursday">'+ico("i-slides","xs")+'Slides</button>'+
@@ -10827,9 +10862,160 @@ MOUNT.chat = function(body, w){
       '</div>'+
     '</div>';
   var ta = body.querySelector("[data-ta]"), scroll = body.querySelector("[data-scroll]"),
-      send = body.querySelector("[data-send]");
+      send = body.querySelector("[data-send]"),
+      tray = body.querySelector("[data-tray]"), note = body.querySelector("[data-note]"),
+      fileIn = body.querySelector("[data-file]");
+
+  /* ── attachments ────────────────────────────────────────────────────────
+     Read in the BROWSER, not through a plugin command. The Code app's
+     `readImage` reads out of an open project, which is the right seam there
+     and the wrong one here: a picture dropped into Chat comes off the person's
+     own machine and has no project to be relative to. FileReader is the whole
+     mechanism, and nothing touches disk on the way. */
+  var MAX_IMAGE  = 4 * 1024 * 1024;   /* before base64, which inflates by 4/3 */
+  var MAX_TEXT   = 120 * 1024;        /* one text file, inlined into the prompt */
+  var MAX_ATT    = 8;
+  var atts = w.state.atts = [];
+  var visionKnown = null;             /* true / false / null — see readsImages */
+
+  function human(n){
+    return n < 1024 ? n + " B"
+         : n < 1024 * 1024 ? (n / 1024).toFixed(0) + " KB"
+         : (n / 1048576).toFixed(1) + " MB";
+  }
+
+  /* Refuse on a hard false, allow-with-a-warning on null. The harness reports
+     "declares no image support" and "declares nothing" differently and a
+     composer that collapses them either blocks a working attachment or accepts
+     one that silently does nothing. */
+  function refreshVision(){
+    if(!window.MVDsh || !MVDsh.readsImages) return;
+    MVDsh.readsImages().then(function(v){ visionKnown = v; paintTray(); });
+  }
+  refreshVision();
+  document.addEventListener("mv:model", refreshVision);
+
+  function paintTray(){
+    tray.innerHTML = atts.map(function(a, i){
+      var blind = a.kind === "image" && visionKnown === false;
+      return '<span class="ch-att'+(blind ? " blind" : "")+'" title="'+
+        esc(blind ? a.name + " — the selected model does not read images" : a.name)+'">'+
+        (a.kind === "image"
+          ? '<img src="data:'+a.mediaType+';base64,'+a.data+'" alt="">'
+          : '<span class="ic">'+ico("i-file","xs")+'</span>')+
+        '<span class="nm">'+esc(a.name)+'</span>'+
+        '<span class="sz">'+human(a.bytes)+'</span>'+
+        '<button class="x" data-rm="'+i+'" aria-label="Remove '+esc(a.name)+'">×</button></span>';
+    }).join("");
+
+    var imgs = atts.filter(function(a){ return a.kind === "image"; });
+    var lines = [];
+    if(imgs.length && visionKnown === false){
+      lines.push('<span>'+ico("i-shield","xs")+'</span><span><b>'+
+        esc(MVDsh && MVDsh.model.label || "This model")+
+        '</b> does not read images. Pick a model badged with an eye in the model '+
+        'picker, or remove the picture — it will otherwise be dropped from the turn.</span>');
+    } else if(imgs.length){
+      /* Said out loud, next to the desktop's own "Egress today" claim. There is
+         no local vision model, so an attached picture is the one thing here
+         that genuinely leaves the machine, and a person is entitled to know
+         that before pressing send rather than after. */
+      lines.push('<span>'+ico("i-globe","xs")+'</span><span>'+imgs.length+
+        (imgs.length === 1 ? ' picture leaves' : ' pictures leave')+
+        ' this machine when you send — no local model reads images.</span>');
+    }
+    note.innerHTML = lines.join("");
+    note.hidden = !lines.length;
+    note.className = "ch-note" + (imgs.length && visionKnown !== false ? " egress" : "");
+    send.disabled = !ta.value.trim() && !atts.length;
+  }
+
+  function addFiles(list){
+    var files = Array.prototype.slice.call(list || []);
+    if(!files.length) return;
+    if(atts.length + files.length > MAX_ATT){
+      toast("Up to " + MAX_ATT + " attachments per message.", 2600);
+      files = files.slice(0, Math.max(0, MAX_ATT - atts.length));
+    }
+    files.forEach(function(f){
+      var isImg = /^image\//.test(f.type);
+      if(isImg && f.size > MAX_IMAGE){
+        toast('“'+f.name+'” is '+human(f.size)+' — the limit is '+human(MAX_IMAGE)+
+              " for a picture.", 3600);
+        return;
+      }
+      if(!isImg && f.size > MAX_TEXT){
+        toast('“'+f.name+'” is '+human(f.size)+' — text attachments are capped at '+
+              human(MAX_TEXT)+" so one file cannot eat the whole context window.", 4200);
+        return;
+      }
+      var r = new FileReader();
+      r.onload = function(){
+        if(isImg){
+          /* strip the `data:<type>;base64,` prefix — the wire wants raw base64 */
+          var s = String(r.result), comma = s.indexOf(",");
+          atts.push({ kind:"image", name:f.name, bytes:f.size,
+                      mediaType: f.type || "image/png",
+                      data: comma >= 0 ? s.slice(comma + 1) : s });
+        } else {
+          atts.push({ kind:"text", name:f.name, bytes:f.size, text:String(r.result) });
+        }
+        paintTray();
+        scroll.scrollTop = scroll.scrollHeight;
+      };
+      r.onerror = function(){ toast('Could not read “'+f.name+'”.', 3000); };
+      if(isImg) r.readAsDataURL(f); else r.readAsText(f);
+    });
+  }
+
+  body.querySelector("[data-attach]").addEventListener("click", function(){ fileIn.click(); });
+  fileIn.addEventListener("change", function(){ addFiles(fileIn.files); fileIn.value = ""; });
+  tray.addEventListener("click", function(e){
+    var b = e.target.closest("[data-rm]"); if(!b) return;
+    atts.splice(+b.getAttribute("data-rm"), 1); paintTray();
+  });
+
+  /* Paste, on the composer itself and in the capture phase.
+     The document-level handler at the top of this file deliberately returns
+     early on a TEXTAREA, so a screenshot pasted here reached nothing at all —
+     the browser cannot put an image into a textarea, so the paste silently did
+     nothing. Handling it here, and stopping propagation, keeps that global
+     "paste a file onto the desktop" behaviour intact everywhere else. */
+  ta.addEventListener("paste", function(e){
+    var dt = e.clipboardData; if(!dt || !dt.files || !dt.files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    addFiles(dt.files);
+    toast(dt.files.length === 1 ? "Attached from the clipboard."
+                                : "Attached " + dt.files.length + " items.", 2000);
+  }, true);
+
+  /* Drop, anywhere in the chat window. */
+  var dropEl = null, dragDepth = 0;
+  body.addEventListener("dragenter", function(e){
+    if(!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") < 0) return;
+    e.preventDefault(); dragDepth++;
+    if(!dropEl){
+      dropEl = el("div","ch-drop");
+      dropEl.textContent = "Drop to attach";
+      body.querySelector(".ch").appendChild(dropEl);
+    }
+  });
+  body.addEventListener("dragover", function(e){
+    if(dropEl){ e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
+  });
+  body.addEventListener("dragleave", function(){
+    if(--dragDepth <= 0 && dropEl){ dropEl.remove(); dropEl = null; dragDepth = 0; }
+  });
+  body.addEventListener("drop", function(e){
+    if(!dropEl) return;
+    e.preventDefault(); e.stopPropagation();
+    dropEl.remove(); dropEl = null; dragDepth = 0;
+    addFiles(e.dataTransfer.files);
+  });
+
   function grow(){ ta.style.height="auto"; ta.style.height=Math.min(ta.scrollHeight,120)+"px"; }
-  ta.addEventListener("input", function(){ grow(); send.disabled = !ta.value.trim(); });
+  ta.addEventListener("input", function(){ grow(); send.disabled = !ta.value.trim() && !atts.length; });
   ta.addEventListener("keydown", function(e){
     if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); fire(ta.value); }
   });
@@ -10847,11 +11033,45 @@ MOUNT.chat = function(body, w){
             toast("Reasoning effort: " + w.state.effort); return; }
   });
   function fire(text){
-    text = (text||"").trim(); if(!text) return;
-    ta.value=""; grow(); send.disabled = true;
-    var u = el("div","msg u"); u.innerHTML = '<div class="bub" dir="auto">'+esc(text)+'</div>';
+    text = (text||"").trim();
+    /* An attachment on its own is a legitimate message — "what is this?" is
+       implied by dropping a picture in. */
+    if(!text && !atts.length) return;
+
+    var sent = atts.slice();
+    /* Images the model provably cannot read are dropped here rather than sent
+       to be ignored. Saying so costs one toast; sending them costs a confusing
+       answer about a picture the model never saw. */
+    var dropped = 0;
+    if(visionKnown === false){
+      sent = sent.filter(function(a){
+        if(a.kind === "image"){ dropped++; return false; }
+        return true;
+      });
+    }
+    if(dropped){
+      toast(dropped + (dropped === 1 ? " picture was" : " pictures were") +
+            " not sent — " + esc(MVDsh && MVDsh.model.label || "this model") +
+            " does not read images.", 4200);
+    }
+
+    atts = w.state.atts = [];
+    ta.value=""; grow(); paintTray(); send.disabled = true;
+
+    var u = el("div","msg u");
+    u.innerHTML = '<div class="bub" dir="auto">'+
+      (sent.length
+        ? '<div class="ch-tray" style="margin:0 0 6px">' + sent.map(function(a){
+            return '<span class="ch-att">'+
+              (a.kind === "image"
+                ? '<img src="data:'+a.mediaType+';base64,'+a.data+'" alt="">'
+                : '<span class="ic">'+ico("i-file","xs")+'</span>')+
+              '<span class="nm">'+esc(a.name)+'</span></span>';
+          }).join("") + '</div>'
+        : "")+
+      esc(text)+'</div>';
     scroll.appendChild(u);
-    setWinTitle(w, "Chat", text.slice(0,34));
+    setWinTitle(w, "Chat", (text || (sent.length ? sent[0].name : "")).slice(0,34));
     var a = el("div","msg a");
     a.innerHTML = '<div class="who">'+ico("i-magna")+'MagnaVERSE · Kimi K2 Instruct</div>'+
                   '<div class="think">'+ico("i-magna")+'Thinking · '+w.state.effort.toLowerCase()+' effort · searching 2 documents…</div>';
@@ -10864,7 +11084,27 @@ MOUNT.chat = function(body, w){
     if(window.MVDsh){
       var label = MVDsh.model.label || MVDsh.model.model || "model";
       a.querySelector(".who").innerHTML = ico("i-magna") + "MagnaVERSE · " + esc(label);
-      MVDsh.send("win"+w.id, text, a, function(reason, ms){
+
+      /* A plain string when there is nothing attached, so the ordinary turn
+         keeps the shape it always had. Otherwise content blocks: text files are
+         inlined and fenced with their own name, because a model handed three
+         unlabelled documents cannot cite which one it used. */
+      var payload = text;
+      if(sent.length){
+        var blocks = [];
+        sent.forEach(function(at){
+          if(at.kind === "text"){
+            blocks.push({ type:"text",
+              text: "--- attached file: " + at.name + " ---\n" + at.text + "\n--- end ---" });
+          } else {
+            blocks.push({ type:"image", mediaType: at.mediaType, data: at.data, name: at.name });
+          }
+        });
+        blocks.push({ type:"text", text: text || "What is this?" });
+        payload = blocks;
+      }
+
+      MVDsh.send("win"+w.id, payload, a, function(reason, ms){
         send.disabled = false;
         if(reason.kind !== "error"){
           var meta = el("div","mv-meta"); meta.textContent = label + " · " + ms + " ms";
