@@ -309,3 +309,94 @@ def test_rerank_defaults_to_no_opinion():
     """The dataclass default must be -1, not 0 — 0 is a real, terrible score."""
     assert Hit(chunk_id="x", document_id="d", text="t", lang="en", page=None,
                heading_path=None, source="s", title=None).rerank == -1.0
+
+
+# ── the live gate ───────────────────────────────────────────────────────────
+# The one path that can index a document nobody asked it to, so the tests here
+# are mostly about what it REFUSES. A gate that is too permissive burns GPU on
+# build output and fills retrieval with whatever happened to be browsed; too
+# strict and the index silently stops being live, which looks identical to
+# "nothing changed".
+
+from app.live import candidates, should_index, target_path
+
+
+def _act(verb, target, **kw):
+    return {"verb": verb, "target": target, "appId": kw.get("app", "code")}
+
+
+def test_a_saved_document_is_queued():
+    ok, why = should_index(_act("save", "/Users/a/site/contracts/variation.md"))
+    assert ok, why
+
+
+def test_an_uploaded_file_is_queued():
+    """The user's phrasing for this feature was "upload any file"."""
+    assert should_index(_act("upload", "/Users/a/site/tender.pdf"))[0]
+
+
+def test_merely_opening_a_file_queues_nothing():
+    """
+    The expensive mistake. Re-embedding everything you LOOK at burns GPU
+    continuously, and the cost is invisible because the index still works.
+    """
+    ok, why = should_index(_act("open", "/Users/a/site/contracts/variation.md"))
+    assert not ok
+    assert "does not change" in why
+
+
+def test_build_output_is_refused():
+    for p in ("/Users/a/app/node_modules/react/index.js",
+              "/Users/a/app/.git/COMMIT_EDITMSG",
+              "/Users/a/app/dist/bundle.js",
+              "/Users/a/app/.venv/lib/site-packages/x.py"):
+        ok, why = should_index(_act("write", p))
+        assert not ok, f"should have refused {p}"
+
+
+def test_formats_the_parsers_cannot_read_are_refused_before_queueing():
+    """
+    Queuing a .zip only to fail in the worker turns the Documents tab into a
+    list of red rows that are not problems.
+    """
+    ok, why = should_index(_act("save", "/Users/a/site/archive.zip"))
+    assert not ok and "parsers" in why
+
+
+def test_screenshots_are_refused_with_a_reason():
+    ok, why = should_index(_act("save", "/Users/a/Desktop/Screenshot.png"))
+    assert not ok and "OCR" in why
+
+
+def test_a_relative_or_missing_target_is_refused():
+    assert not should_index(_act("save", "notes.md"))[0]
+    assert not should_index(_act("save", ""))[0]
+    assert not should_index({"verb": "save"})[0]
+
+
+def test_an_unknown_verb_does_not_default_to_indexing():
+    """Fail closed: a verb we have never seen must not queue work."""
+    ok, why = should_index(_act("frobnicate", "/Users/a/site/x.md"))
+    assert not ok and "not a write" in why
+
+
+def test_refusals_always_explain_themselves():
+    """
+    "Why did it not pick up my file?" is the question people actually ask about
+    a live index, and a bare False makes it unanswerable.
+    """
+    for a in (_act("open", "/a/b.md"), _act("save", "/a/b.zip"), _act("save", "x")):
+        ok, why = should_index(a)
+        assert not ok and why and why != "queued"
+
+
+def test_a_batch_dedupes_repeated_saves_of_one_file():
+    """One save arrives as several actions across apps."""
+    p = "/Users/a/site/contracts/variation.md"
+    got = candidates([_act("save", p), _act("write", p), _act("save", p),
+                      _act("open", p), _act("save", "/Users/a/site/other.md")])
+    assert got == [p, "/Users/a/site/other.md"]
+
+
+def test_target_prefers_an_explicit_path_field():
+    assert target_path({"path": "/a/b.md", "target": "code"}) == "/a/b.md"

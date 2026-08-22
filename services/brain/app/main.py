@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import db, embed, parse, retrieve, worker
+from . import db, embed, live, parse, retrieve, worker
 from .config import settings
 
 _worker_task: asyncio.Task | None = None
@@ -88,6 +88,14 @@ async def health():
         "parsers": parse.engines(),
         "counts": counts,
         "queue": worker.queue_depth(),
+        # Whether saving a file indexes it. Reported because it is the one
+        # behaviour here that acts without being asked, and "why is my file not
+        # in the index" and "why is it indexing my files" are both answered by
+        # this line.
+        "autoIngest": {
+            "on": settings.auto_ingest,
+            "debounceSeconds": settings.debounce_seconds,
+        },
         "collections": db.q("SELECT id::text, name, residency, embed_model, dims, extract_graph "
                             "FROM rag.collection ORDER BY name"),
     }
@@ -279,11 +287,19 @@ async def actions(body: ActionsIn):
     clause, and embedding thousands of near-identical rows would waste GPU and
     crowd real documents out of retrieval. One summary per day is embedded
     instead — see worker._summarise.
+
+    This is also where the index becomes live. An action that WROTE a file
+    queues that file, which is the producer the debounce was built for and
+    never had: `enqueue_ingest` pushes `run_after` forward on every repeat, so
+    a file saved twenty times is embedded once, when the editing stops.
+    live.should_index decides what counts, and refuses far more than it
+    accepts.
     """
     if not body.actions:
-        return {"stored": 0}
+        return {"stored": 0, "queued": 0}
+    batch = body.actions[:500]
     with db.conn() as c, c.cursor() as k:
-        for a in body.actions[:500]:
+        for a in batch:
             k.execute(
                 """INSERT INTO rag.action (actor, app_id, verb, target, summary, session_id)
                    VALUES (%(a)s, %(p)s, %(v)s, %(t)s, %(s)s, %(x)s)""",
@@ -292,7 +308,20 @@ async def actions(body: ActionsIn):
                  "s": a.get("summary"), "x": a.get("sessionId")},
             )
         c.commit()
-    return {"stored": len(body.actions[:500])}
+
+    queued: list[str] = []
+    if settings.auto_ingest:
+        coll = _collection(None)
+        for path in live.candidates(batch):
+            # Existence is checked here and not only in the worker so a deleted
+            # or moved file never becomes a failed document. An action is a
+            # report of something that happened, not a promise the file is
+            # still there.
+            if Path(path).is_file():
+                worker.enqueue_ingest(coll["id"], path, kind="action")
+                queued.append(path)
+
+    return {"stored": len(batch), "queued": len(queued), "sources": queued}
 
 
 @app.post("/summarise")

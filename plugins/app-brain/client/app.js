@@ -483,10 +483,21 @@ export function mount(host, root) {
       return;
     }
     const e = h.embedding || {}, p = h.parsers || {}, c = h.counts || {}, q = h.queue || {};
+    const ai = h.autoIngest || {};
     healthBody.innerHTML =
       '<div class="bn-kv">' +
       kv("Embedding model", esc(e.model) + " · " + e.dims + " dims",
          e.ok ? "ok" : "bad", e.ok ? null : e.reason) +
+      // Stated plainly because it is the one behaviour that acts unasked, and
+      // both "why is my file missing" and "why is it indexing my files" are
+      // answered by this row.
+      kv("Indexing as you work",
+         ai.on ? "on · a saved file is indexed after " + (ai.debounceSeconds || 20) +
+                 "s of quiet" : "off · index by hand",
+         ai.on ? "ok" : "warn",
+         ai.on ? "Saves and uploads only. Opening a file indexes nothing, and "
+               + "build output and unreadable formats are skipped."
+               : "Set BRAIN_AUTO_INGEST=true to index files as they are saved.") +
       kv("Office parser", p.markitdown ? "markitdown" : "not installed",
          p.markitdown ? "ok" : "warn", p.markitdown ? null : "Office files will not index") +
       kv("PDF parser", p.docling ? "docling" : "not installed",

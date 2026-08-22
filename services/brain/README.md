@@ -157,6 +157,31 @@ waste GPU and crowd real documents out of retrieval.
 One paragraph per day *is* embedded — one vector instead of four thousand, and
 it is the one that answers "what was I working on when this changed".
 
+## Indexing as you work
+
+An action that **wrote** a file queues that file. This is what makes the index
+live rather than something you remember to run, and it is the producer the
+debounce was built for — for a while the tap recorded actions, the queue
+debounced correctly, and nothing connected the two, so the only thing that ever
+reached the queue was a hand-typed `/ingest`.
+
+`app/live.py` decides what counts, and refuses far more than it accepts. Three
+gates, all of which a file must pass:
+
+| gate | refuses |
+|---|---|
+| the verb | `open`, `read`, `view`, `search` — looking at a file changes nothing, and re-embedding everything you *look at* burns GPU continuously while the index still appears to work |
+| the path | `node_modules`, `.git`, `dist`, `.venv`, hidden files — a repository saves far more build output than prose |
+| the extension | anything the parsers cannot read, and images: a desktop produces screenshots constantly and OCR'ing each one buys very little retrievable text |
+
+An unknown verb fails closed. Refusals carry a reason, because "why did it not
+pick up my file" is the question people actually ask about a live index and a
+bare `false` cannot answer it.
+
+Twenty saves of one file produce **one** job — *measured*, not assumed. Turn the
+whole behaviour off with `BRAIN_AUTO_INGEST=false`; `/health` reports which way
+it is set, since this is the one path that indexes something nobody asked it to.
+
 ## Deleting
 
 `POST /forget` removes the document, its chunks, its vectors, the relations

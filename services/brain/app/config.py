@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     #: save — see the partial unique index on rag.job.
     debounce_seconds: int = Field(default=20, alias="BRAIN_DEBOUNCE_SECONDS")
 
+    #: Whether an action that WROTE a file also queues that file for indexing.
+    #:
+    #: This is what makes the index live rather than a thing you remember to
+    #: run. It is also the only path that can index something nobody asked it
+    #: to, so it is a switch and not an assumption — and the allowlist below is
+    #: deliberately narrow rather than "everything we can parse".
+    auto_ingest: bool = Field(default=True, alias="BRAIN_AUTO_INGEST")
+
     #: Retrieval. `candidates` is how many each half of the hybrid search
     #: returns before fusion; `top_k` is what survives reranking.
     candidates: int = Field(default=40, alias="BRAIN_CANDIDATES")
