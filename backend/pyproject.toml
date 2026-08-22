@@ -20,6 +20,7 @@ dependencies = [
     # desktop's chat is a WebSocket, so proxying it needs a client that speaks
     # one — see app/proxy.py for why this boundary exists at all.
     "websockets>=13",
+    "psycopg[binary]>=3.3.4",
 ]
 
 [project.scripts]
