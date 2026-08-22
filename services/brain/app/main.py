@@ -125,6 +125,7 @@ class QueryIn(BaseModel):
     k: int | None = None
     hops: int = Field(default=1, ge=0, le=3)
     graph: bool = True
+    rerank: bool | None = None
 
 
 @app.post("/query")
@@ -137,7 +138,8 @@ async def query(body: QueryIn):
     passage eventually will, and then an answer built on it cannot be checked.
     """
     coll = _collection(body.collection)
-    hits = await retrieve.search(body.q, collection_id=coll["id"], k=body.k)
+    hits = await retrieve.search(body.q, collection_id=coll["id"], k=body.k,
+                                 rerank_on=body.rerank)
     out = {
         "query": body.q,
         "collection": coll["name"],
@@ -148,6 +150,7 @@ async def query(body: QueryIn):
                 "source": h.source, "title": h.title,
                 "page": h.page, "heading": h.heading_path,
                 "score": round(h.score, 6),
+                "rerank": h.rerank if h.rerank >= 0 else None,
                 "denseRank": h.dense_rank, "sparseRank": h.sparse_rank,
                 # The trace the Reasoning tab replays: which half found this,
                 # and at what position, before fusion reordered them.

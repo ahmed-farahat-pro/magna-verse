@@ -55,6 +55,15 @@ class Settings(BaseSettings):
     candidates: int = Field(default=40, alias="BRAIN_CANDIDATES")
     top_k: int = Field(default=8, alias="BRAIN_TOP_K")
 
+    #: Reranking is the largest precision gain and the slowest query stage —
+    #: one model call per candidate. Off by default so a query stays fast until
+    #: someone decides the latency is worth it, which for a real question it
+    #: usually is. See rerank.py for why this is an LLM judge and not a
+    #: purpose-built cross-encoder.
+    rerank_enabled: bool = Field(default=False, alias="BRAIN_RERANK")
+    rerank_model: str = Field(default="qwen2.5-coder:14b", alias="BRAIN_RERANK_MODEL")
+    rerank_limit: int = Field(default=12, alias="BRAIN_RERANK_LIMIT")
+
     def require_db(self) -> str:
         if not self.database_url:
             raise RuntimeError(

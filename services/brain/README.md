@@ -1,0 +1,166 @@
+# Magna Brain
+
+Retrieval and memory for the MagnaVERSE desktop. A FastAPI service that owns
+ingestion, embedding, hybrid search and the entity graph, with a Cordis plugin
+(`plugins/app-brain`) forwarding to it.
+
+## Running it
+
+```bash
+cd services/brain
+uv sync
+uv run uvicorn app.main:app --host 127.0.0.1 --port 3090
+```
+
+It migrates its own schema on start — `app/schema.sql` is idempotent, so a fresh
+database and an existing one end up identical.
+
+**Prerequisites**
+
+| | |
+|---|---|
+| Postgres with pgvector | already running; the `rag` schema is created on start |
+| `DATABASE_URL` | read from the repository-root `.env`, the same one the front door uses |
+| An embedding model | `ollama pull bge-m3` — nothing indexes without it |
+
+Check what is actually working:
+
+```bash
+curl -s localhost:3090/health | python3 -m json.tool
+```
+
+`/health` reports each capability separately on purpose. "Not ready" and "ready
+but the embedding model is missing" need opposite responses, and one boolean
+cannot say which.
+
+## Document parsers are optional, and their absence is visible
+
+Out of the box only plain text, Markdown and source files index. PDFs and Office
+documents need:
+
+```bash
+uv sync --extra parse        # docling + markitdown, a large install
+```
+
+Without them `/health` says so in words and an unreadable file is marked
+`failed` with a reason — never indexed as an empty document, because an empty
+document is indistinguishable from one with nothing relevant in it.
+
+## What it does with a document
+
+```
+file → parse → chunk (heading-aware) → embed (bge-m3, 1024d)
+                                     → extract entities + relations
+                                     → upsert into the rag schema
+```
+
+All of it behind a queue. Embedding takes seconds; on the request path it would
+hang the upload, and inside the desktop's action tap it would stutter the
+desktop on every save.
+
+A file saved repeatedly is embedded **once**, when the editing stops — the
+debounce is a partial unique index on `rag.job`, so it is correct under
+concurrency rather than merely usually right.
+
+## Retrieval
+
+Dense (pgvector, HNSW, cosine) and sparse (Postgres `tsvector`, BM25-ish) run in
+parallel and are fused with Reciprocal Rank Fusion.
+
+Both halves are needed, and the failure without each is specific:
+
+- Ask for `PO 4500219871` and dense search returns documents about purchase
+  orders in general — a rare identifier barely moves a 1024-dimensional vector.
+  Lexical finds it instantly. *Measured: that query returns "meaning #1 +
+  keyword #1" and scores twice the dense-only hits.*
+- Ask a paraphrase and lexical finds nothing. Dense finds it.
+
+RRF fuses on **rank position only**, because cosine distance and `ts_rank_cd`
+are not comparable quantities — score blending would need re-tuning whenever
+either changed.
+
+### Reranking
+
+Off by default; `BRAIN_RERANK=true` or `{"rerank": true}` per query.
+
+Retrieval scores question and passage separately, which cannot distinguish
+"mentions the topic" from "answers the question". Measured on the test corpus,
+asked *who approved the cladding revision*:
+
+| | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| without | contract | schedule | **the memo that answers it** | contract |
+| with | schedule 10/10 | **the memo 10/10** | contract 0/10 | contract 0/10 |
+
+Cost: 0.2 s → 7.1 s. That trade is why it is opt-in rather than always on.
+
+## Arabic and English in one index
+
+- `bge-m3` is multilingual, so an English question retrieves an Arabic document.
+  *Measured: "عقد التوريد" sits at 0.767 cosine to "supply contract" and 0.359
+  to an unrelated sentence.*
+- Chunks carry **two** `tsvector` columns, `fts_ar` and `fts_en`. Postgres stems
+  per language, and an English stemmer treats the many surface forms of one
+  Arabic root as unrelated words — forcing everything through `english` does not
+  degrade Arabic lexical search, it removes it.
+
+## The graph
+
+Entities and typed relations are extracted per chunk by a local model against a
+**closed ontology** (`app/extract.py`). Left open, an extractor invents a new
+relation name per document and nothing connects to anything.
+
+Every relation carries a `confidence`. An extracted link is a claim with a
+probability, and the UI draws weak edges thinner — a graph that renders every
+edge alike is asserting certainty it does not have.
+
+Aliases are resolved at write time, exact match first then embedding similarity
+at a deliberately tight threshold (0.12 cosine). Merging two entities that are
+merely related is worse than leaving a duplicate: a duplicate is visible and
+fixable, a wrong merge silently fuses two people's facts.
+
+## The action log
+
+Every action on the desktop is captured through one `os.watch` subscription in
+the plugin, batched, and stored **structured and unembedded**. "What did I do on
+Tuesday" is a `WHERE` clause; embedding thousands of near-identical rows would
+waste GPU and crowd real documents out of retrieval.
+
+One paragraph per day *is* embedded — one vector instead of four thousand, and
+it is the one that answers "what was I working on when this changed".
+
+## Deleting
+
+`POST /forget` removes the document, its chunks, its vectors, the relations
+those chunks asserted, and any entity left with no relations — one cascade, not
+a soft flag. A delete that leaves the embedding behind is a data breach with
+extra steps.
+
+## Endpoints
+
+| | |
+|---|---|
+| `GET /health` | capabilities, counts, queue depth, collections |
+| `POST /ingest` | `{source}` — a file or a folder; folders enqueue per file |
+| `POST /query` | `{q, k, hops, graph, rerank}` — hits with provenance |
+| `GET /graph` | the entity graph, or a neighbourhood around one node |
+| `GET /documents` | what is indexed, what failed, and why |
+| `POST /forget` | `{documentId}` or `{source}` |
+| `POST /actions` | batched from the plugin's tap |
+| `GET /events` | SSE change feed |
+
+`/events` is real and the browser does not use it: the plugin's `clientRoot`
+serves static files and the OS command bus is request/response with no streaming
+proxy. The Brain window polls `/health` and redraws only when the counts it
+displays have changed. The endpoint stays for a future in-process consumer.
+
+## Known gaps
+
+- **No golden set, so no Ragas scores.** Every retrieval claim above is a single
+  observation on a three-document corpus, not a measurement. Build the bilingual
+  golden set before tuning anything.
+- **The reranker is an LLM judge, not a cross-encoder.** A purpose-trained
+  reranker would be faster and better; it is not available through Ollama and
+  hosting one would add a heavy dependency tree.
+- **No RLS on the `rag` schema yet.** It inherits the database's, but the
+  per-tenant policies the `app` schema has are not mirrored here.

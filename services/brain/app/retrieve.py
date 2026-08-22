@@ -32,6 +32,7 @@ class Hit:
     dense_rank: int | None = None
     sparse_rank: int | None = None
     score: float = 0.0
+    rerank: float = -1.0
     why: list[str] = field(default_factory=list)
 
 
@@ -52,6 +53,7 @@ async def search(
     collection_id: str | None = None,
     k: int | None = None,
     candidates: int | None = None,
+    rerank_on: bool | None = None,
 ) -> list[Hit]:
     k = k or settings.top_k
     cand = candidates or settings.candidates
@@ -127,6 +129,14 @@ async def search(
         h.why.append(f"keyword #{i + 1}")
 
     out = sorted(merged.values(), key=lambda h: h.score, reverse=True)
+
+    # Rerank BEFORE the top-k cut, not after: cutting first would throw away the
+    # passage the reranker exists to promote, which is precisely the case that
+    # motivated it.
+    if rerank_on if rerank_on is not None else settings.rerank_enabled:
+        from .rerank import rerank as _rr
+        out = await _rr(q, out, limit=settings.rerank_limit)
+
     return out[:k]
 
 
