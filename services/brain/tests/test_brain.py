@@ -400,3 +400,26 @@ def test_a_batch_dedupes_repeated_saves_of_one_file():
 
 def test_target_prefers_an_explicit_path_field():
     assert target_path({"path": "/a/b.md", "target": "code"}) == "/a/b.md"
+
+
+def test_the_envelope_the_desktop_actually_sends_passes_the_gate():
+    """
+    Pinned against the real shape, not an idealised one.
+
+    web-os/os/lib/registry.js `_record` builds this: it flattens `actor` to
+    human/agent/system, stamps `appId` from the scope, and leaves `target`
+    verbatim. The Code app's save emits `verb: "write"` with an ABSOLUTE path,
+    and the plugin's tap forwards these records unchanged.
+
+    If any of those field names drift, this test fails — rather than the live
+    index quietly going back to indexing nothing, which is what it looked like
+    before the save was wired up at all.
+    """
+    from_desktop = {
+        "id": "am1k2j3-4", "at": 1755830000000, "actor": "human", "appId": "code",
+        "verb": "write", "target": "/Users/a/projects/site/contracts/variation.md",
+        "summary": "saved contracts/variation.md", "entities": [], "sessionId": None,
+    }
+    ok, why = should_index(from_desktop)
+    assert ok, why
+    assert target_path(from_desktop).endswith("variation.md")

@@ -1335,6 +1335,31 @@ export async function apply(ctx) {
         const r = await os.sys.write(file, String(args.content ?? ""), "overwrite",
                                      { workspaceRoot: root });
         forgetFiles(root);
+
+        /* The desktop journal learns that this file changed. Two different
+           channels with two different lifetimes, and the distinction is the
+           reason this is not a contradiction of the note below:
+
+             observe()  the bounded recent-activity window. "Saved
+                        contract.md" is a true and useful thing to see there,
+                        and it is the ONLY way anything downstream can know a
+                        file changed. The Brain's tap reads exactly this and
+                        queues the file for indexing — without it the index is
+                        live only in its documentation, because a save is the
+                        single most common way a document arrives.
+             record()   the repository trail, kept for as long as the project
+                        is. That one is where burying it in keystrokes would
+                        actually cost something, which is why `via` still gates
+                        it below.
+
+           Absolute, because a relative path means nothing to a reader that has
+           no idea what directory was current. */
+        scope.observe({
+          actor: args.via ? "agent" : "user", verb: "write", target: file,
+          summary: "saved " + args.path,
+          sessionId: args.sessionId ?? null,
+        });
+
         /* `via` names the thing that produced this content when it was not the
            person typing. Save is the overwhelmingly common case and recording
            every Cmd-S would bury the trail in keystrokes, so only a write that
