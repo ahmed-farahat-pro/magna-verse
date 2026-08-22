@@ -161,7 +161,23 @@ async def _ingest(job: dict) -> dict:
     if not pieces:
         raise RuntimeError("parsed, but produced no chunks")
 
-    vectors = await embed([p.text for p in pieces])
+    # What gets INDEXED is the breadcrumb plus the passage; what gets STORED
+    # and cited is the passage alone.
+    #
+    # Found by evaluation. "RFI-2026-207" appears only in the document title,
+    # and heading_path was never indexed — not in either tsvector, not in the
+    # embedding. The identifier was findable purely by accident, because the
+    # title happened to become a contentless chunk of its own. Dropping those
+    # junk chunks took lexical retrieval from 100% to 57% and exposed the real
+    # gap: every document title and clause heading was invisible to search.
+    #
+    # Prepending the breadcrumb also gives a short clause the context it needs
+    # to embed sensibly — "Rejected. The spacing shall remain at 450 mm" means
+    # much more under "RFI Response RFI-2026-207 › 7.2 Response".
+    def indexed(p) -> str:
+        return f"{p.heading_path}\n{p.text}" if p.heading_path else p.text
+
+    vectors = await embed([indexed(p) for p in pieces])
 
     with db.conn() as c, c.cursor() as k:
         for p, v in zip(pieces, vectors):
@@ -172,8 +188,11 @@ async def _ingest(job: dict) -> dict:
                                        page, heading_path, embedding, fts_en, fts_ar)
                 VALUES (%(d)s::uuid, %(c)s::uuid, %(o)s, %(t)s, %(l)s, %(p)s, %(h)s,
                         %(v)s::vector,
-                        to_tsvector('english', %(t)s),
-                        to_tsvector('arabic',  %(t)s))
+                        -- %(idx)s, not %(t)s: the breadcrumb has to be lexically
+                        -- searchable too, or a document reference that appears
+                        -- only in the title cannot be found at all.
+                        to_tsvector('english', %(idx)s),
+                        to_tsvector('arabic',  %(idx)s))
                 ON CONFLICT (document_id, ord) DO UPDATE
                   SET text = EXCLUDED.text, embedding = EXCLUDED.embedding,
                       fts_en = EXCLUDED.fts_en, fts_ar = EXCLUDED.fts_ar,
@@ -187,7 +206,8 @@ async def _ingest(job: dict) -> dict:
                       lang = EXCLUDED.lang, page = EXCLUDED.page
                 """,
                 {"d": doc_id, "c": coll, "o": p.ord, "t": p.text, "l": lang,
-                 "p": p.page, "h": p.heading_path, "v": db.vec(v)},
+                 "p": p.page, "h": p.heading_path, "v": db.vec(v),
+                 "idx": indexed(p)},
             )
         c.commit()
 

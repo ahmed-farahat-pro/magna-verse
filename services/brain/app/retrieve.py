@@ -31,6 +31,16 @@ class Hit:
     title: str | None
     dense_rank: int | None = None
     sparse_rank: int | None = None
+    #: Cosine similarity to the question, 0..1, from the dense half.
+    #:
+    #: Carried separately from `score` because they answer different questions
+    #: and only one of them is about relevance. The fused score is
+    #: 1/(60+rank) summed over the halves, so a top-1 dense-only hit scores
+    #: exactly 0.016393 whether it is a perfect match or the best of a bad lot
+    #: — measured, on a question about concrete against a corpus with no
+    #: concrete in it. Ordering is all RRF can give; "is this good enough to
+    #: answer from" needs an actual distance, and this is it.
+    similarity: float | None = None
     score: float = 0.0
     rerank: float = -1.0
     why: list[str] = field(default_factory=list)
@@ -119,6 +129,9 @@ async def search(
     for i, r in enumerate(dense):
         h = merged.setdefault(r["chunk_id"], _hit(r))
         h.dense_rank = i + 1
+        # pgvector's `<=>` is cosine DISTANCE; 0 is identical. Kept as a
+        # similarity because every consumer wants "higher is better".
+        h.similarity = round(1.0 - float(r["dist"]), 6)
         h.score += 1.0 / (K + i + 1)
         h.why.append(f"meaning #{i + 1}")
 

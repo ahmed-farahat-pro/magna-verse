@@ -101,6 +101,51 @@ async def health():
     }
 
 
+# ── collections ─────────────────────────────────────────────────────────────
+class CollectionIn(BaseModel):
+    name: str
+    residency: str = "private"
+    #: Off by default here, unlike the schema default. A caller creating a
+    #: collection explicitly is usually building a corpus to search, and entity
+    #: extraction is the slowest ingest stage by a wide margin — opting in is
+    #: cheaper than discovering the cost after indexing a thousand files.
+    extract_graph: bool = False
+
+
+@app.post("/collections")
+async def create_collection(body: CollectionIn):
+    """
+    Create a named collection.
+
+    Until now `workspace` was created implicitly at startup and there was no way
+    to make a second one, which made it impossible to hold a fixed evaluation
+    corpus apart from live data. Those must not share an index: a golden set
+    scored against a collection that grows while you work is measuring the
+    corpus, not the retrieval.
+
+    The embedding model is taken from settings and then belongs to this
+    collection permanently. It is not a parameter because a caller who picked
+    the wrong one would get a collection whose vectors are silently
+    incomparable with everything else, and no error anywhere.
+    """
+    if not body.name.strip():
+        raise HTTPException(400, "a collection needs a name")
+    if body.residency not in ("private", "public"):
+        raise HTTPException(400, "residency must be 'private' or 'public'")
+    existing = db.q1("SELECT id::text, name FROM rag.collection WHERE name=%(n)s",
+                     {"n": body.name})
+    if existing:
+        return {**existing, "created": False}
+    row = db.q1(
+        """INSERT INTO rag.collection (name, residency, embed_model, dims, extract_graph)
+           VALUES (%(n)s, %(r)s, %(m)s, %(d)s, %(g)s)
+           RETURNING id::text, name, residency, embed_model, dims, extract_graph""",
+        {"n": body.name, "r": body.residency, "m": settings.embed_model,
+         "d": settings.embed_dims, "g": body.extract_graph},
+    )
+    return {**row, "created": True}
+
+
 # ── ingest ──────────────────────────────────────────────────────────────────
 class IngestIn(BaseModel):
     source: str
@@ -140,6 +185,10 @@ class QueryIn(BaseModel):
     hops: int = Field(default=1, ge=0, le=3)
     graph: bool = True
     rerank: bool | None = None
+    #: How many each half of the hybrid search returns BEFORE fusion. Exposed
+    #: because it is the main lever on the recall/latency trade, and because an
+    #: evaluation that cannot vary it cannot show what it buys.
+    candidates: int | None = Field(default=None, ge=1, le=500)
 
 
 @app.post("/query")
@@ -153,7 +202,7 @@ async def query(body: QueryIn):
     """
     coll = _collection(body.collection)
     hits = await retrieve.search(body.q, collection_id=coll["id"], k=body.k,
-                                 rerank_on=body.rerank)
+                                 candidates=body.candidates, rerank_on=body.rerank)
     out = {
         "query": body.q,
         "collection": coll["name"],
@@ -164,6 +213,10 @@ async def query(body: QueryIn):
                 "source": h.source, "title": h.title,
                 "page": h.page, "heading": h.heading_path,
                 "score": round(h.score, 6),
+                # The fused score orders results; it does NOT say how good they
+                # are. `similarity` is the actual cosine match and is what a
+                # caller should threshold on to decide whether to answer at all.
+                "similarity": h.similarity,
                 "rerank": h.rerank if h.rerank >= 0 else None,
                 "denseRank": h.dense_rank, "sparseRank": h.sparse_rank,
                 # The trace the Reasoning tab replays: which half found this,

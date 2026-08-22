@@ -423,3 +423,31 @@ def test_the_envelope_the_desktop_actually_sends_passes_the_gate():
     ok, why = should_index(from_desktop)
     assert ok, why
     assert target_path(from_desktop).endswith("variation.md")
+
+
+def test_a_heading_with_no_body_is_a_breadcrumb_not_a_chunk():
+    """
+    Found by evaluation, not by reading the code.
+
+    A document title sitting directly above its first clause used to become a
+    chunk containing only "# RFI Response RFI-2026-207". Those are worse than
+    wasteful: short and on-topic, so a short query scores them highly. Asking
+    the corpus for RFI-2026-207 returned three document TITLES and not one
+    clause — every top-3 slot spent on text carrying no answer.
+    """
+    text = ("# RFI Response RFI-2026-207\n\n"
+            "## 7.2 Response\nRejected. The spacing shall remain at 450 mm.\n")
+    got = chunk(text)
+
+    assert not any(c.text.strip() == "# RFI Response RFI-2026-207" for c in got)
+    # The title still has to survive as provenance.
+    assert all("RFI Response RFI-2026-207" in (c.heading_path or "") for c in got)
+    assert any("450 mm" in c.text for c in got)
+
+
+def test_a_document_that_is_only_a_title_still_indexes():
+    """Dropping empty headings must not make a title-only file index as nothing —
+    the worker marks a document with no chunks as failed."""
+    got = chunk("# Just A Title\n")
+    assert len(got) == 1
+    assert "Just A Title" in got[0].text

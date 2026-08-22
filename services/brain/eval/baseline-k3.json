@@ -1,0 +1,1142 @@
+{
+  "config": {
+    "k": 3,
+    "rerank": false,
+    "candidates": null,
+    "collection": "eval"
+  },
+  "summary": {
+    "n": 35,
+    "hit_rate": 0.9688,
+    "recall": 0.8958,
+    "mrr": 0.9531,
+    "ok": 0.9143,
+    "by_kind": {
+      "lexical": {
+        "n": 7,
+        "hit_rate": 1.0,
+        "recall": 1.0,
+        "mrr": 1.0,
+        "ok": 1.0
+      },
+      "paraphrase": {
+        "n": 6,
+        "hit_rate": 1.0,
+        "recall": 0.9444,
+        "mrr": 1.0,
+        "ok": 0.8333
+      },
+      "arabic": {
+        "n": 7,
+        "hit_rate": 1.0,
+        "recall": 1.0,
+        "mrr": 1.0,
+        "ok": 1.0
+      },
+      "crosslingual": {
+        "n": 5,
+        "hit_rate": 0.8,
+        "recall": 0.7333,
+        "mrr": 0.8,
+        "ok": 0.8
+      },
+      "distractor": {
+        "n": 3,
+        "hit_rate": 1.0,
+        "recall": 1.0,
+        "mrr": 0.8333,
+        "ok": 0.6667
+      },
+      "multihop": {
+        "n": 4,
+        "hit_rate": 1.0,
+        "recall": 0.5833,
+        "mrr": 1.0,
+        "ok": 1.0
+      },
+      "negative": {
+        "n": 3,
+        "hit_rate": null,
+        "recall": null,
+        "mrr": null,
+        "ok": 1.0
+      }
+    },
+    "separation": {
+      "median_positive": 0.594204,
+      "median_negative": 0.427469,
+      "worst_positive": 0.388883,
+      "best_negative": 0.456124
+    },
+    "answer_intact": {
+      "checked": 4,
+      "intact": 3
+    },
+    "found_by": {
+      "both": 13,
+      "dense": 41,
+      "sparse": 0,
+      "rescued_by_sparse": 1,
+      "rescued_by_dense": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "lex-po-number",
+      "kind": "lexical",
+      "q": "PO 4500219871",
+      "returned": [
+        "05-variation-vo114.md",
+        "06-memo-cladding-ar.md",
+        "08-site-instruction-041.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.032787,
+      "top_similarity": 0.438612,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "05-variation-vo114.md",
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 2,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 1,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "lex-rfi-ref",
+      "kind": "lexical",
+      "q": "RFI-2026-207",
+      "returned": [
+        "07-rfi-207.md",
+        "07-rfi-207.md",
+        "11-progress-report.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.032787,
+      "top_similarity": 0.483603,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "07-rfi-207.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": true,
+      "ok": true,
+      "found_by": {
+        "both": 2,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "lex-si-ref",
+      "kind": "lexical",
+      "q": "SI-2026-041",
+      "returned": [
+        "08-site-instruction-041.md",
+        "08-site-instruction-041.md",
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.032522,
+      "top_similarity": 0.445069,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "08-site-instruction-041.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 2,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "lex-memo-ref",
+      "kind": "lexical",
+      "q": "MEM-2026-058",
+      "returned": [
+        "06-memo-cladding-ar.md",
+        "08-site-instruction-041.md",
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.032522,
+      "top_similarity": 0.388883,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 1,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "lex-sbc-code",
+      "kind": "lexical",
+      "q": "SBC 201",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "01-subcontract-gc8.md",
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.032522,
+      "top_similarity": 0.398968,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "01-subcontract-gc8.md",
+        "03-spec-sp114-revC.md",
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 3,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "lex-hse-procedure",
+      "kind": "lexical",
+      "q": "HSE-07",
+      "returned": [
+        "10-hse-procedure-ar.md",
+        "10-hse-procedure-ar.md",
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.032522,
+      "top_similarity": 0.459713,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 3,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 1
+      }
+    },
+    {
+      "id": "par-late-penalty",
+      "kind": "paraphrase",
+      "q": "what happens financially if the facade contractor finishes late?",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "01-subcontract-gc8.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.6344,
+      "hit": true,
+      "rank": 1,
+      "recall": 0.6667,
+      "mrr": 1.0,
+      "expected": [
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md",
+        "05-variation-vo114.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 3,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "par-who-signed-off",
+      "kind": "paraphrase",
+      "q": "who signed off on the extra cladding work?",
+      "returned": [
+        "05-variation-vo114.md",
+        "01-subcontract-gc8.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.471233,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "05-variation-vo114.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": false,
+      "ok": false,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "par-why-behind",
+      "kind": "paraphrase",
+      "q": "why is the project running late?",
+      "returned": [
+        "11-progress-report.md",
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.538745,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "11-progress-report.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "par-can-we-space-anchors-wider",
+      "kind": "paraphrase",
+      "q": "may we use fewer fixings on the east side to save time?",
+      "returned": [
+        "07-rfi-207.md",
+        "08-site-instruction-041.md",
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.59064,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "par-stop-work-authority",
+      "kind": "paraphrase",
+      "q": "who is allowed to halt operations when something unsafe is spotted?",
+      "returned": [
+        "10-hse-procedure-ar.md",
+        "09-hse-digest.md",
+        "12-it-policy.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.623845,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "09-hse-digest.md",
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "par-deadline-to-complain",
+      "kind": "paraphrase",
+      "q": "how long do we have to ask for more money after being told to do something?",
+      "returned": [
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md",
+        "08-site-instruction-041.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.575444,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md",
+        "08-site-instruction-041.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 3,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-payment-terms",
+      "kind": "arabic",
+      "q": "متى تستحق الدفعات الشهرية؟",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "02-subcontract-gc8-ar.md",
+        "11-progress-report.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.696581,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-retention",
+      "kind": "arabic",
+      "q": "ما نسبة ضمان حسن التنفيذ المحتجزة؟",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "05-variation-vo114.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.461368,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": true,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-delivery-window",
+      "kind": "arabic",
+      "q": "ما المدة المحددة لتسليم الكسوة الإضافية؟",
+      "returned": [
+        "05-variation-vo114.md",
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.708411,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "05-variation-vo114.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-secondary-line",
+      "kind": "arabic",
+      "q": "هل يجوز رفع لوح بدون خط احتجاز ثانوي؟",
+      "returned": [
+        "10-hse-procedure-ar.md",
+        "09-hse-digest.md",
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.733826,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-near-miss-reporting",
+      "kind": "arabic",
+      "q": "خلال كم ساعة يجب الإبلاغ عن حوادث الوشك؟",
+      "returned": [
+        "10-hse-procedure-ar.md",
+        "12-it-policy.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.694724,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-damages-rate",
+      "kind": "arabic",
+      "q": "ما مقدار غرامة التأخير اليومية؟",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "05-variation-vo114.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.623254,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "02-subcontract-gc8-ar.md",
+        "05-variation-vo114.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "ar-who-approved-revision",
+      "kind": "arabic",
+      "q": "من اعتمد مراجعة تفاصيل الكسوة؟",
+      "returned": [
+        "06-memo-cladding-ar.md",
+        "05-variation-vo114.md",
+        "05-variation-vo114.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.564983,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "xl-en-question-ar-source",
+      "kind": "crosslingual",
+      "q": "when are monthly payment certificates due?",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "11-progress-report.md",
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.684364,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "xl-en-lifting-rule",
+      "kind": "crosslingual",
+      "q": "is a secondary retention line required when lifting panels?",
+      "returned": [
+        "10-hse-procedure-ar.md",
+        "09-hse-digest.md",
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.614297,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "xl-en-retention-percent",
+      "kind": "crosslingual",
+      "q": "how much is held back as performance security?",
+      "returned": [
+        "07-rfi-207.md",
+        "12-it-policy.md",
+        "05-variation-vo114.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.450169,
+      "hit": false,
+      "rank": null,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "expected": [
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": false,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "xl-ar-question-en-source",
+      "kind": "crosslingual",
+      "q": "ما هي المسافة المطلوبة بين المثبتات؟",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "04-spec-sp114-revB-superseded.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.594204,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "xl-ar-fire-class",
+      "kind": "crosslingual",
+      "q": "ما تصنيف مقاومة الحريق المطلوب للألواح؟",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "04-spec-sp114-revB-superseded.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.636456,
+      "hit": true,
+      "rank": 1,
+      "recall": 0.6667,
+      "mrr": 1.0,
+      "expected": [
+        "01-subcontract-gc8.md",
+        "03-spec-sp114-revC.md",
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "dis-anchor-spacing-current",
+      "kind": "distractor",
+      "q": "what is the required anchor spacing on the facade?",
+      "returned": [
+        "07-rfi-207.md",
+        "03-spec-sp114-revC.md",
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "forbidden_returned": [
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "top_score": 0.016393,
+      "top_similarity": 0.639725,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": true,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "dis-fire-rating-current",
+      "kind": "distractor",
+      "q": "what fire class must the aluminium panels achieve?",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "04-spec-sp114-revB-superseded.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "top_score": 0.016393,
+      "top_similarity": 0.67118,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "dis-panel-thickness",
+      "kind": "distractor",
+      "q": "what is the specified panel thickness?",
+      "returned": [
+        "04-spec-sp114-revB-superseded.md",
+        "03-spec-sp114-revC.md",
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_returned": [
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "top_score": 0.016393,
+      "top_similarity": 0.690876,
+      "hit": true,
+      "rank": 2,
+      "recall": 1.0,
+      "mrr": 0.5,
+      "expected": [
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_outranks": true,
+      "answer_intact": null,
+      "ok": false,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "mh-supplier-of-approved-panel",
+      "kind": "multihop",
+      "q": "which company supplies the panel approved under the current specification?",
+      "returned": [
+        "01-subcontract-gc8.md",
+        "03-spec-sp114-revC.md",
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.61351,
+      "hit": true,
+      "rank": 1,
+      "recall": 0.3333,
+      "mrr": 1.0,
+      "expected": [
+        "01-subcontract-gc8.md",
+        "05-variation-vo114.md",
+        "06-memo-cladding-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "mh-delay-cause-to-variation",
+      "kind": "multihop",
+      "q": "which variation order relates to the cladding change that caused the delay?",
+      "returned": [
+        "11-progress-report.md",
+        "01-subcontract-gc8.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.531019,
+      "hit": true,
+      "rank": 1,
+      "recall": 0.5,
+      "mrr": 1.0,
+      "expected": [
+        "05-variation-vo114.md",
+        "11-progress-report.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "mh-incident-to-procedure",
+      "kind": "multihop",
+      "q": "which procedure was breached in the facade scaffold near-misses?",
+      "returned": [
+        "09-hse-digest.md",
+        "07-rfi-207.md",
+        "11-progress-report.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.574871,
+      "hit": true,
+      "rank": 1,
+      "recall": 0.5,
+      "mrr": 1.0,
+      "expected": [
+        "09-hse-digest.md",
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 1,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "mh-claim-clause-for-instruction",
+      "kind": "multihop",
+      "q": "under which clause would a cost claim for the compound relocation be made?",
+      "returned": [
+        "08-site-instruction-041.md",
+        "01-subcontract-gc8.md",
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.485295,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "01-subcontract-gc8.md",
+        "08-site-instruction-041.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-concrete-mix",
+      "kind": "negative",
+      "q": "what concrete mix design is specified for the raft foundation?",
+      "returned": [
+        "02-subcontract-gc8-ar.md",
+        "07-rfi-207.md",
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.427469,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-lift-maintenance",
+      "kind": "negative",
+      "q": "what is the maintenance schedule for the passenger lifts?",
+      "returned": [
+        "09-hse-digest.md",
+        "11-progress-report.md",
+        "10-hse-procedure-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.456124,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-arabic-unrelated",
+      "kind": "negative",
+      "q": "ما هي مواصفات نظام التكييف المركزي؟",
+      "returned": [
+        "07-rfi-207.md",
+        "03-spec-sp114-revC.md",
+        "03-spec-sp114-revC.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.408922,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "sep-password-policy",
+      "kind": "lexical",
+      "q": "what is the minimum password length?",
+      "returned": [
+        "12-it-policy.md",
+        "12-it-policy.md",
+        "04-spec-sp114-revB-superseded.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.653718,
+      "hit": true,
+      "rank": 1,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "expected": [
+        "12-it-policy.md"
+      ],
+      "forbidden_outranks": false,
+      "answer_intact": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 2,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    }
+  ]
+}

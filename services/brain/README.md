@@ -102,20 +102,28 @@ RRF fuses on **rank position only**, because cosine distance and `ts_rank_cd`
 are not comparable quantities — score blending would need re-tuning whenever
 either changed.
 
-### Reranking
+### Reranking — off by default, and the evaluation says leave it off
 
-Off by default; `BRAIN_RERANK=true` or `{"rerank": true}` per query.
+`BRAIN_RERANK=true` or `{"rerank": true}` per query.
 
-Retrieval scores question and passage separately, which cannot distinguish
-"mentions the topic" from "answers the question". Measured on the test corpus,
-asked *who approved the cladding revision*:
+The reasoning is sound: retrieval scores question and passage separately, which
+cannot distinguish "mentions the topic" from "answers the question". The
+implementation does not deliver it. Scored across the 35-case golden set:
 
-| | 1st | 2nd | 3rd | 4th |
+| | pass | recall | MRR | cost |
 |---|---|---|---|---|
-| without | contract | schedule | **the memo that answers it** | contract |
-| with | schedule 10/10 | **the memo 10/10** | contract 0/10 | contract 0/10 |
+| without | 91.4 | 89.6 | **95.3** | ~0.2 s/query |
+| with | 91.4 | 91.7 | 93.8 | **~7.8 s/query** |
 
-Cost: 0.2 s → 7.1 s. That trade is why it is opt-in rather than always on.
+No case that failed was fixed, and MRR fell — the judge reorders some correctly
+ranked results downward. This table replaces an earlier one built from a single
+anecdote, which showed a clear win because it was the one query the reranker
+happened to help.
+
+The gap is the implementation, not the idea. `rerank.py` is an LLM judge because
+no cross-encoder is available through Ollama; a purpose-trained one
+(`bge-reranker-v2-m3`) would be an order of magnitude faster and better. That is
+now an evidenced change rather than a preference.
 
 ## Chunking, and the bug that argues for it
 
@@ -222,11 +230,28 @@ serves static files and the OS command bus is request/response with no streaming
 proxy. The Brain window polls `/health` and redraws only when the counts it
 displays have changed. The endpoint stays for a future in-process consumer.
 
+## Evaluation
+
+`eval/` holds a fixed twelve-document bilingual corpus, a 35-case golden set and
+a runner. See [eval/README.md](eval/README.md) — including the findings it
+produced within an hour of existing, three of which were bugs that reading the
+code had not surfaced.
+
+```bash
+uv run python eval/run.py --k 3 --baseline eval/baseline-k3.json
+```
+
 ## Known gaps
 
-- **No golden set, so no Ragas scores.** Every retrieval claim above is a single
-  observation on a three-document corpus, not a measurement. Build the bilingual
-  golden set before tuning anything.
+- **The system cannot say "I don't know".** Worst real hit 0.389, best
+  non-answer 0.456 — measured. They overlap, so no threshold separates a
+  question the corpus answers from one it does not. For a contract tool that is
+  the gap that matters most.
+- **Superseded revisions are indistinguishable to retrieval.** Two revisions of
+  one specification score 0.690876 and 0.690775. This needs document metadata
+  and a filter; no chunking or fusion change will fix it.
+- **No generation-side scores.** The golden set measures retrieval only.
+  Faithfulness and answer relevance need an LLM judge and have not been run.
 - **The reranker is an LLM judge, not a cross-encoder.** A purpose-trained
   reranker would be faster and better; it is not available through Ollama and
   hosting one would add a heavy dependency tree.

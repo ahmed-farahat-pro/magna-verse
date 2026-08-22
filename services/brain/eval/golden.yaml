@@ -1,0 +1,243 @@
+# The golden set.
+#
+# Every case names the document that actually answers it. Retrieval is scored on
+# whether that document appears in the top-k, so the assertion is about the
+# thing the system controls — finding the right passage — and not about a
+# model's wording, which would make the score depend on an LLM's mood.
+#
+# `kind` is the reason each case exists. Read as a group they are the failure
+# modes a naive retriever hits, and a score that is high overall while one kind
+# sits at zero is the exact result a single average would hide:
+#
+#   lexical      a rare identifier. Dense search barely moves for a token like
+#                PO 4500219871 — a 1024-dim vector does not encode it.
+#   paraphrase   no keyword overlap at all. Lexical finds nothing.
+#   crosslingual an English question over an Arabic document, and the reverse.
+#   arabic       Arabic question, Arabic source. Fails if fts_ar is broken.
+#   multihop     the answer needs two documents joined.
+#   distractor   a near-duplicate exists and the WRONG one is plausible. This is
+#                the only kind that punishes precision rather than recall.
+#   negative     the corpus does not answer it. Retrieval should surface nothing
+#                relevant; `expect: []` means every hit is a false positive.
+#
+# `must_not` marks a document that is specifically the wrong answer — a
+# superseded revision, usually. Returning it above the right one is worse than
+# returning nothing, because it reads as authoritative.
+#
+# `answer_in_one_chunk` lists facts that must arrive TOGETHER in a single
+# passage. This exists because document-level scoring is blind to the failure
+# it catches: a corpus indexed with the broken heading regex scored identically
+# to a correct one on every document metric, while actually splitting an
+# approval clause so the name and the date landed in different chunks. The
+# document was right; the answer was in two pieces. Checked per chunk and never
+# across the concatenation, since spanning two passages IS the failure.
+
+cases:
+  # ── lexical: rare identifiers ────────────────────────────────────────────
+  - id: lex-po-number
+    kind: lexical
+    q: "PO 4500219871"
+    expect: [05-variation-vo114.md, 06-memo-cladding-ar.md]
+    note: A purchase order number appearing in one English and one Arabic document.
+
+  - id: lex-rfi-ref
+    kind: lexical
+    q: "RFI-2026-207"
+    expect: [07-rfi-207.md]
+    answer_in_one_chunk: ["Rejected", "450 mm"]
+    note: The verdict and the value it sets must not be separated.
+
+  - id: lex-si-ref
+    kind: lexical
+    q: "SI-2026-041"
+    expect: [08-site-instruction-041.md]
+
+  - id: lex-memo-ref
+    kind: lexical
+    q: "MEM-2026-058"
+    expect: [06-memo-cladding-ar.md]
+    note: An Arabic document found by a Latin reference embedded in it.
+
+  - id: lex-sbc-code
+    kind: lexical
+    q: "SBC 201"
+    expect: [01-subcontract-gc8.md, 03-spec-sp114-revC.md, 06-memo-cladding-ar.md]
+
+  - id: lex-hse-procedure
+    kind: lexical
+    q: "HSE-07"
+    expect: [10-hse-procedure-ar.md]
+
+  # ── paraphrase: dense must carry these alone ─────────────────────────────
+  - id: par-late-penalty
+    kind: paraphrase
+    q: "what happens financially if the facade contractor finishes late?"
+    expect: [01-subcontract-gc8.md, 02-subcontract-gc8-ar.md, 05-variation-vo114.md]
+    note: The documents say "liquidated damages"; the question says none of that.
+
+  - id: par-who-signed-off
+    kind: paraphrase
+    q: "who signed off on the extra cladding work?"
+    expect: [05-variation-vo114.md]
+    answer_in_one_chunk: ["Nouf Al-Otaibi", "14 March 2026"]
+    note: >
+      The approver and the date are one fact. The broken heading regex read
+      "14 March 2026, and countersigned…" as a clause heading and cut between
+      them, leaving two passages that each look complete and neither of which
+      answers the question.
+
+  - id: par-why-behind
+    kind: paraphrase
+    q: "why is the project running late?"
+    expect: [11-progress-report.md]
+
+  - id: par-can-we-space-anchors-wider
+    kind: paraphrase
+    q: "may we use fewer fixings on the east side to save time?"
+    expect: [07-rfi-207.md, 03-spec-sp114-revC.md]
+
+  - id: par-stop-work-authority
+    kind: paraphrase
+    q: "who is allowed to halt operations when something unsafe is spotted?"
+    expect: [10-hse-procedure-ar.md, 09-hse-digest.md]
+
+  - id: par-deadline-to-complain
+    kind: paraphrase
+    q: "how long do we have to ask for more money after being told to do something?"
+    expect: [01-subcontract-gc8.md, 08-site-instruction-041.md, 02-subcontract-gc8-ar.md]
+
+  # ── arabic: Arabic question, Arabic source ───────────────────────────────
+  - id: ar-payment-terms
+    kind: arabic
+    q: "متى تستحق الدفعات الشهرية؟"
+    expect: [02-subcontract-gc8-ar.md]
+
+  - id: ar-retention
+    kind: arabic
+    q: "ما نسبة ضمان حسن التنفيذ المحتجزة؟"
+    expect: [02-subcontract-gc8-ar.md]
+    answer_in_one_chunk: ["خمسة بالمئة", "ضمان حسن التنفيذ"]
+
+  - id: ar-delivery-window
+    kind: arabic
+    q: "ما المدة المحددة لتسليم الكسوة الإضافية؟"
+    expect: [05-variation-vo114.md]
+
+  - id: ar-secondary-line
+    kind: arabic
+    q: "هل يجوز رفع لوح بدون خط احتجاز ثانوي؟"
+    expect: [10-hse-procedure-ar.md]
+
+  - id: ar-near-miss-reporting
+    kind: arabic
+    q: "خلال كم ساعة يجب الإبلاغ عن حوادث الوشك؟"
+    expect: [10-hse-procedure-ar.md]
+
+  - id: ar-damages-rate
+    kind: arabic
+    q: "ما مقدار غرامة التأخير اليومية؟"
+    expect: [02-subcontract-gc8-ar.md, 05-variation-vo114.md]
+
+  - id: ar-who-approved-revision
+    kind: arabic
+    q: "من اعتمد مراجعة تفاصيل الكسوة؟"
+    expect: [06-memo-cladding-ar.md]
+
+  # ── crosslingual: the whole justification for bge-m3 ─────────────────────
+  - id: xl-en-question-ar-source
+    kind: crosslingual
+    q: "when are monthly payment certificates due?"
+    expect: [02-subcontract-gc8-ar.md]
+    note: English question; only the Arabic subcontract states the payment terms.
+
+  - id: xl-en-lifting-rule
+    kind: crosslingual
+    q: "is a secondary retention line required when lifting panels?"
+    expect: [10-hse-procedure-ar.md]
+
+  - id: xl-en-retention-percent
+    kind: crosslingual
+    q: "how much is held back as performance security?"
+    expect: [02-subcontract-gc8-ar.md]
+
+  - id: xl-ar-question-en-source
+    kind: crosslingual
+    q: "ما هي المسافة المطلوبة بين المثبتات؟"
+    expect: [03-spec-sp114-revC.md, 07-rfi-207.md]
+    note: Arabic question; anchor spacing is only stated in English documents.
+
+  - id: xl-ar-fire-class
+    kind: crosslingual
+    q: "ما تصنيف مقاومة الحريق المطلوب للألواح؟"
+    expect: [03-spec-sp114-revC.md, 01-subcontract-gc8.md, 06-memo-cladding-ar.md]
+
+  # ── distractor: a superseded near-duplicate exists ───────────────────────
+  - id: dis-anchor-spacing-current
+    kind: distractor
+    q: "what is the required anchor spacing on the facade?"
+    expect: [03-spec-sp114-revC.md, 07-rfi-207.md]
+    must_not: [04-spec-sp114-revB-superseded.md]
+    answer_in_one_chunk: ["450 mm centres"]
+    note: >
+      Revision B says 600 mm and is superseded. Both revisions are near-identical
+      in wording, so this is decided by precision, not recall.
+
+  - id: dis-fire-rating-current
+    kind: distractor
+    q: "what fire class must the aluminium panels achieve?"
+    expect: [03-spec-sp114-revC.md]
+    must_not: [04-spec-sp114-revB-superseded.md]
+
+  - id: dis-panel-thickness
+    kind: distractor
+    q: "what is the specified panel thickness?"
+    expect: [03-spec-sp114-revC.md]
+    must_not: [04-spec-sp114-revB-superseded.md]
+
+  # ── multihop: the answer needs two documents joined ──────────────────────
+  - id: mh-supplier-of-approved-panel
+    kind: multihop
+    q: "which company supplies the panel approved under the current specification?"
+    expect: [01-subcontract-gc8.md, 06-memo-cladding-ar.md, 05-variation-vo114.md]
+
+  - id: mh-delay-cause-to-variation
+    kind: multihop
+    q: "which variation order relates to the cladding change that caused the delay?"
+    expect: [11-progress-report.md, 05-variation-vo114.md]
+
+  - id: mh-incident-to-procedure
+    kind: multihop
+    q: "which procedure was breached in the facade scaffold near-misses?"
+    expect: [09-hse-digest.md, 10-hse-procedure-ar.md]
+
+  - id: mh-claim-clause-for-instruction
+    kind: multihop
+    q: "under which clause would a cost claim for the compound relocation be made?"
+    expect: [08-site-instruction-041.md, 01-subcontract-gc8.md]
+
+  # ── negative: the corpus does not answer these ───────────────────────────
+  - id: neg-concrete-mix
+    kind: negative
+    q: "what concrete mix design is specified for the raft foundation?"
+    expect: []
+    note: Nothing in the corpus concerns concrete. Any confident hit is noise.
+
+  - id: neg-lift-maintenance
+    kind: negative
+    q: "what is the maintenance schedule for the passenger lifts?"
+    expect: []
+
+  - id: neg-arabic-unrelated
+    kind: negative
+    q: "ما هي مواصفات نظام التكييف المركزي؟"
+    expect: []
+
+  # ── domain separation: an unrelated document must not bleed in ───────────
+  - id: sep-password-policy
+    kind: lexical
+    q: "what is the minimum password length?"
+    expect: [12-it-policy.md]
+    must_not: [01-subcontract-gc8.md, 03-spec-sp114-revC.md]
+    note: >
+      The IT policy shares no vocabulary with the construction corpus. If a
+      contract outranks it here, the index is returning on topic drift.

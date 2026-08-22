@@ -122,6 +122,23 @@ def chunk(text: str, *, limit: int | None = None, overlap: int | None = None) ->
             depth = heading.count("#") or 1
             trail = trail[: depth - 1] + [heading.lstrip("# ").strip()]
         path = " › ".join(trail) if trail else None
+
+        # A heading whose body is only itself contributes a breadcrumb, not a
+        # chunk. A document title sitting above its first clause used to become
+        # a chunk containing nothing but "# RFI Response RFI-2026-207", and
+        # those are actively harmful rather than merely wasteful: they are
+        # short and topical, so a short query matches them strongly, and asking
+        # for RFI-2026-207 returned three document TITLES and not one clause.
+        # Measured on the evaluation corpus, 5 of 40 chunks were this.
+        if heading and body.strip() == heading.strip():
+            continue
+
         for piece in _split_long(body, lim, ov):
             out.append(Chunk(ord=len(out), text=piece, heading_path=path, page=None))
+
+    # A document that is nothing but a title still has to index as something,
+    # or the worker marks it failed for producing no chunks.
+    if not out and text.strip():
+        out.append(Chunk(ord=0, text=text.strip(), heading_path=trail[-1] if trail else None,
+                         page=None))
     return out
