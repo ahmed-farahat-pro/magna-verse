@@ -1,39 +1,20 @@
 {
   "name": "@magna/app-brain",
   "version": "0.1.0",
-  "private": true,
-  "description": "The session brain as a provenance graph: sessions, documents and tools, joined by what actually happened.",
   "type": "module",
+  "private": true,
   "main": "lib/index.js",
-  "license": "MIT",
-  "exports": {
-    ".": "./lib/index.js",
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "lib",
-    "client",
-    "cordis.patch.yml"
-  ],
   "magna": {
     "appId": "brain",
     "title": "Brain",
     "publisher": "Magna",
+    "category": "Work with the agent",
+    "tagline": "Everything you open, write and decide, indexed as you work - ask a question and get an answer with a citation for every claim, from documents in Arabic and English alike.",
+    "glyph": "◉",
     "permissions": {
-      "grant": [
-        "sessions:read",
-        "apps:read"
-      ],
-      "deny": [
-        "sessions:write",
-        "net:egress"
-      ]
+      "grant": ["fs:read"],
+      "deny": ["net:egress"]
     },
-    "category": "See what happened",
-    "tagline": "The session brain as a provenance graph.",
-    "glyph": "\u25c8"
-  },
-  "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1"
+    "window": { "w": 1180, "h": 760 }
   }
 }

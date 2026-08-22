@@ -1,0 +1,141 @@
+"""
+File → text.
+
+Two routes, chosen by what the file is, exactly as the plan argues:
+
+  MarkItDown   born-digital Office files. The text is already in the XML, and
+               running a layout model over it to learn what the file already
+               states is seconds and GPU spent for nothing.
+  Docling      PDFs, scans, anything with tables. Reading-order recovery and
+               OCR are required here and only one of the two has them.
+
+Both are optional installs. The service runs without either — plain text and
+Markdown still index, and anything else reports honestly that it cannot be read
+rather than indexing an empty document, which is indistinguishable from a
+document with nothing relevant in it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+
+PLAIN = {".txt", ".md", ".markdown", ".rst", ".csv", ".log", ".json", ".yaml", ".yml"}
+CODE = {".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".go", ".rs", ".c", ".h",
+        ".cpp", ".sql", ".sh", ".html", ".css", ".xml"}
+OFFICE = {".docx", ".pptx", ".xlsx", ".doc", ".ppt", ".xls"}
+HEAVY = {".pdf", ".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp", ".webp"}
+
+#: Below this, a parse is treated as failed rather than as an empty document.
+#: An empty result from a PDF almost always means "this was a scan and nothing
+#: could read it", and indexing that as a document with no content makes it
+#: permanently invisible with no error anywhere.
+MIN_CHARS_PER_PAGE = 40
+
+
+@dataclass
+class Parsed:
+    text: str
+    engine: str
+    pages: int | None = None
+    note: str | None = None
+
+
+def file_hash(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _markitdown(path: Path) -> Parsed | None:
+    try:
+        from markitdown import MarkItDown  # type: ignore
+    except Exception:
+        return None
+    try:
+        res = MarkItDown().convert(str(path))
+        return Parsed(text=res.text_content or "", engine="markitdown")
+    except Exception as e:  # noqa: BLE001
+        return Parsed(text="", engine="markitdown", note=f"failed: {e}")
+
+
+def _docling(path: Path) -> Parsed | None:
+    try:
+        from docling.document_converter import DocumentConverter  # type: ignore
+    except Exception:
+        return None
+    try:
+        res = DocumentConverter().convert(str(path))
+        doc = res.document
+        pages = len(getattr(doc, "pages", []) or []) or None
+        return Parsed(text=doc.export_to_markdown() or "", engine="docling", pages=pages)
+    except Exception as e:  # noqa: BLE001
+        return Parsed(text="", engine="docling", note=f"failed: {e}")
+
+
+def parse(path: Path) -> Parsed:
+    ext = path.suffix.lower()
+
+    if ext in PLAIN or ext in CODE:
+        return Parsed(text=path.read_text(errors="replace"), engine="plain")
+
+    if ext in OFFICE:
+        got = _markitdown(path)
+        if got and got.text.strip():
+            return got
+        # Fall through: an Office file MarkItDown could not read is worth one
+        # attempt with the heavier parser before giving up.
+        got2 = _docling(path)
+        if got2 and got2.text.strip():
+            return got2
+        return Parsed(
+            text="", engine="none",
+            note="install markitdown or docling to index Office documents "
+                 "(pip install 'magna-brain[parse]')",
+        )
+
+    if ext in HEAVY:
+        got = _docling(path)
+        if got and got.text.strip():
+            pages = got.pages or 1
+            if len(got.text.strip()) < MIN_CHARS_PER_PAGE * pages:
+                # Almost certainly a scan whose OCR engine is not configured.
+                got.note = (
+                    "parsed but nearly empty — this is usually a scan with no OCR "
+                    "engine available. Configure Tesseract or RapidOCR in Docling."
+                )
+            return got
+        return Parsed(
+            text="", engine="none",
+            note="install docling to index PDFs and scans "
+                 "(pip install 'magna-brain[parse]')",
+        )
+
+    # Unknown extension: try reading it as text, and admit it if that fails.
+    try:
+        text = path.read_text(errors="strict")
+        return Parsed(text=text, engine="plain", note=f"unknown extension {ext}, read as text")
+    except Exception:
+        return Parsed(text="", engine="none", note=f"cannot read {ext} files")
+
+
+def engines() -> dict:
+    """What is actually installed, for /health."""
+    def has(mod: str) -> bool:
+        try:
+            __import__(mod)
+            return True
+        except Exception:
+            return False
+
+    md, dl = has("markitdown"), has("docling")
+    return {
+        "markitdown": md,
+        "docling": dl,
+        "note": None if (md and dl) else
+        "PDFs and Office files will not index until these are installed: "
+        f"{'markitdown ' if not md else ''}{'docling' if not dl else ''}".strip(),
+    }

@@ -1,0 +1,27 @@
+[project]
+name = "magna-brain"
+version = "0.1.0"
+description = "Retrieval and memory service for the MagnaVERSE desktop"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "psycopg[binary,pool]>=3.2",
+  "httpx>=0.27",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "python-multipart>=0.0.12",
+]
+
+[project.optional-dependencies]
+# Docling is a large install (layout models, OCR engines) and the service runs
+# without it — `parse.py` falls back to plain-text extraction and says so.
+# Kept optional so the service can start, be tested and be demoed before anyone
+# waits on a multi-gigabyte download.
+parse = ["docling>=2.0", "markitdown>=0.0.1"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

@@ -1,0 +1,68 @@
+"""
+Settings for the brain service.
+
+Read from the repository root `.env`, the same file the FastAPI front door uses,
+so there is one place a deployment is configured rather than two that can
+disagree about which database is live.
+"""
+
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(ROOT / ".env", ROOT / "services" / "brain" / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database_url: str = Field(default="", alias="DATABASE_URL")
+
+    #: Where Ollama is. The embedding model runs here, which is the whole basis
+    #: of the residency claim — a private collection's text never leaves.
+    ollama_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_URL")
+    embed_model: str = Field(default="bge-m3", alias="BRAIN_EMBED_MODEL")
+    embed_dims: int = Field(default=1024, alias="BRAIN_EMBED_DIMS")
+
+    #: The model that reads a chunk and names the entities in it. Deliberately
+    #: separate from the embedding model and deliberately overridable: it is the
+    #: slowest part of ingestion and the one most worth tuning per deployment.
+    extract_model: str = Field(default="qwen2.5-coder:14b", alias="BRAIN_EXTRACT_MODEL")
+
+    #: Loopback only, exactly like dsh. The desktop is the only caller; this is
+    #: not a second port anyone opens.
+    host: str = Field(default="127.0.0.1", alias="BRAIN_HOST")
+    port: int = Field(default=3090, alias="BRAIN_PORT")
+
+    #: Chunking. 512 tokens is roughly 2,000 characters of English and rather
+    #: fewer of Arabic, so the cap is in characters and deliberately generous —
+    #: a clause cut in half is worse than a chunk slightly over budget.
+    chunk_chars: int = Field(default=1800, alias="BRAIN_CHUNK_CHARS")
+    chunk_overlap: int = Field(default=220, alias="BRAIN_CHUNK_OVERLAP")
+
+    #: How long a document must be quiet before it is ingested. A file saved
+    #: repeatedly should be embedded once when the editing stops, not once per
+    #: save — see the partial unique index on rag.job.
+    debounce_seconds: int = Field(default=20, alias="BRAIN_DEBOUNCE_SECONDS")
+
+    #: Retrieval. `candidates` is how many each half of the hybrid search
+    #: returns before fusion; `top_k` is what survives reranking.
+    candidates: int = Field(default=40, alias="BRAIN_CANDIDATES")
+    top_k: int = Field(default=8, alias="BRAIN_TOP_K")
+
+    def require_db(self) -> str:
+        if not self.database_url:
+            raise RuntimeError(
+                "DATABASE_URL is not set. The brain service stores everything in the "
+                "`rag` schema of the same Postgres the desktop already uses; without "
+                "that it has nowhere to put anything."
+            )
+        return self.database_url
+
+
+settings = Settings()
