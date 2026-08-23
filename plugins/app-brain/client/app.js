@@ -90,6 +90,15 @@ const CSS = `
 [data-mv-app="brain"] .bn-hit .stat{border:1px solid var(--warn,#e8b339);color:var(--warn,#e8b339);
   border-radius:99px;padding:0 7px;font-size:9.5px;letter-spacing:.06em}
 [data-mv-app="brain"] .bn-hit.stale{border-color:rgba(232,179,57,.42)}
+[data-mv-app="brain"] .bn-co{margin-bottom:16px}
+[data-mv-app="brain"] .bn-co .path{display:flex;gap:9px;align-items:baseline;margin-bottom:9px;
+  flex-wrap:wrap}
+[data-mv-app="brain"] .bn-co .path .k{font-family:var(--mono,ui-monospace,monospace);font-size:10px;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--tx-3,#87959c)}
+[data-mv-app="brain"] .bn-co code{font-family:var(--mono,ui-monospace,monospace);font-size:11.5px;
+  background:var(--glass-1,rgba(255,255,255,.05));border:1px solid var(--glass-line,rgba(255,255,255,.11));
+  border-radius:7px;padding:3px 8px;word-break:break-all}
+[data-mv-app="brain"] .hint{font-size:12px;line-height:1.6;color:var(--tx-3,#87959c);max-width:62ch;margin:0}
 [data-mv-app="brain"] .bn-weak{border:1px solid var(--warn,#e8b339);
   background:rgba(232,179,57,.10);color:var(--warn,#e8b339);border-radius:9px;
   padding:10px 13px;margin-bottom:11px;font-size:12px;line-height:1.55}
@@ -201,7 +210,8 @@ export function mount(host, root) {
     tabs.appendChild(b);
     return b;
   };
-  mk("ask", "Ask", true); mk("graph", "Graph"); mk("docs", "Documents"); mk("health", "Health");
+  mk("ask", "Ask", true); mk("company", "Company"); mk("graph", "Graph");
+  mk("docs", "Documents"); mk("health", "Health");
   tabs.appendChild(el("span", "sp"));
   const live = el("div", "bn-live");
   live.innerHTML = '<i></i><span>connecting</span>';
@@ -209,7 +219,7 @@ export function mount(host, root) {
   root.appendChild(tabs);
 
   const panes = {};
-  for (const id of ["ask", "graph", "docs", "health"]) {
+  for (const id of ["ask", "company", "graph", "docs", "health"]) {
     panes[id] = el("section", "bn-pane" + (id === "ask" ? " on" : ""));
     panes[id].dataset.p = id;
     root.appendChild(panes[id]);
@@ -225,6 +235,7 @@ export function mount(host, root) {
     for (const [id, p] of Object.entries(panes)) p.classList.toggle("on", id === tab);
     if (tab === "graph") drawGraph();
     if (tab === "docs") loadDocs();
+      if (tab === "company") loadCompany();
     if (tab === "health") loadHealth();
   });
 
@@ -373,6 +384,78 @@ export function mount(host, root) {
         "</b> relations — open the <b>Graph</b> tab to see them.</div>");
     }
   }
+
+  /* ---- Company Knowledge ------------------------------------------------
+     A folder, not a tag. Drop a file in and it is company knowledge; take it
+     out and it is not. That is a rule a person can hold in their head, which
+     matters more than any tagging scheme here — the people who will maintain
+     this corpus are not going to run a command. */
+  const coBody = el("div", "bn-body");
+  panes.company.append(coBody);
+
+  async function loadCompany() {
+    coBody.innerHTML = '<div class="bn-empty">Reading…</div>';
+    let c;
+    try {
+      c = await host.invoke("company", {});
+    } catch (e) {
+      coBody.innerHTML = '<div class="bn-err">' + esc(e.message) + "</div>";
+      return;
+    }
+    const pending = Math.max(0, (c.filesOnDisk || 0) - (c.indexed || 0) - (c.failed || 0));
+    coBody.innerHTML =
+      '<div class="bn-co">' +
+        '<div class="path"><span class="k">Folder</span>' +
+        '<code>' + esc(c.folder) + "</code></div>" +
+        '<p class="hint">Anything in this folder is what the <b>Company Knowledge</b> ' +
+        'switch in Chat searches. Put the documents the company stands behind here — ' +
+        'contracts, specifications, approved procedures — and keep drafts out, because ' +
+        'everything here is treated as authoritative.</p>' +
+      "</div>" +
+      '<div class="bn-kv">' +
+        kv("Files in the folder", c.filesOnDisk) +
+        kv("Indexed", c.indexed, c.indexed ? "ok" : "warn") +
+        (c.failed ? kv("Failed", c.failed, "bad", "Open Documents to see why") : "") +
+        (pending ? kv("Waiting to index", pending, "warn",
+                      "Picked up within a minute") : "") +
+        kv("Passages", c.chunks) +
+      "</div>" +
+      (c.unsupported && c.unsupported.length
+        ? '<div class="bn-empty"><b>Not indexed — unsupported format:</b> ' +
+          c.unsupported.map(esc).join(", ") +
+          ". Convert these to PDF, Office or text if they matter.</div>"
+        : "") +
+      (!c.filesOnDisk
+        ? '<div class="bn-empty">The folder is empty. Drop files into it — from ' +
+          'Finder, a share, anywhere — and they are indexed within about a minute. ' +
+          'A README in the folder explains how to mark a document superseded.</div>'
+        : "") +
+      '<div class="bn-add" style="border:0;padding-left:0">' +
+        '<button class="primary" data-cosync>Sync now</button>' +
+        '<span class="hint">Walks the folder immediately instead of waiting for ' +
+        'the timer. Unchanged files cost nothing.</span>' +
+      "</div>";
+
+    function kv(k, v, cls, note) {
+      return '<span class="k">' + k + "</span><span" + (cls ? ' class="' + cls + '"' : "") +
+        ">" + esc(v) + (note ? '<br><span class="warn" style="font-size:11px">' +
+        esc(note) + "</span>" : "") + "</span>";
+    }
+  }
+
+  coBody.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-cosync]");
+    if (!b) return;
+    b.disabled = true; b.textContent = "Scanning…";
+    try {
+      const r = await host.invoke("company", { sync: true });
+      await loadCompany();
+      if (r.queued) lastSig = "";     /* something is indexing — poll faster */
+    } catch (err) {
+      coBody.insertAdjacentHTML("afterbegin", '<div class="bn-err">' + esc(err.message) + "</div>");
+      b.disabled = false; b.textContent = "Sync now";
+    }
+  });
 
   /* ---- Graph ------------------------------------------------------------ */
   const gbar = el("div", "bn-gbar");
@@ -673,6 +756,7 @@ export function mount(host, root) {
 
       if (tab === "graph") drawGraph(true);
       if (tab === "docs") loadDocs();
+      if (tab === "company") loadCompany();
       if (tab === "health") loadHealth();
     } catch {
       live.classList.remove("on");

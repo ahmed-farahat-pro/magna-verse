@@ -180,6 +180,35 @@ waste GPU and crowd real documents out of retrieval.
 One paragraph per day *is* embedded — one vector instead of four thousand, and
 it is the one that answers "what was I working on when this changed".
 
+## Company Knowledge
+
+One folder, one collection, kept in step.
+
+```
+~/MagnaVERSE/Company Knowledge/          BRAIN_COMPANY_DIR to move it
+```
+
+Anything in it is searchable from the desktop and is what the **Company
+Knowledge** switch in Chat actually means. Before this, that switch searched
+everything indexed — which is a different thing: a scratch note and a signed
+subcontract are not equally authoritative, and a switch that cannot tell them
+apart is not a switch.
+
+A folder rather than a tag, because the rule has to survive contact with
+people. Drop a file in and it is company knowledge; take it out and it is not.
+Nobody has to run anything.
+
+Two paths keep it current, covering different cases: the action tap catches
+files saved **through** the desktop within seconds, and a scan every 60s catches
+the ones dropped in from Finder, a share or a USB stick, which the desktop never
+sees happen. Both funnel into the same queue, and ingestion is idempotent on
+content hash — a scan over an unchanged corpus does no embedding at all.
+
+`GET /company` reports the folder, what is in it and what is actually indexed —
+including files it cannot read, named rather than counted. `POST /company/sync`
+walks it now. The **Company** tab in the Brain window shows the same thing with
+a Sync button.
+
 ## Indexing as you work
 
 An action that **wrote** a file queues that file. This is what makes the index

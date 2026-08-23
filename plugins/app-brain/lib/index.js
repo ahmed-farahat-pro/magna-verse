@@ -128,6 +128,14 @@ export async function apply(ctx) {
     parameters: {
       q: { type: "string", required: true, description: "The question, in the user's own words." },
       k: { type: "number", description: "How many passages to return. Default 8." },
+      collection: {
+        type: "string",
+        description:
+          "Which corpus to search. Omit for everything the desktop has indexed. " +
+          "Use \"company\" for the shared, authoritative documents — contracts, " +
+          "specifications, approved procedures — when the answer must be one the " +
+          "company stands behind rather than something found in a scratch file.",
+      },
       where: {
         type: "json",
         description:
@@ -165,7 +173,8 @@ export async function apply(ctx) {
     async execute(args) {
       try {
         const r = await svc.post("/query",
-          { q: args.q, k: args.k || 8, graph: false, where: args.where || null },
+          { q: args.q, k: args.k || 8, graph: false, where: args.where || null,
+            collection: args.collection || null },
           { timeoutMs: 60000 });
         return { ok: true, hits: r.hits, answerable: r.answerable || null, error: "" };
       } catch (e) {
@@ -247,6 +256,21 @@ export async function apply(ctx) {
         return r;
       }
 
+      case "company": {
+        /* The folder behind the Company Knowledge switch. `sync` walks it now
+           instead of waiting for the timer — idempotent, so it is safe to
+           press repeatedly, which people will. */
+        if (args.sync) {
+          const r = await svc.post("/company/sync", {}, { timeoutMs: 60000 });
+          os.observe({
+            appId: "brain", verb: "sync", target: r.folder,
+            summary: "queued " + (r.queued || 0) + " company document(s)",
+          });
+          return r;
+        }
+        return svc.get("/company");
+      }
+
       case "health":
         /* The one command that must never throw: it is what the UI calls to
            find out whether everything else will work, and a UI that cannot
@@ -296,7 +320,8 @@ export async function apply(ctx) {
     aliases: ["brain", "rag", "search", "memory", "knowledge", "graph", "index", "recall"],
     permissions: { grant: ["fs:read"], deny: ["net:egress"] },
     contributes: {
-      commands: ["ask", "ingest", "graph", "documents", "forget", "health", "collections"],
+      commands: ["ask", "ingest", "graph", "documents", "forget", "health", "collections",
+                 "company"],
       /* `health` is polled by every open Brain window and `graph` redraws with
          it. Journalling a poll fills the activity log with the fact that a
          window is open — this exact class of bug once filled 492 of 500

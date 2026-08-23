@@ -11032,10 +11032,17 @@ MOUNT.chat = function(body, w){
       k.setAttribute("aria-pressed", String(on));
       w.state.kb = on;
       if(!on){ toast("Company Knowledge off — this thread answers from the model alone."); return; }
-      kbCount(function(n, err){
-        toast(err ? "Company Knowledge on — the index is not reachable right now (" + err + ")"
-                  : "Company Knowledge on — " + n + (n === 1 ? " document" : " documents") +
-                    " searched when a question needs them.");
+      kbCount(function(n, dir, err){
+        if(err){ toast("Company Knowledge on — the index is not reachable right now (" + err + ")", 4000); return; }
+        if(!n){
+          /* An empty corpus with the switch on is the one state that would
+             otherwise look like a broken search. Say where to put the files. */
+          toast("Company Knowledge is empty. Put documents in " + (dir || "the folder") +
+                " — anything you drop there is indexed within a minute.", 7000);
+          return;
+        }
+        toast("Company Knowledge on — " + n + (n === 1 ? " document" : " documents") +
+              " in " + (dir || "the folder"), 4500);
       });
       return;
     }
@@ -11047,16 +11054,21 @@ MOUNT.chat = function(body, w){
   });
   /* The live count, straight from the brain. Cached per window so toggling
      twice is not two requests, and honest about being unreachable. */
+  /* The Company Knowledge folder, not "everything indexed".
+     Those are different corpora and conflating them was the original problem:
+     a scratch note and a signed subcontract are not equally authoritative, and
+     a switch that cannot tell them apart is not a switch. */
   function kbCount(cb){
-    if(w.state.kbN != null) return cb(w.state.kbN, null);
+    if(w.state.kbN != null) return cb(w.state.kbN, w.state.kbDir, null);
     fetch("/desktop/__os/invoke", {
       method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify({ appId:"brain", command:"health", args:{} }),
+      body: JSON.stringify({ appId:"brain", command:"company", args:{} }),
     }).then(function(r){ return r.json(); }).then(function(j){
-      var n = j && j.result && j.result.counts && j.result.counts.documents;
-      if(typeof n !== "number") throw new Error("no count");
-      w.state.kbN = n; cb(n, null);
-    }).catch(function(e){ cb(null, e.message || "unavailable"); });
+      var c = j && j.result;
+      if(!c || typeof c.indexed !== "number") throw new Error("no answer from the index");
+      w.state.kbN = c.indexed; w.state.kbDir = c.folder;
+      cb(c.indexed, c.folder, null);
+    }).catch(function(e){ cb(null, null, e.message || "unavailable"); });
   }
 
   function fire(text){
@@ -11122,7 +11134,10 @@ MOUNT.chat = function(body, w){
       var body = w.state.kb === false
         ? "Answer from your own knowledge only. Do not call brain_search or any "
           + "document retrieval tool for this message.\n\n" + text
-        : text;
+        : "When this question needs facts about the company's own contracts, "
+          + "specifications, procedures or correspondence, call brain_search with "
+          + "collection=\"company\" — that corpus is the documents the company "
+          + "stands behind, and it is the one to cite from.\n\n" + text;
 
       var payload = body;
       if(sent.length){

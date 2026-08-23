@@ -21,10 +21,28 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import db, embed, live, parse, retrieve, worker
+from . import company, db, embed, live, parse, retrieve, worker
 from .config import settings
 
 _worker_task: asyncio.Task | None = None
+_scan_task: asyncio.Task | None = None
+
+
+async def _company_scanner() -> None:
+    """
+    Walk the Company Knowledge folder on a timer.
+
+    A watcher would be tighter, but a poll is what survives the cases that
+    actually happen here — a network share, a synced folder, a file copied in
+    while the service was stopped. None of those emit an inotify event you can
+    rely on.
+    """
+    while True:
+        try:
+            company.scan()
+        except Exception as e:  # noqa: BLE001
+            print(f"[brain] company scan failed: {e}", flush=True)
+        await asyncio.sleep(max(10, settings.company_scan_seconds))
 
 
 @asynccontextmanager
@@ -32,13 +50,19 @@ async def lifespan(app: FastAPI):
     db.open_pool()
     db.migrate()
     _ensure_default_collection()
+    company.ensure_collection()
+    company.folder()          # created with its README on first start
     global _worker_task
     _worker_task = asyncio.create_task(worker.run_forever())
+    global _scan_task
+    _scan_task = asyncio.create_task(_company_scanner())
     try:
         yield
     finally:
         if _worker_task:
             _worker_task.cancel()
+        if _scan_task:
+            _scan_task.cancel()
         db.close_pool()
 
 
@@ -144,6 +168,24 @@ async def create_collection(body: CollectionIn):
          "d": settings.embed_dims, "g": body.extract_graph},
     )
     return {**row, "created": True}
+
+
+# ── company knowledge ───────────────────────────────────────────────────────
+@app.get("/company")
+async def company_status():
+    """The folder, what is in it, and what is actually indexed from it."""
+    return company.status()
+
+
+@app.post("/company/sync")
+async def company_sync():
+    """
+    Walk it now rather than waiting for the timer.
+
+    Idempotent — a document whose bytes have not changed is skipped without
+    embedding — so this is safe to press repeatedly, which people will.
+    """
+    return {**company.scan(), **company.status()}
 
 
 # ── ingest ──────────────────────────────────────────────────────────────────

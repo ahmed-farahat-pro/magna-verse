@@ -58,6 +58,17 @@ class Settings(BaseSettings):
     #: deliberately narrow rather than "everything we can parse".
     auto_ingest: bool = Field(default=True, alias="BRAIN_AUTO_INGEST")
 
+    #: Where Company Knowledge lives. A real folder a person can open, because
+    #: the people who maintain this corpus will drag files into it and will not
+    #: run a command.
+    company_dir: str = Field(default="~/MagnaVERSE/Company Knowledge",
+                             alias="BRAIN_COMPANY_DIR")
+    #: How often to walk it. The action tap catches files saved through the
+    #: desktop; this catches the ones dropped in from Finder, which the desktop
+    #: never sees. Idempotent, so a scan over an unchanged corpus costs one
+    #: stat() per file.
+    company_scan_seconds: int = Field(default=60, alias="BRAIN_COMPANY_SCAN_SECONDS")
+
     #: The graph as a THIRD retrieval half, not just a picture.
     #:
     #: Seeded from what dense and sparse already agree on, then pulling in
