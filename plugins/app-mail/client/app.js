@@ -432,14 +432,46 @@ export function mount(host, root) {
   let aiRunning = false;
   let aiStreamEl = null;
   let aiStreamText = "";
+  let aiSpeaking = false;
+  let aiAutoSpeak = false;
+  let aiCurrentUtterance = null;
   const rpc = (m, p) => window.MVDsh.rpc(m, p || {});
 
+  const synth = window.speechSynthesis || null;
+  function aiSpeak(text) {
+    if (!synth || !text || !text.trim()) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1; u.pitch = 1; u.volume = 1;
+    const voices = synth.getVoices();
+    const preferred = voices.find((v) => v.lang.startsWith("en") && v.localService);
+    if (preferred) u.voice = preferred;
+    else { const en = voices.find((v) => v.lang.startsWith("en")); if (en) u.voice = en; }
+    u.onstart = () => { aiSpeaking = true; };
+    u.onend = () => { aiSpeaking = false; aiCurrentUtterance = null; updateSpeakingUI(); };
+    u.onerror = () => { aiSpeaking = false; aiCurrentUtterance = null; updateSpeakingUI(); };
+    aiCurrentUtterance = u;
+    synth.speak(u);
+  }
+  function aiStopSpeaking() { if (synth) synth.cancel(); aiSpeaking = false; aiCurrentUtterance = null; updateSpeakingUI(); }
+  function updateSpeakingUI() { document.querySelectorAll(".ml-ai-speak.speaking").forEach((b) => b.classList.remove("speaking")); }
   function aiScroll() { aiMsgs.scrollTop = aiMsgs.scrollHeight; }
 
   function aiAddMsg(role, text) {
     const n = document.createElement("div");
     n.className = "ml-ai-msg " + role;
     n.textContent = text;
+    if (role === "ai") {
+      const speakBtn = document.createElement("button");
+      speakBtn.className = "ml-ai-speak";
+      speakBtn.innerHTML = "\u{1f50a}";
+      speakBtn.title = "Listen to this message";
+      speakBtn.addEventListener("click", () => {
+        if (aiSpeaking && aiCurrentUtterance) aiStopSpeaking();
+        else { aiSpeak(text); speakBtn.classList.add("speaking"); }
+      });
+      n.appendChild(speakBtn);
+    }
     aiMsgs.appendChild(n);
     aiScroll();
     return n;
@@ -448,7 +480,12 @@ export function mount(host, root) {
   function aiAddToolMsg(text) {
     const n = document.createElement("div");
     n.className = "ml-ai-msg tool";
-    n.textContent = "\u2699 " + text;
+    const icon = document.createElement("span");
+    icon.className = "ml-ai-tool-icon";
+    icon.textContent = "\u2699";
+    const txt = document.createElement("span");
+    txt.textContent = text;
+    n.append(icon, txt);
     aiMsgs.appendChild(n);
     aiScroll();
   }
@@ -482,28 +519,30 @@ export function mount(host, root) {
         "You can search the mailbox, read messages, and list recent mail. " +
         "Available tools: mail_search (search mailbox), mail_read (read a message), " +
         "mail_list (list recent messages). " +
-        "You cannot send emails directly — drafts are prepared for human review. " +
-        "When asked to summarize or analyze emails, use the tools to fetch them first.";
+        "You cannot send emails directly \u2014 drafts are prepared for human review. " +
+        "When asked to summarize or analyze emails, use the tools to fetch them first. " +
+        "Be concise and helpful.";
 
       aiStreamEl = aiAddMsg("ai", "");
       aiStreamText = "";
 
-      const off = MVDsh.on((kind, payload) => {
-        if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
-        const ev = payload;
-        if (ev.type === "text/delta") {
-          aiStreamText += ev.data || "";
-          aiStreamEl.textContent = aiStreamText;
-          aiScroll();
-        } else if (ev.type === "tool/call") {
-          const name = ev.data && ev.data.name ? ev.data.name : "tool";
-          const args = ev.data && ev.data.arguments ? ev.data.arguments : {};
-          aiAddToolMsg("Calling " + name + "(" + JSON.stringify(args).slice(0, 120) + ")");
-        } else if (ev.type === "tool/result") {
-          const ok = ev.data && !ev.data.error;
-          aiAddToolMsg("Tool result: " + (ok ? "done" : (ev.data && ev.data.error) || "error"));
-          if (ev.data && ev.data.name && ev.data.arguments) {
-            routeMailToolCall(ev.data.name, ev.data.arguments).catch(() => {});
+      const off = MVDsh.on((kind, p) => {
+        if (kind !== "session/event" || !p || p.sessionId !== aiSessionId) return;
+        const ev = p.event;
+        if (!ev) return;
+
+        if (ev.type === "assistant/chunk") {
+          const c = (ev.data || {}).chunk || {};
+          if (c.type === "text-delta" && c.text) {
+            aiStreamText += c.text;
+            aiStreamEl.firstChild.textContent = aiStreamText;
+            aiScroll();
+          }
+        } else if (ev.type === "turn/end") {
+          const reason = (ev.data || {}).reason || {};
+          if (reason.kind === "error") {
+            aiStreamText += "\n\nError: " + ((reason.error && reason.error.message) || "turn failed");
+            aiStreamEl.firstChild.textContent = aiStreamText;
           }
         }
       });
@@ -511,17 +550,23 @@ export function mount(host, root) {
       await rpc("session.prompt", {
         sessionId: aiSessionId, mode: "queue",
         content: [{ type: "text", text: systemPrompt + "\n\nUser: " + text }],
-        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
 
       await new Promise((resolve) => {
-        const check = MVDsh.on((kind, payload) => {
-          if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
-          if (payload.type === "turn/end" || payload.type === "error") { check(); resolve(); }
+        const check = MVDsh.on((kind, p) => {
+          if (kind !== "session/event" || !p || p.sessionId !== aiSessionId) return;
+          const ev = p.event;
+          if (ev && (ev.type === "turn/end" || (ev.data || {}).reason)) { check(); resolve(); }
         });
         setTimeout(() => { check(); resolve(); }, 60000);
       });
       off();
+
+      if (aiAutoSpeak && aiStreamText.trim()) {
+        aiSpeak(aiStreamText);
+        const speakBtn = aiStreamEl.querySelector(".ml-ai-speak");
+        if (speakBtn) speakBtn.classList.add("speaking");
+      }
     } catch (e) {
       aiAddMsg("ai", "Error: " + e.message);
     } finally {
@@ -549,10 +594,15 @@ export function mount(host, root) {
     aiPanel.hidden = !aiPanel.hidden;
     if (!aiPanel.hidden) aiIn.focus();
   });
-  aiClose.addEventListener("click", () => { aiPanel.hidden = true; });
+  aiClose.addEventListener("click", () => { aiPanel.hidden = true; aiStopSpeaking(); });
   aiSendBtn.addEventListener("click", doAiSend);
   aiIn.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); doAiSend(); }
+  });
+  aiVoiceToggle.addEventListener("click", () => {
+    aiAutoSpeak = !aiAutoSpeak;
+    aiVoiceToggle.classList.toggle("active", aiAutoSpeak);
+    aiVoiceToggle.title = aiAutoSpeak ? "Auto-speak: ON" : "Auto-speak: OFF";
   });
 }
 

@@ -163,44 +163,81 @@ export function mount(host, root, win) {
   border:1px solid var(--glass-line-2, rgba(255,255,255,.14));box-shadow:0 18px 44px rgba(0,0,0,.42)}
 [data-mv-app="docs"] .dc-toast.on{display:flex}
 
-[data-mv-app="docs"] .dc-ai-fab{position:absolute;bottom:12px;right:12px;z-index:30;width:38px;height:38px;
-  border-radius:50%;border:1px solid var(--glass-line-2, rgba(255,255,255,.14));
-  background:var(--accent, #3b82f6);color:#fff;font-size:17px;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-[data-mv-app="docs"] .dc-ai-fab:hover{filter:brightness(1.15)}
-[data-mv-app="docs"] .dc-ai-panel{position:absolute;bottom:0;right:0;z-index:35;width:380px;max-height:100%;
-  background:var(--surface-2, #21242b);border-left:1px solid var(--glass-line, rgba(255,255,255,.11));
-  display:flex;flex-direction:column;overflow:hidden}
+[data-mv-app="docs"] .dc-ai-fab{position:absolute;bottom:12px;right:12px;z-index:30;width:40px;height:40px;
+  border-radius:50%;border:1px solid rgba(59,130,246,.35);
+  background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff;font-size:17px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(59,130,246,.4);
+  transition:all .2s ease}
+[data-mv-app="docs"] .dc-ai-fab:hover{filter:brightness(1.15);box-shadow:0 6px 28px rgba(59,130,246,.55);
+  transform:scale(1.06)}
+[data-mv-app="docs"] .dc-ai-panel{position:absolute;bottom:0;right:0;z-index:35;width:400px;max-height:100%;
+  background:linear-gradient(180deg,rgba(22,25,35,.97),rgba(18,20,30,.99));
+  border-left:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(20px);display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:-8px 0 40px rgba(0,0,0,.4);animation:dcSlideIn .25s ease-out}
+@keyframes dcSlideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
 [data-mv-app="docs"] .dc-ai-panel[hidden]{display:none}
-[data-mv-app="docs"] .dc-ai-head{display:flex;align-items:center;gap:8px;padding:10px 14px;
-  border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));flex:none}
-[data-mv-app="docs"] .dc-ai-head .dc-ai-title{flex:1;font-size:13px;font-weight:600;color:var(--tx, #fff)}
+[data-mv-app="docs"] .dc-ai-head{display:flex;align-items:center;gap:8px;padding:12px 14px;
+  border-bottom:1px solid rgba(255,255,255,.07);flex:none;
+  background:linear-gradient(90deg,rgba(59,130,246,.08),transparent)}
+[data-mv-app="docs"] .dc-ai-head .dc-ai-title{flex:1;font-size:13.5px;font-weight:600;color:var(--tx, #fff);
+  display:flex;align-items:center;gap:7px}
+[data-mv-app="docs"] .dc-ai-head .dc-ai-title::before{content:"";width:8px;height:8px;border-radius:50%;
+  background:linear-gradient(135deg,#3b82f6,#6366f1);box-shadow:0 0 8px rgba(59,130,246,.5);flex:none}
+[data-mv-app="docs"] .dc-ai-head .dc-ai-controls{display:flex;gap:2px}
 [data-mv-app="docs"] .dc-ai-head button{background:transparent;border:0;color:var(--tx-3, #9aa1ad);
-  cursor:pointer;font-size:15px;padding:2px 6px;border-radius:6px}
-[data-mv-app="docs"] .dc-ai-head button:hover{color:var(--tx, #fff);background:var(--glass-3, rgba(255,255,255,.09))}
-[data-mv-app="docs"] .dc-ai-msgs{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
-[data-mv-app="docs"] .dc-ai-msg{padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.55;
-  max-width:92%;word-wrap:break-word}
-[data-mv-app="docs"] .dc-ai-msg.user{background:var(--accent, #3b82f6);color:#fff;align-self:flex-end;
-  border-bottom-right-radius:3px}
-[data-mv-app="docs"] .dc-ai-msg.ai{background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx-2, #c6cad2);
-  align-self:flex-start;border-bottom-left-radius:3px}
+  cursor:pointer;font-size:14px;padding:4px 6px;border-radius:6px;transition:all .15s ease}
+[data-mv-app="docs"] .dc-ai-head button:hover{color:var(--tx, #fff);background:rgba(255,255,255,.08)}
+[data-mv-app="docs"] .dc-ai-head button.active{color:#3b82f6;background:rgba(59,130,246,.12)}
+[data-mv-app="docs"] .dc-ai-model{font-size:10px;color:var(--tx-4, #6d7480);padding:2px 7px;
+  border-radius:4px;background:rgba(255,255,255,.05);margin-left:auto;font-weight:500}
+[data-mv-app="docs"] .dc-ai-msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.1) transparent}
+[data-mv-app="docs"] .dc-ai-msg{padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.6;
+  max-width:92%;word-wrap:break-word;position:relative;
+  animation:dcMsgIn .2s ease-out}
+@keyframes dcMsgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+[data-mv-app="docs"] .dc-ai-msg.user{background:linear-gradient(135deg,#3b82f6,#4f6ef7);color:#fff;
+  align-self:flex-end;border-bottom-right-radius:3px;box-shadow:0 2px 12px rgba(59,130,246,.25)}
+[data-mv-app="docs"] .dc-ai-msg.ai{background:rgba(255,255,255,.05);color:var(--tx-2, #c6cad2);
+  align-self:flex-start;border-bottom-left-radius:3px;border:1px solid rgba(255,255,255,.06)}
 [data-mv-app="docs"] .dc-ai-msg.ai code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:12px;background:var(--glass-1, rgba(255,255,255,.04));padding:1px 4px;border-radius:3px}
-[data-mv-app="docs"] .dc-ai-msg.tool{background:var(--glass-1, rgba(255,255,255,.03));color:var(--tx-4, #6d7480);
-  align-self:flex-start;font-size:11.5px;border:1px dashed var(--glass-line, rgba(255,255,255,.11));
-  padding:6px 10px}
-[data-mv-app="docs"] .dc-ai-input{display:flex;gap:6px;padding:10px 14px;
-  border-top:1px solid var(--glass-line, rgba(255,255,255,.11));flex:none}
-[data-mv-app="docs"] .dc-ai-input input{flex:1;font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;
-  background:var(--glass-1, rgba(255,255,255,.04));color:var(--tx, #fff);
-  border:1px solid var(--glass-line-2, rgba(255,255,255,.14))}
-[data-mv-app="docs"] .dc-ai-input input:focus{outline:0;border-color:var(--accent, #3b82f6)}
-[data-mv-app="docs"] .dc-ai-input button{min-height:34px;padding:0 12px;font-size:12.5px;border-radius:9px;
-  border:1px solid var(--glass-line-2, rgba(255,255,255,.14));
-  background:var(--accent, #3b82f6);color:#fff;cursor:pointer;border-color:transparent}
-[data-mv-app="docs"] .dc-ai-input button:disabled{opacity:.5;cursor:default}
-[data-mv-app="docs"] .dc-ai-thinking{color:var(--tx-4, #6d7480);font-size:12px;padding:4px 14px;font-style:italic}
+  font-size:12px;background:rgba(59,130,246,.1);color:#93c5fd;padding:1px 5px;border-radius:4px}
+[data-mv-app="docs"] .dc-ai-msg.ai .dc-ai-speak{position:absolute;top:6px;right:6px;background:transparent;
+  border:0;color:var(--tx-4, #6d7480);cursor:pointer;font-size:11px;padding:2px 5px;border-radius:4px;
+  opacity:0;transition:opacity .15s ease}
+[data-mv-app="docs"] .dc-ai-msg.ai:hover .dc-ai-speak{opacity:1}
+[data-mv-app="docs"] .dc-ai-msg.ai .dc-ai-speak:hover{color:var(--accent, #3b82f6);background:rgba(59,130,246,.1)}
+[data-mv-app="docs"] .dc-ai-msg.ai .dc-ai-speak.speaking{opacity:1;color:var(--accent, #3b82f6);
+  animation:dcPulse 1.2s ease-in-out infinite}
+@keyframes dcPulse{0%,100%{opacity:.6}50%{opacity:1}}
+[data-mv-app="docs"] .dc-ai-msg.tool{background:rgba(99,102,241,.06);color:var(--tx-4, #6d7480);
+  align-self:flex-start;font-size:11.5px;border:1px solid rgba(99,102,241,.15);
+  border-left:3px solid rgba(99,102,241,.4);padding:8px 12px;border-radius:8px;
+  display:flex;align-items:center;gap:6px}
+[data-mv-app="docs"] .dc-ai-msg.tool .dc-tool-icon{color:#6366f1;font-size:12px}
+[data-mv-app="docs"] .dc-ai-input{display:flex;gap:8px;padding:12px 14px;
+  border-top:1px solid rgba(255,255,255,.07);flex:none;
+  background:rgba(0,0,0,.15)}
+[data-mv-app="docs"] .dc-ai-input input{flex:1;font:inherit;font-size:13px;padding:10px 14px;border-radius:10px;
+  background:rgba(255,255,255,.04);color:var(--tx, #fff);
+  border:1px solid rgba(255,255,255,.1);transition:all .2s ease}
+[data-mv-app="docs"] .dc-ai-input input:focus{outline:0;border-color:rgba(59,130,246,.5);
+  box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+[data-mv-app="docs"] .dc-ai-input button{min-height:36px;padding:0 14px;font-size:12.5px;font-weight:600;
+  border-radius:10px;border:none;
+  background:linear-gradient(135deg,#3b82f6,#4f6ef7);color:#fff;cursor:pointer;
+  box-shadow:0 2px 10px rgba(59,130,246,.3);transition:all .2s ease}
+[data-mv-app="docs"] .dc-ai-input button:hover{filter:brightness(1.1);box-shadow:0 4px 14px rgba(59,130,246,.45)}
+[data-mv-app="docs"] .dc-ai-input button:disabled{opacity:.4;cursor:default;filter:none;box-shadow:none}
+[data-mv-app="docs"] .dc-ai-thinking{color:var(--tx-4, #6d7480);font-size:12px;padding:6px 14px;
+  display:flex;align-items:center;gap:7px}
+[data-mv-app="docs"] .dc-ai-thinking .dc-ai-dots{display:flex;gap:3px}
+[data-mv-app="docs"] .dc-ai-thinking .dc-ai-dots span{width:5px;height:5px;border-radius:50%;
+  background:var(--accent, #3b82f6);animation:dcDot 1.2s ease-in-out infinite}
+[data-mv-app="docs"] .dc-ai-thinking .dc-ai-dots span:nth-child(2){animation-delay:.15s}
+[data-mv-app="docs"] .dc-ai-thinking .dc-ai-dots span:nth-child(3){animation-delay:.3s}
+@keyframes dcDot{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
   `;
   root.appendChild(style);
 
@@ -288,12 +325,24 @@ export function mount(host, root, win) {
   const aiTitle = document.createElement("span");
   aiTitle.className = "dc-ai-title";
   aiTitle.textContent = "AI Assistant";
+  const aiControls = div("dc-ai-controls");
+  const aiVoiceToggle = mk("\u{1f50a}", "", "Toggle auto-speak (voice)");
+  aiVoiceToggle.className = "dc-ai-voice-toggle";
+  aiVoiceToggle.dataset.active = "false";
+  const aiModelBadge = document.createElement("span");
+  aiModelBadge.className = "dc-ai-model";
+  aiModelBadge.textContent = MVDsh.model.model || "AI";
   const aiClose = mk("\u00d7", "", "Close AI panel");
-  aiHead.append(aiTitle, aiClose);
+  aiControls.append(aiVoiceToggle);
+  aiHead.append(aiTitle, aiControls, aiModelBadge, aiClose);
 
   const aiMsgs = div("dc-ai-msgs");
   const aiThinking = div("dc-ai-thinking");
-  aiThinking.textContent = "";
+  const aiThinkingDots = div("dc-ai-dots");
+  aiThinkingDots.innerHTML = "<span></span><span></span><span></span>";
+  const aiThinkingText = document.createElement("span");
+  aiThinkingText.textContent = "Thinking\u2026";
+  aiThinking.append(aiThinkingDots, aiThinkingText);
   const aiInput = div("dc-ai-input");
   const aiIn = document.createElement("input");
   aiIn.type = "text";
@@ -971,22 +1020,62 @@ export function mount(host, root, win) {
   let aiRunning = false;
   let aiStreamEl = null;
   let aiStreamText = "";
+  let aiSpeaking = false;
+  let aiAutoSpeak = false;
+  let aiCurrentUtterance = null;
   const rpc = (method, payload) => window.MVDsh.rpc(method, payload || {});
 
+  /* ---- Voice (TTS) ---------------------------------------------------- */
+  const synth = window.speechSynthesis || null;
+
+  function aiSpeak(text) {
+    if (!synth || !text || !text.trim()) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1; u.pitch = 1; u.volume = 1;
+    const voices = synth.getVoices();
+    const preferred = voices.find((v) => v.lang.startsWith("en") && v.localService);
+    if (preferred) u.voice = preferred;
+    else { const en = voices.find((v) => v.lang.startsWith("en")); if (en) u.voice = en; }
+    u.onstart = () => { aiSpeaking = true; };
+    u.onend = () => { aiSpeaking = false; aiCurrentUtterance = null; updateSpeakingUI(); };
+    u.onerror = () => { aiSpeaking = false; aiCurrentUtterance = null; updateSpeakingUI(); };
+    aiCurrentUtterance = u;
+    synth.speak(u);
+  }
+
+  function aiStopSpeaking() { if (synth) synth.cancel(); aiSpeaking = false; aiCurrentUtterance = null; updateSpeakingUI(); }
+  function updateSpeakingUI() { document.querySelectorAll(".dc-ai-speak.speaking").forEach((b) => b.classList.remove("speaking")); }
   function aiScroll() { aiMsgs.scrollTop = aiMsgs.scrollHeight; }
 
   function aiAddMsg(role, text) {
-    const el = div("dc-ai-msg " + role);
-    el.textContent = text;
-    aiMsgs.appendChild(el);
+    const msg = div("dc-ai-msg " + role);
+    msg.textContent = text;
+    if (role === "ai") {
+      const speakBtn = document.createElement("button");
+      speakBtn.className = "dc-ai-speak";
+      speakBtn.innerHTML = "\u{1f50a}";
+      speakBtn.title = "Listen to this message";
+      speakBtn.addEventListener("click", () => {
+        if (aiSpeaking && aiCurrentUtterance) { aiStopSpeaking(); }
+        else { aiSpeak(text); speakBtn.classList.add("speaking"); }
+      });
+      msg.appendChild(speakBtn);
+    }
+    aiMsgs.appendChild(msg);
     aiScroll();
-    return el;
+    return msg;
   }
 
   function aiAddToolMsg(text) {
-    const el = div("dc-ai-msg tool");
-    el.textContent = "\u2699 " + text;
-    aiMsgs.appendChild(el);
+    const msg = div("dc-ai-msg tool");
+    const icon = document.createElement("span");
+    icon.className = "dc-tool-icon";
+    icon.textContent = "\u2699";
+    const txt = document.createElement("span");
+    txt.textContent = text;
+    msg.append(icon, txt);
+    aiMsgs.appendChild(msg);
     aiScroll();
   }
 
@@ -1010,12 +1099,11 @@ export function mount(host, root, win) {
     aiAddMsg("user", text);
     aiRunning = true;
     aiSendBtn.disabled = true;
-    aiThinking.textContent = "Thinking\u2026";
+    aiThinkingText.textContent = "Thinking\u2026";
 
     try {
       await aiEnsureSession();
 
-      /* Build context from the current document */
       let context = "";
       if (current) {
         context = "\n\n[Current document: \"" + (title.value || "Untitled") + "\" (id: " + current + ")]\n" +
@@ -1029,94 +1117,80 @@ export function mount(host, root, win) {
         "When the user asks you to write or create something, use the appropriate tool. " +
         "Available tools: docs_create (create new doc), docs_read (read a doc), " +
         "docs_append (append to a doc), docs_list (list docs), docs_search (search docs). " +
-        "After using a tool, tell the user what you did." + context;
+        "After using a tool, tell the user what you did. Be concise and helpful." + context;
 
-      /* Start streaming */
       aiStreamEl = aiAddMsg("ai", "");
       aiStreamText = "";
 
-      const off = MVDsh.on((kind, payload) => {
-        if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
-        const ev = payload;
-        if (ev.type === "text/delta") {
-          aiStreamText += ev.data || "";
-          aiStreamEl.textContent = aiStreamText;
-          aiScroll();
-        } else if (ev.type === "tool/call") {
-          const name = ev.data && ev.data.name ? ev.data.name : "tool";
-          const args = ev.data && ev.data.arguments ? ev.data.arguments : {};
-          aiAddToolMsg("Calling " + name + "(" + JSON.stringify(args).slice(0, 120) + ")");
-        } else if (ev.type === "tool/result") {
-          const ok = ev.data && !ev.data.error;
-          aiAddToolMsg("Tool result: " + (ok ? "done" : (ev.data && ev.data.error) || "error"));
-          /* Route the tool call through the command bus */
-          if (ev.data && ev.data.name && ev.data.arguments) {
-            routeToolCall(ev.data.name, ev.data.arguments).catch(() => {});
+      const off = MVDsh.on((kind, p) => {
+        if (kind !== "session/event" || !p || p.sessionId !== aiSessionId) return;
+        const ev = p.event;
+        if (!ev) return;
+
+        if (ev.type === "assistant/chunk") {
+          const c = (ev.data || {}).chunk || {};
+          if (c.type === "text-delta" && c.text) {
+            aiStreamText += c.text;
+            aiStreamEl.firstChild.textContent = aiStreamText;
+            aiScroll();
           }
-        } else if (ev.type === "error") {
-          aiStreamText += "\n\nError: " + (ev.data || "unknown");
-          aiStreamEl.textContent = aiStreamText;
+        } else if (ev.type === "turn/end") {
+          const reason = (ev.data || {}).reason || {};
+          if (reason.kind === "error") {
+            aiStreamText += "\n\nError: " + ((reason.error && reason.error.message) || "turn failed");
+            aiStreamEl.firstChild.textContent = aiStreamText;
+          }
         }
       });
 
       await rpc("session.prompt", {
         sessionId: aiSessionId,
         mode: "queue",
-        content: [
-          { type: "text", text: systemPrompt + "\n\nUser: " + text },
-        ],
-        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        content: [{ type: "text", text: systemPrompt + "\n\nUser: " + text }],
       });
 
-      /* Wait for completion */
       await new Promise((resolve) => {
-        const check = MVDsh.on((kind, payload) => {
-          if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
-          if (payload.type === "turn/end" || payload.type === "error") {
-            check();
-            resolve();
-          }
+        const check = MVDsh.on((kind, p) => {
+          if (kind !== "session/event" || !p || p.sessionId !== aiSessionId) return;
+          const ev = p.event;
+          if (ev && (ev.type === "turn/end" || (ev.data || {}).reason)) { check(); resolve(); }
         });
-        /* Timeout safety */
         setTimeout(() => { check(); resolve(); }, 60000);
       });
 
       off();
+
+      if (aiAutoSpeak && aiStreamText.trim()) {
+        aiSpeak(aiStreamText);
+        const speakBtn = aiStreamEl.querySelector(".dc-ai-speak");
+        if (speakBtn) speakBtn.classList.add("speaking");
+      }
     } catch (e) {
       aiAddMsg("ai", "Error: " + e.message);
     } finally {
       aiRunning = false;
       aiSendBtn.disabled = false;
-      aiThinking.textContent = "";
+      aiThinkingText.textContent = "";
       aiStreamEl = null;
       aiStreamText = "";
     }
   }
 
-  /** Route a tool call from the agent through the command bus */
   async function routeToolCall(name, args) {
     if (name === "docs_create") {
       const r = await host.invoke("create", { title: args.title, body: args.body || "" });
       await refreshList();
       return r;
     }
-    if (name === "docs_read") {
-      return host.invoke("read", { id: args.id });
-    }
+    if (name === "docs_read") { return host.invoke("read", { id: args.id }); }
     if (name === "docs_append") {
       const r = await host.invoke("append", { id: args.id, text: args.text || "" });
       if (current === args.id) await sync();
       return r;
     }
-    if (name === "docs_list") {
-      return host.invoke("list");
-    }
-    if (name === "docs_search") {
-      return host.invoke("search", { q: args.q });
-    }
-    if (name === "os_invoke") {
-      return host.invoke(args.command, args.args || {});
-    }
+    if (name === "docs_list") { return host.invoke("list"); }
+    if (name === "docs_search") { return host.invoke("search", { q: args.q }); }
+    if (name === "os_invoke") { return host.invoke(args.command, args.args || {}); }
     return null;
   }
 
@@ -1125,10 +1199,16 @@ export function mount(host, root, win) {
     aiPanel.hidden = !aiPanel.hidden;
     if (!aiPanel.hidden) aiIn.focus();
   });
-  aiClose.addEventListener("click", () => { aiPanel.hidden = true; });
+  aiClose.addEventListener("click", () => { aiPanel.hidden = true; aiStopSpeaking(); });
   aiSendBtn.addEventListener("click", aiSend);
   aiIn.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); aiSend(); }
+  });
+  aiVoiceToggle.addEventListener("click", () => {
+    aiAutoSpeak = !aiAutoSpeak;
+    aiVoiceToggle.dataset.active = String(aiAutoSpeak);
+    aiVoiceToggle.classList.toggle("active", aiAutoSpeak);
+    aiVoiceToggle.title = aiAutoSpeak ? "Auto-speak ON \u2014 click to disable" : "Auto-speak OFF \u2014 click to enable";
   });
 
   /* Returned to the OS and called when the window closes. The interval above
