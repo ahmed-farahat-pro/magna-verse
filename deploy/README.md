@@ -119,3 +119,45 @@ bash harness/scripts/check-deploy.sh https://your-app.vercel.app
 curl -s https://<brain-host>/health | python3 -m json.tool
 curl -s https://<dsh-host>/desktop/ -o /dev/null -w '%{http_code}\n'
 ```
+
+## "Signup works, sign-in doesn't"
+
+The single most likely cause, and it is not the password.
+
+Supabase is two halves that fail independently. GoTrue owns the `auth` schema
+and handles signup and the password check; it will keep saying yes long after
+everything else is broken, because it never touches a table this project owns.
+Everything the desktop needs *after* the password — your profile, your
+workspaces — lives in the `app` schema and is read through PostgREST.
+
+PostgREST serves only the schemas listed under **Exposed schemas**, and the
+default list is `public, graphql_public, storage`. `app` is not on it. So on a
+fresh project:
+
+- signup succeeds — GoTrue writes `auth.users`, the trigger fires, the rows are
+  really there;
+- the password check succeeds;
+- every read after it is refused, the workspace list comes back empty, and the
+  desktop has no workspace to open.
+
+It presents as "sign-in is broken". A WebSocket `403` on `/api/events.mux` in
+the logs is the same fact reported a second time — the socket closes before
+accept when there is no session, and that is what a 403 there means.
+
+Ask the deployment which one it is — no account needed:
+
+```
+curl -s https://<your-app>/healthz/database
+```
+
+| `problem` | fix |
+|---|---|
+| *(absent, `ok: true`)* | schema is fine; the failure is elsewhere |
+| `schema-not-exposed` | Supabase → Project Settings → API → **Exposed schemas** → add `app` and `rag` → Save. Takes effect immediately; no redeploy. |
+| `not-migrated` | Run `backend/supabase/migrations/*.sql` in the SQL editor, in filename order. |
+| `unreachable` | `SUPABASE_URL` is wrong, or egress is blocked. |
+
+A second cause worth ruling out: **Confirm email**. If it is on
+(Authentication → Providers → Email) a new account cannot sign in until the
+link is clicked. The login route now says so explicitly rather than reporting a
+bad password, and the real GoTrue reason is printed to the logs either way.
