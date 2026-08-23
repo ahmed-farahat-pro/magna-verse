@@ -85,6 +85,18 @@ async def require_caller(
 ) -> Caller:
     if caller is None:
         raise HTTPException(401, "not signed in")
+    # A guest is present but holds nothing to read WITH. 403 rather than 401 on
+    # purpose: 401 means "sign in and try again", which the desktop acts on by
+    # showing the login form — and a guest who deliberately chose not to sign in
+    # would be bounced back to it on every save, forever. 403 says the mode is
+    # the answer, not the credential.
+    if caller.guest:
+        raise HTTPException(
+            403,
+            "Guest mode: this deployment is open without an account, but workspace "
+            "data (documents, folders, tasks) needs one. Sign out of guest mode and "
+            "sign in to use it.",
+        )
     return caller
 
 
@@ -122,7 +134,14 @@ async def session_or_bearer(
     if st.identity is not None:
         s = st.identity.get(mv_session)
         if s is not None:
-            return await st.identity.caller_of(s)
+            caller = await st.identity.caller_of(s)
+            # Same refusal as require_caller, and it has to be repeated because
+            # this is a second, independent path to a Caller. A guest reaching
+            # here would be minting a scope token naming a workspace it is not
+            # in — the knowledge service would then trust it.
+            if caller.guest:
+                raise HTTPException(403, "Guest mode: sign in to use workspace data.")
+            return caller
     relayed = forwarded_caller(request.client.host if request.client else None, request.headers)
     if relayed is not None:
         return relayed

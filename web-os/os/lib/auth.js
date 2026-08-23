@@ -79,12 +79,24 @@ export function createAuth(opts = {}) {
     const peer = req.socket ? req.socket.remoteAddress : null;
     if (!peer || !LOOPBACK.has(peer)) return null;
     const jwt = req.headers["x-magna-jwt"];
+    /* A guest: present, loopback-asserted, and holding nothing.
+       Returned WITHOUT a jwt on purpose. The command bus and the app registry
+       only need to know someone is there, so they open; anything that reads a
+       tenant's rows goes through data.js, which refuses a caller with no `jwt`
+       one line into every call. So this widens who may talk to the harness and
+       not what they may read — and it cannot be forged from off-box, because
+       the loopback check above still governs. */
+    if (String(req.headers["x-magna-guest"] || "") === "1"
+        && (!jwt || String(jwt).split(".").length !== 3)) {
+      return { userId: null, email: null, workspaceId: null, jwt: null, guest: true };
+    }
     if (!jwt || String(jwt).split(".").length !== 3) return null;
     return {
       userId: req.headers["x-magna-user"] || null,
       email: req.headers["x-magna-email"] || null,
       workspaceId: req.headers["x-magna-workspace"] || null,
       jwt: String(jwt),
+      guest: false,
     };
   }
 

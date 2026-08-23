@@ -42,6 +42,8 @@ class Session:
     workspaces: list[dict[str, Any]]
     workspace_id: str | None
     expires_at: float
+    #: A session with no account behind it. See Identity.start_guest.
+    guest: bool = False
     #: One in-flight refresh per session. Refresh-token rotation is on
     #: (``refresh_token_reuse_interval = 10``), so two parallel callers that
     #: each refresh would race: the second presents a token the first already
@@ -214,6 +216,42 @@ class Identity:
             "workspaces": ws,
         }
 
+    async def start_guest(self) -> tuple[str, dict[str, Any]]:
+        """A session with no account behind it.
+
+        This is the door the sign-in screen once had, removed because it was
+        theatre: two buttons calling one function and a "guest" link that let
+        anyone straight in *to the same desktop a signed-in person got*. What
+        makes it defensible now is that it is a MODE rather than a bypass —
+        `guest=True` travels with the session, `Caller.guest` travels with every
+        request derived from it, and `require_caller` refuses it once, in one
+        place, with a sentence naming the reason.
+
+        So a guest gets the desktop, the local apps and the agent, and gets a
+        403 the moment anything reaches for workspace data. It cannot read
+        another tenant's rows because it holds no token to read them WITH — not
+        because twenty routes each remembered to check.
+        """
+        sid = str(uuid.uuid4())
+        self._sessions[sid] = Session(
+            user_id=None,
+            email=None,
+            name="Guest",
+            access_token="",
+            refresh_token=None,
+            access_expires_at=0.0,
+            workspaces=[],
+            workspace_id=None,
+            expires_at=time.time() + self.ttl,
+            guest=True,
+        )
+        return sid, {
+            "ok": True,
+            "guest": True,
+            "user": {"id": None, "email": None, "name": "Guest"},
+            "workspaces": [],
+        }
+
     def get(self, sid: str | None) -> Session | None:
         if not sid:
             return None
@@ -269,7 +307,8 @@ class Identity:
         """
         await self.ensure_fresh(s)
         return Caller(
-            user_id=s.user_id, email=s.email, workspace_id=s.workspace_id, jwt=s.access_token
+            user_id=s.user_id, email=s.email, workspace_id=s.workspace_id,
+            jwt=s.access_token, guest=s.guest,
         )
 
     # ---- credentials -----------------------------------------------------

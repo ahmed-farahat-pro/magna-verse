@@ -69,11 +69,19 @@ async def me(st: StateDep, mv_session: Annotated[str | None, Cookie(alias=COOKIE
         return _unconfigured("me")
     s = st.identity.get(mv_session)
     if s is None:
-        return JSONResponse({"error": "not signed in"}, status_code=401)
+        # `guestAllowed` rides along on the 401 because this is the only moment
+        # the sign-in screen can learn whether to draw the guest button, and it
+        # is drawn from the SERVER's answer rather than assumed — a button that
+        # posts to a route the deployment disabled is worse than no button.
+        return JSONResponse(
+            {"error": "not signed in", "guestAllowed": st.settings.allow_guest},
+            status_code=401,
+        )
     return {
         "user": {"id": s.user_id, "email": s.email, "name": s.name},
         "workspaces": s.workspaces,
         "workspaceId": s.workspace_id,
+        "guest": s.guest,
     }
 
 
@@ -84,6 +92,31 @@ async def logout(st: StateDep, mv_session: Annotated[str | None, Cookie(alias=CO
         st.identity.drop(mv_session)
     response = JSONResponse({"ok": True})
     _set_cookie(response, "", 0, st.settings.secure_cookie)
+    return response
+
+
+@router.post("/guest")
+async def guest(st: StateDep):
+    """Open the desktop with no account.
+
+    Refused with 404 rather than 403 when the deployment has it off: a 403 tells
+    a caller the door exists and they were turned away, which invites trying
+    again. 404 says there is no door here at all, which is the truth.
+    """
+    if not st.settings.allow_guest:
+        return JSONResponse(
+            {"error": "This deployment does not allow guest access."}, status_code=404
+        )
+    if st.identity is None:
+        # No database configured, so there is nothing to be a guest FROM — the
+        # desktop already opens for everyone. Say that rather than minting a
+        # session the desktop will never consult.
+        return JSONResponse(
+            {"ok": True, "unconfigured": True, "guest": True, "user": None, "workspaces": []}
+        )
+    sid, result = await st.identity.start_guest()
+    response = JSONResponse(result)
+    _set_cookie(response, sid, st.settings.session_ttl_seconds, st.settings.secure_cookie)
     return response
 
 

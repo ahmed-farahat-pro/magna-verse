@@ -81,6 +81,12 @@ class Caller:
     email: str | None
     workspace_id: str | None
     jwt: str
+    #: A guest holds no credential of any kind, so `jwt` is empty and every
+    #: database call it could make would fail at PostgREST with a 401 that
+    #: reads like a bug. Carried here so the dependency layer can refuse it
+    #: ONCE, with a sentence naming the mode, rather than letting twenty routes
+    #: each discover the empty token separately.
+    guest: bool = False
 
 
 class Postgrest:

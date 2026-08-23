@@ -109,6 +109,27 @@ class CookieIdentity(Identity):
             "workspaces": ws,
         }
 
+    async def start_guest(self) -> tuple[str, dict[str, Any]]:
+        """The guest session, carried in the same signed envelope.
+
+        Overridden rather than inherited because the base class writes to
+        `self._sessions`, which on a serverless instance the next request may
+        not share — the same bug this whole module exists to avoid, and it would
+        show up as guest mode working exactly once.
+        """
+        cookie = self._sign({
+            "u": None, "e": None, "n": "Guest",
+            "a": "", "r": None, "ax": 0,
+            "x": time.time() + self.ttl,
+            "w": None, "g": 1,
+        })
+        return cookie, {
+            "ok": True,
+            "guest": True,
+            "user": {"id": None, "email": None, "name": "Guest"},
+            "workspaces": [],
+        }
+
     def get(self, sid: str | None) -> Session | None:
         if not sid:
             return None
@@ -125,6 +146,7 @@ class CookieIdentity(Identity):
             workspaces=(cached[1] if cached and cached[0] > time.time() else []),
             workspace_id=p.get("w"),
             expires_at=float(p.get("x") or 0),
+            guest=bool(p.get("g")),
         )
 
     def drop(self, sid: str | None) -> None:
@@ -157,4 +179,5 @@ class CookieIdentity(Identity):
             "u": s.user_id, "e": s.email, "n": s.name,
             "a": s.access_token, "r": s.refresh_token,
             "ax": s.access_expires_at, "x": s.expires_at, "w": s.workspace_id,
+            "g": 1 if s.guest else 0,
         })

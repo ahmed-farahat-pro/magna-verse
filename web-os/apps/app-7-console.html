@@ -161,6 +161,19 @@ body[data-stage="os"] #boot{display:none}
 .boot-hint{font-size:10.5px;color:var(--tx-4)}
 #bootGo{width:100%;justify-content:center}
 #bootGo[disabled]{opacity:.55;cursor:default}
+
+/* ---- the guest door ----
+   Drawn only when the SERVER says it exists. Two states are needed rather than
+   one: `data-on` is the deployment's answer and `data-state="ready"` is this
+   page's, and a button that appears for a moment before /auth/me answers is the
+   same flash of a stale sign-in form that bootReveal() exists to prevent. */
+.boot-guest{display:none;margin-top:14px}
+#boot[data-state="ready"] .boot-guest[data-on="1"]{display:block}
+.boot-or{display:flex;align-items:center;gap:10px;margin:16px 0 12px;font-size:10px;
+  font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-4)}
+.boot-or::before,.boot-or::after{content:"";flex:1;height:1px;background:var(--glass-line-2)}
+.boot-guest .note{font-size:11px;color:var(--tx-4);margin:9px 0 0;line-height:1.5}
+#bootGuestGo[disabled]{opacity:.55;cursor:default}
 /* [hidden] is only a UA-stylesheet display:none, so .boot-field{display:flex}
    above would win and the name field would show on the sign-in tab. */
 #boot [hidden]{display:none !important}
@@ -3157,6 +3170,14 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
       </button>
     </form>
 
+    <div class="boot-guest" id="bootGuest">
+      <div class="boot-or">or</div>
+      <button class="pbtn" id="bootGuestGo" type="button">Continue as guest</button>
+      <p class="note">Opens the desktop, the local apps and the agent without an account.
+        Documents, folders and tasks stay closed — those live in a workspace, and a
+        guest has none.</p>
+    </div>
+
     <div class="boot-status" id="bootStatus" role="status" aria-live="polite"></div>
     <p class="boot-note">Your password is verified by the authentication service and stored only as a
       hash — nothing in this page can read it.</p>
@@ -5412,6 +5433,51 @@ $$(".boot-tab").forEach(function(t){
   t.addEventListener("click", function(){ bootMode(t.getAttribute("data-mode")); $("#bootEmail").focus(); });
 });
 
+/* ---- continue as guest -----------------------------------------------------
+   The screen this replaced had a "guest" link that let anyone straight in to
+   the same desktop a signed-in person got. This one is a MODE, not a hole: the
+   session it creates carries guest=true, every Caller derived from it carries
+   it too, and the backend refuses workspace data in ONE place rather than
+   twenty routes each remembering to check. What a guest gets is the desktop,
+   the local apps and the agent; what it cannot get, it cannot get because it
+   holds no token to get it WITH.
+
+   Revealed by /auth/me rather than assumed: a deployment with
+   MAGNA_ALLOW_GUEST=0 shows no button, instead of one that 404s when pressed.
+   -------------------------------------------------------------------------- */
+function bootGuestOffer(){
+  var g = $("#bootGuest");
+  if(g) g.setAttribute("data-on", "1");
+}
+
+$("#bootGuestGo").addEventListener("click", function(){
+  var btn = $("#bootGuestGo");
+  btn.disabled = true;
+  bootSay("Opening a guest session…");
+
+  fetch(OS_BASE + "/auth/guest", { method: "POST", credentials: "same-origin" })
+  .then(function(r){ return r.json().then(function(b){ return { ok: r.ok, body: b }; }); })
+  .then(function(res){
+    if(!res.ok){
+      bootSay(res.body.error || "Guest access is not available here.", "bad");
+      btn.disabled = false;
+      return;
+    }
+    /* No workspace check here, deliberately — unlike the sign-in path, which
+       treats an empty workspace list as a server misconfiguration. For a guest
+       an empty list is the correct and expected answer. */
+    MV_USER = { user: res.body.user || { id: null, email: null, name: "Guest" },
+                workspaces: [], workspaceId: null, guest: true };
+    $("#boot").setAttribute("hidden", "");
+    startOS();
+    if(window.MVDsh && MVDsh.refresh) MVDsh.refresh();
+  })
+  .catch(function(){
+    bootSay("Cannot reach the OS. Is dsh running?", "bad");
+    btn.disabled = false;
+  });
+});
+
 $("#bootForm").addEventListener("submit", function(e){
   e.preventDefault();
   var email = $("#bootEmail").value.trim();
@@ -5499,8 +5565,18 @@ bootMode("login");
 var MV_USER = null;
 (function(){
   fetch(OS_BASE + "/auth/me", { credentials: "same-origin" })
-    .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(me){
+    /* The 401 body is worth reading now: it carries `guestAllowed`, and this is
+       the only moment the page can learn whether the guest door exists on THIS
+       deployment. Parsed defensively — a gateway 502 is not JSON, and a throw
+       here would leave the card hidden behind "Checking your session…" forever,
+       which is the one failure this whole block is shaped to avoid. */
+    .then(function(r){
+      return r.json()
+        .catch(function(){ return null; })
+        .then(function(body){ return { ok: r.ok, body: body }; });
+    })
+    .then(function(res){
+      var me = res.ok ? res.body : null;
       /* No database configured: single-user mode, the way this ran before
          there was a login. Open the desktop rather than showing a form that
          has nothing behind it. */
@@ -5509,13 +5585,21 @@ var MV_USER = null;
         startOS();
         return;
       }
-      if(!me || !me.user){ bootReveal(); return; }   /* signed out: show the form */
+      if(!me || !me.user){                           /* signed out: show the form */
+        if(res.body && res.body.guestAllowed) bootGuestOffer();
+        bootReveal();
+        return;
+      }
       MV_USER = me;
       var bootEl = $("#boot");
       if(bootEl) bootEl.setAttribute("hidden","");   /* signed in: no form at all */
       startOS();
       if(window.MVDsh && MVDsh.refresh) MVDsh.refresh();
-      if(!isMobile()) toast("Signed in as " + (me.user.name || me.user.email) + ".", 4200);
+      if(!isMobile()){
+        toast(me.guest
+          ? "Browsing as a guest. Documents and tasks need an account."
+          : "Signed in as " + (me.user.name || me.user.email) + ".", 4200);
+      }
     })
     .catch(function(){ bootReveal(); });             /* standalone dsh, no gateway */
 })();
@@ -5530,6 +5614,9 @@ function mvEmail(){
   return (MV_USER && MV_USER.user) ? MV_USER.user.email : "ahmad.farahat@magna.ai";
 }
 function mvWorkspace(){
+  /* A guest genuinely has no workspace, and the placeholder below would name a
+     real one — "Magna KSA" — over a session that cannot read a byte of it. */
+  if(MV_USER && MV_USER.guest) return "Guest session";
   if(MV_USER && MV_USER.workspaces && MV_USER.workspaces.length){
     var active = MV_USER.workspaces.filter(function(w){ return w.id === MV_USER.workspaceId; })[0];
     return (active || MV_USER.workspaces[0]).name;
@@ -5540,7 +5627,8 @@ function mvWorkspace(){
 function startOS(){
   document.body.setAttribute("data-stage","os");
   renderSpaces(); renderDock(); renderPips(); tickClock();
-  if(!isMobile()) toast("Signed in. Press ⌘K to switch desktops, ⌘J for Spotlight, Ctrl+→ to change space.", 5200);
+  if(!isMobile()) toast((MV_USER && MV_USER.guest ? "Guest session. " : "Signed in. ") +
+    "Press ⌘K to switch desktops, ⌘J for Spotlight, Ctrl+→ to change space.", 5200);
 }
 
 /* clock */

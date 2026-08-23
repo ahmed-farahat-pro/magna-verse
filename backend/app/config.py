@@ -73,6 +73,15 @@ class Settings(BaseSettings):
     #: bearing, not cosmetic.
     mount: str = Field(default="/desktop", alias="MAGNA_MOUNT")
 
+    #: Whether the sign-in screen offers "Continue as guest".
+    #:
+    #: A guest gets the desktop, the local apps and the agent, and a 403 from
+    #: anything that touches workspace data — see deps.require_caller. It is on
+    #: by default because a deployment people are meant to try is useless behind
+    #: a form; set MAGNA_ALLOW_GUEST=0 to close it, and the route disappears
+    #: rather than merely being hidden in the page.
+    allow_guest: bool = Field(default=True, alias="MAGNA_ALLOW_GUEST")
+
     host: str = Field(default="127.0.0.1", alias="MAGNA_HOST")
     port: int = Field(default=3080, alias="MAGNA_PORT")
 

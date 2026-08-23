@@ -131,6 +131,11 @@ def identity_headers(caller) -> dict[str, str]:
     if caller is None:
         return {}
     return {
+        # A guest has no user, no workspace and no JWT, which is indistinguishable
+        # from a malformed identity unless it is NAMED. Without this header the
+        # harness refuses the request outright and a guest gets the desktop shell
+        # with a dead agent — the failure this door was opened to avoid.
+        "x-magna-guest": "1" if getattr(caller, "guest", False) else "",
         "x-magna-user": caller.user_id or "",
         "x-magna-email": caller.email or "",
         "x-magna-workspace": caller.workspace_id or "",
