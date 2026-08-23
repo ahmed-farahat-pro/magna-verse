@@ -1,4 +1,10 @@
-# Everything the serverless function does not need at runtime.
+# Everything the deployment does not need.
+#
+# NOTE this excludes files from the DEPLOYMENT, not merely from the function
+# bundle. web-os/vendor/ was listed here while vercel.json rewrote
+# /desktop/vendor/* to it — so the rewrite pointed at files that had never been
+# uploaded, every asset fell through to the function, and the 3D graph could
+# not load. Anything a rewrite targets must stay.
 #
 # Vercel bundles the repository into the function; anything left in here is
 # uploaded, counted against the size limit, and cold-started with every
@@ -10,7 +16,6 @@ services/brain/
 services/brain/eval/
 plugins/
 harness/
-web-os/vendor/
 node_modules/
 **/node_modules/
 **/.venv/

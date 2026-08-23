@@ -285,6 +285,73 @@ async def _summarise(job: dict) -> dict:
     return {"day": day, "actions": len(rows)}
 
 
+async def run_one() -> dict | None:
+    """
+    Claim one job and finish it. Returns None when the queue is empty.
+
+    Split out of `run_forever` so the same work can be driven two ways: by the
+    loop below when a process stays up, and by a scheduled request when it does
+    not. Serverless functions are killed when the response is sent, so an
+    infinite loop there runs for exactly as long as the first request and then
+    stops — silently, with the queue still full.
+
+    One job per call rather than a batch: a caller with a time limit can decide
+    for itself how many to run, and a batch that exceeds the limit loses the
+    work at the end of it rather than the start.
+    """
+    try:
+        job = _claim()
+    except Exception:
+        return None
+    if not job:
+        return None
+
+    started = time.time()
+    try:
+        out = await (_ingest(job) if job["kind"] == "ingest" else _summarise(job))
+        db.x("UPDATE rag.job SET state='done', updated_at=now() WHERE id=%(i)s",
+             {"i": job["id"]})
+        ms = int((time.time() - started) * 1000)
+        publish({"type": "job", "state": "done", "kind": job["kind"], "ms": ms, **out})
+        return {"id": job["id"], "kind": job["kind"], "state": "done", "ms": ms, **out}
+    except Exception as e:  # noqa: BLE001
+        msg = f"{type(e).__name__}: {e}"[:800]
+        final = job["attempts"] >= 3
+        db.x(
+            """UPDATE rag.job
+                  SET state = %(s)s, error = %(e)s,
+                      run_after = now() + interval '30 seconds', updated_at = now()
+                WHERE id = %(i)s""",
+            {"s": "failed" if final else "queued", "e": msg, "i": job["id"]},
+        )
+        src = (job.get("payload") or {}).get("source")
+        if src:
+            db.x("""UPDATE rag.document SET status='failed', error=%(e)s
+                     WHERE source=%(s)s""", {"e": msg, "s": src})
+        publish({"type": "job", "state": "failed", "error": msg, "final": final})
+        return {"id": job["id"], "kind": job["kind"], "state": "failed", "error": msg}
+
+
+async def drain(max_jobs: int = 5, deadline: float | None = None) -> list[dict]:
+    """
+    Work the queue until it is empty, the count is reached, or time runs out.
+
+    `deadline` matters more than `max_jobs` on a platform that kills the
+    function mid-flight: a job cut off halfway leaves its row in `running` and
+    nothing claims it again until the stale-job sweep. Stopping early on
+    purpose is how that is avoided.
+    """
+    done: list[dict] = []
+    for _ in range(max(1, max_jobs)):
+        if deadline is not None and time.time() >= deadline:
+            break
+        r = await run_one()
+        if r is None:
+            break
+        done.append(r)
+    return done
+
+
 async def run_forever(poll: float = 1.5) -> None:
     while True:
         try:

@@ -7,3 +7,4 @@ pydantic>=2.9
 pydantic-settings>=2.6
 python-multipart>=0.0.9
 websockets>=13
+starlette>=0.40

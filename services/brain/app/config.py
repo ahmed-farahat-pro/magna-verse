@@ -69,6 +69,20 @@ class Settings(BaseSettings):
     #: stat() per file.
     company_scan_seconds: int = Field(default=60, alias="BRAIN_COMPANY_SCAN_SECONDS")
 
+    #: Whether this process runs the background loops.
+    #:
+    #: True for a long-running server. FALSE for serverless, where a `while
+    #: True` runs for exactly as long as the first request and then stops —
+    #: silently, with the queue still full. There the work arrives through
+    #: POST /worker/tick on a schedule instead.
+    background_workers: bool = Field(default=True, alias="BRAIN_BACKGROUND_WORKERS")
+    #: Shared secret for /worker/tick. The route mutates the index, so it must
+    #: not be callable by anyone who finds the URL.
+    worker_token: str = Field(default="", alias="BRAIN_WORKER_TOKEN")
+    #: Seconds one tick may spend on jobs. Below the platform's own timeout on
+    #: purpose — being killed mid-job is worse than doing one job fewer.
+    worker_tick_budget: float = Field(default=20.0, alias="BRAIN_WORKER_TICK_BUDGET")
+
     #: The graph as a THIRD retrieval half, not just a picture.
     #:
     #: Seeded from what dense and sparse already agree on, then pulling in

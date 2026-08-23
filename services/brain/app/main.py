@@ -13,11 +13,13 @@ depends on.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -53,9 +55,14 @@ async def lifespan(app: FastAPI):
     company.ensure_collection()
     company.folder()          # created with its README on first start
     global _worker_task
-    _worker_task = asyncio.create_task(worker.run_forever())
-    global _scan_task
-    _scan_task = asyncio.create_task(_company_scanner())
+    # Only when a process stays up. See settings.background_workers.
+    if settings.background_workers:
+        _worker_task = asyncio.create_task(worker.run_forever())
+        global _scan_task
+        _scan_task = asyncio.create_task(_company_scanner())
+    else:
+        print("[brain] background workers off — drive the queue with "
+              "POST /worker/tick", flush=True)
     try:
         yield
     finally:
@@ -168,6 +175,41 @@ async def create_collection(body: CollectionIn):
          "d": settings.embed_dims, "g": body.extract_graph},
     )
     return {**row, "created": True}
+
+
+# ── the queue, driven from outside ──────────────────────────────────────────
+@app.post("/worker/tick")
+async def worker_tick(request: Request, jobs: int = 5, scan: bool = True):
+    """
+    Do a slice of the background work and return.
+
+    The serverless counterpart to the loops in `lifespan`. A scheduler calls
+    this; it claims up to `jobs` jobs, walks the Company Knowledge folder if
+    asked, and stops well before the platform's own timeout — a job killed
+    mid-flight leaves its row in `running` and nothing claims it again.
+
+    Authorised by a shared secret rather than left open: this route embeds
+    documents and writes to the index, so an unauthenticated caller could both
+    run up a model bill and change what the system answers.
+    """
+    want = settings.worker_token
+    if not want:
+        raise HTTPException(503, "BRAIN_WORKER_TOKEN is not set; /worker/tick is disabled")
+    got = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    # compare_digest, not ==: a plain comparison returns as soon as two bytes
+    # differ, and how long it took says how much of a guess was right.
+    if not hmac.compare_digest(got, want):
+        raise HTTPException(401, "bad worker token")
+
+    # Stop with room to spare. Vercel kills at maxDuration and gives no warning.
+    deadline = time.time() + max(5.0, settings.worker_tick_budget)
+    scanned = company.scan() if scan else None
+    done = await worker.drain(max_jobs=jobs, deadline=deadline)
+    return {
+        "ran": len(done), "jobs": done,
+        "scanned": scanned, "queue": worker.queue_depth(),
+        "stoppedEarly": time.time() >= deadline,
+    }
 
 
 # ── company knowledge ───────────────────────────────────────────────────────
