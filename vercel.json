@@ -2,23 +2,43 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "functions": {
-    "api/index.py": { "runtime": "@vercel/python@4.3.0", "maxDuration": 30 }
+    "api/index.py": {
+      "maxDuration": 30
+    }
   },
   "redirects": [
-    { "source": "/", "destination": "/desktop/console/", "permanent": false }
+    {
+      "source": "/",
+      "destination": "/desktop/console/",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/desktop/vendor/:path*", "destination": "/web-os/vendor/:path*" },
-    { "source": "/desktop/mv-dsh.js",     "destination": "/web-os/os/public/mv-dsh.js" },
-    { "source": "/desktop/console/:file(.*\\.(?:js|css|png|svg|woff2?|map))",
-      "destination": "/web-os/apps/:file" },
-    { "source": "/(.*)", "destination": "/api/index" }
+    {
+      "source": "/desktop/vendor/:path*",
+      "destination": "/web-os/vendor/:path*"
+    },
+    {
+      "source": "/desktop/mv-dsh.js",
+      "destination": "/web-os/os/public/mv-dsh.js"
+    },
+    {
+      "source": "/desktop/console/:file(.*\\.(?:js|css|png|svg|woff2?|map))",
+      "destination": "/web-os/apps/:file"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
   ],
   "headers": [
     {
       "source": "/desktop/vendor/:path*",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]
