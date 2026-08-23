@@ -7,6 +7,8 @@ node_modules/
 .vscode/
 
 # Local harness state and build artefacts
+__pycache__/
+*.py[co]
 *.bak
 package-lock.json
 .dsh/
