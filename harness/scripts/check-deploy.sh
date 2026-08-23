@@ -31,7 +31,11 @@ code=$(curl -s -o /tmp/_mv_health -w '%{http_code}' --max-time 20 "$BASE/healthz
 if [ "$code" = "000" ]; then
   bad "healthz unreachable" "DNS or TLS failed — is the URL right, and has the deploy finished?"
 elif [ "$code" != "200" ]; then
-  bad "healthz returned $code" "The function crashed on import. Vercel → Deployments → Functions logs; api/index.py names the missing variable."
+  if [ "$code" = "502" ]; then
+    bad "healthz returned 502" "The platform cannot reach the app. On Railway this is almost always the DOMAIN PORT: it must be 8080, the backend. Port 3081 is dsh, which binds loopback only and is unreachable from outside by design. Settings → Networking → the domain → Port."
+  else
+    bad "healthz returned $code" "The app failed to start. Check the deploy logs for the [start] lines; on Vercel, api/index.py names any missing variable."
+  fi
 else
   ok "the function is running"
 
@@ -61,7 +65,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -L "$BASE/desktop/co
 case "$code" in
   200) ok "the Console loads" ;;
   404) bad "Console 404" "vercel.json rewrites did not apply. Confirm the deployed commit contains vercel.json at the repo root." ;;
-  *)   bad "Console returned $code" "Check the function logs for this path." ;;
+  *)   bad "Console returned $code" "$([ "$code" = "502" ] && echo "Same cause as healthz above — check the domain port." || echo "Check the deploy logs for this path.")" ;;
 esac
 
 # ── 4 · signed out is a 401, not a 500 ─────────────────────────────────────
@@ -86,7 +90,7 @@ if [ "$code" = "200" ]; then
     note "vendor loads but without the immutable header — it may be going through the function"
   fi
 else
-  bad "vendor asset returned ${code:-000}" "The static rewrite is not matching; the 3D graph will not load."
+  bad "vendor asset returned ${code:-000}" "$([ "$code" = "502" ] && echo "Same cause as healthz — the app is unreachable." || echo "Not being served; the 3D graph will not load.")"
 fi
 
 # ── 6 · cookie flags ────────────────────────────────────────────────────────
