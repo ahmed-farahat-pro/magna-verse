@@ -21,6 +21,12 @@ dependencies = [
     # one — see app/proxy.py for why this boundary exists at all.
     "websockets>=13",
     "psycopg[binary]>=3.3.4",
+    # Multipart bodies, for the one route that takes bytes rather than JSON:
+    # the .magna upload. It was already in the root requirements.txt that the
+    # Dockerfile reads, and absent here — so the container had it and a fresh
+    # `uv sync` did not, and the failure is a RuntimeError raised by Starlette
+    # at request time rather than anything visible at install time.
+    "python-multipart>=0.0.9",
 ]
 
 [project.scripts]

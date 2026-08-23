@@ -1303,6 +1303,7 @@
 
     refresh: function () {
       gen++;
+      mods = {};
       return fetch("/desktop/__os/apps", { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (j) {
@@ -1387,7 +1388,13 @@
       }
       var app = null;
       for (var i = 0; i < installed.length; i++) if (installed[i].id === appId) app = installed[i];
-      var url = "/desktop/plugins/" + appId + "/" + (app.clientEntry || "app.js");
+      /* `?v=` is not cosmetic and not an HTTP concern — serve_from already sends
+         cache-control: no-store. The browser keeps its OWN ES-module registry,
+         keyed on the resolved URL, for the life of the page. Without a changing
+         query the second install of an app re-runs the first install's code, and
+         the developer concludes their fix did nothing. */
+      var url = "/desktop/plugins/" + appId + "/" + (app.clientEntry || "app.js")
+              + "?v=" + gen;
 
       /* Every plugin gets a unique attribute on its mount root so its CSS can
          be scoped to it. Plugin styles otherwise land in the same global sheet

@@ -36,7 +36,11 @@ WORKDIR /srv
 # written against, and a version that changes silently between deploys changes
 # that contract underneath 22 plugins.
 ARG DSH_VERSION=latest
-RUN npm i -g "@deepseek-ai/dsh@${DSH_VERSION}"
+# pnpm alongside dsh, and it is not optional. `dsh plugin add` is a thin
+# spawnSync("pnpm", ...) forwarder — without pnpm on PATH it exits 127 with
+# "pnpm not found", the Marketplace reports a failed install, and the reason is
+# two processes away from where it is read.
+RUN npm i -g pnpm "@deepseek-ai/dsh@${DSH_VERSION}"
 
 # ---- the backend -----------------------------------------------------------
 ENV VIRTUAL_ENV=/opt/venv PATH=/opt/venv/bin:$PATH
@@ -74,6 +78,27 @@ COPY web-os/   ./web-os/
 COPY backend/  ./backend/
 COPY harness/  ./harness/
 COPY package.json ./
+
+# ---- the profile ------------------------------------------------------------
+# Built into the image rather than at boot. Without it the container has no
+# profile at all: `@magna/os` is what registers the /desktop route, and it
+# reaches the profile ONLY through `dsh plugin add` (the loader promotes a
+# package to a bundle by reading its `dsh.bundle` declaration). With no profile,
+# `dsh web` composes base + web-app, /desktop 404s, start.sh's readiness probe
+# times out after 120s, and every __os/* proxy hop fails — which reads as "the
+# agent is down" rather than "there is nothing to be up".
+#
+# The per-app adds do NOT make them profile layers; app plugins declare no
+# `dsh.bundle` and dsh says so with a warning per plugin. That warning is
+# correct and expected — they are dependencies, and the OS mounts them itself
+# from the catalogue at boot. Only @magna/os belongs in dsh.profile.bundles.
+#
+# `|| true` per plugin so one bad manifest does not fail the build; the app is
+# simply absent, and the Marketplace shows it as available to install by hand.
+RUN cd /srv \
+ && dsh plugin --profile web add ./web-os/os \
+ && for d in ./plugins/*/; do dsh plugin --profile web add "$d" || true; done \
+ && bash harness/scripts/link-harness.sh
 COPY deploy/allinone/start.sh ./start.sh
 RUN chmod +x ./start.sh
 
