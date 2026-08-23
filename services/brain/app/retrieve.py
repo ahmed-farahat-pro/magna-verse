@@ -357,4 +357,39 @@ def expand(chunk_ids: list[str], hops: int = 1, limit: int = 60) -> dict:
             WHERE src = ANY(%(ids)s::uuid[]) AND dst = ANY(%(ids)s::uuid[])""",
         {"ids": ids},
     )
+
+    # Which documents each entity actually came out of.
+    #
+    # Without this the graph is a picture of names with no way back to the
+    # paper. "Al-Yamama Steel appears here" is interesting; "Al-Yamama Steel
+    # appears here, asserted by clause 12.1 of the subcontract" is checkable,
+    # and a graph you cannot check is decoration.
+    #
+    # Resolved through rag.relation.chunk_id — the chunk that asserted the
+    # relation — which is exactly why that column exists.
+    provenance = db.q(
+        """
+        SELECT e.id::text AS entity_id,
+               d.id::text AS document_id, d.title, d.source, d.meta,
+               count(DISTINCT r.chunk_id) AS asserts
+          FROM rag.relation r
+          JOIN rag.entity   e ON e.id IN (r.src, r.dst)
+          JOIN rag.chunk    c ON c.id = r.chunk_id
+          JOIN rag.document d ON d.id = c.document_id
+         WHERE e.id = ANY(%(ids)s::uuid[])
+         GROUP BY e.id, d.id
+         ORDER BY count(DISTINCT r.chunk_id) DESC
+        """,
+        {"ids": ids},
+    )
+    by_entity: dict[str, list[dict]] = {}
+    for r in provenance:
+        by_entity.setdefault(r["entity_id"], []).append({
+            "documentId": r["document_id"], "title": r["title"],
+            "source": r["source"], "meta": r["meta"] or {},
+            "asserts": r["asserts"],
+        })
+    for n in nodes:
+        n["docs"] = by_entity.get(n["id"], [])
+
     return {"nodes": nodes, "edges": edges}

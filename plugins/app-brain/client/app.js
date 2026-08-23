@@ -129,6 +129,60 @@ const CSS = `
   font-family:var(--mono,ui-monospace,monospace);color:var(--tx-3,#87959c)}
 [data-mv-app="brain"] .bn-legend i{display:inline-block;width:8px;height:8px;border-radius:99px;
   margin-right:4px}
+[data-mv-app="brain"] .bn-gask{flex:none;display:flex;gap:7px;align-items:center;
+  padding:9px 14px;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.11))}
+[data-mv-app="brain"] .bn-gask input{flex:1;font:inherit;font-size:12.5px;padding:7px 11px;
+  border-radius:8px;background:var(--glass-1,rgba(255,255,255,.04));color:var(--tx,#fff);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.14))}
+[data-mv-app="brain"] .bn-gask input:focus{outline:0;border-color:var(--accent,#3fd3b6)}
+
+/* The answer rail. Sits over the stage on the left; the node panel is on the
+   right, so the two never fight for the same corner. */
+[data-mv-app="brain"] .bn-rail{position:absolute;left:12px;top:12px;bottom:12px;width:290px;
+  z-index:5;overflow-y:auto;background:var(--glass-2,rgba(20,26,29,.95));
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.14));border-radius:10px;padding:11px}
+[data-mv-app="brain"] .bn-rail[hidden]{display:none}
+[data-mv-app="brain"] .rl-h{font-size:11.5px;color:var(--tx-3,#87959c);margin-bottom:9px;
+  padding-right:20px;position:relative;line-height:1.5}
+[data-mv-app="brain"] .rl-h b{color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .rl-x{position:absolute;right:-4px;top:-4px;border:0;background:transparent;
+  color:var(--tx-3,#87959c);font-size:16px;line-height:1;padding:2px 5px}
+[data-mv-app="brain"] .rl-x:hover{color:var(--tx,#fff)}
+[data-mv-app="brain"] .rl-weak{border:1px solid var(--warn,#e8b339);background:rgba(232,179,57,.10);
+  color:var(--warn,#e8b339);border-radius:8px;padding:8px 10px;font-size:11px;margin-bottom:9px;
+  line-height:1.5}
+[data-mv-app="brain"] .rl-doc{border:1px solid var(--glass-line,rgba(255,255,255,.11));
+  border-radius:9px;padding:9px 10px;margin-bottom:8px;background:var(--glass-1,rgba(255,255,255,.03))}
+[data-mv-app="brain"] .rl-doc.stale{border-color:rgba(232,179,57,.45)}
+[data-mv-app="brain"] .rl-doc .ttl{font-size:12px;font-weight:650;color:var(--tx-2,#b3c0c6);
+  margin-bottom:6px;word-break:break-word}
+[data-mv-app="brain"] .rl-doc .pg{border-top:1px solid var(--glass-line,rgba(255,255,255,.08));
+  padding-top:6px;margin-top:6px}
+[data-mv-app="brain"] .rl-doc .pg:first-of-type{border-top:0;padding-top:0;margin-top:0}
+[data-mv-app="brain"] .rl-doc .hd{display:flex;justify-content:space-between;gap:7px;
+  font-family:var(--mono,ui-monospace,monospace);font-size:9.5px;color:var(--tx-4,#5f6e75);
+  margin-bottom:4px}
+[data-mv-app="brain"] .rl-doc .sim{font-variant-numeric:tabular-nums;flex:none}
+[data-mv-app="brain"] .rl-doc .sim.low{color:var(--warn,#e8b339)}
+[data-mv-app="brain"] .rl-doc .tx{font-size:11.5px;line-height:1.55;color:var(--tx-3,#87959c);
+  white-space:pre-wrap;word-break:break-word}
+[data-mv-app="brain"] .rl-doc .tx[dir="rtl"]{text-align:right}
+[data-mv-app="brain"] .rl-ents{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
+[data-mv-app="brain"] .rl-ents .k{width:100%;font-family:var(--mono,ui-monospace,monospace);
+  font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx-4,#5f6e75);
+  margin-bottom:3px}
+[data-mv-app="brain"] .ent{border:1px solid var(--glass-line-2,rgba(255,255,255,.14));
+  border-radius:99px;background:transparent;color:var(--tx-3,#87959c);font:inherit;font-size:10.5px;
+  padding:2px 9px}
+[data-mv-app="brain"] .ent:hover{color:var(--accent,#3fd3b6);border-color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .bn-src{display:flex;justify-content:space-between;gap:7px;font-size:11px;
+  padding:4px 0;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.07));line-height:1.45}
+[data-mv-app="brain"] .bn-src:last-child{border-bottom:0}
+[data-mv-app="brain"] .bn-src .n{color:var(--tx-4,#5f6e75);flex:none;
+  font-family:var(--mono,ui-monospace,monospace);font-size:9.5px}
+[data-mv-app="brain"] .bn-src.stale{color:var(--warn,#e8b339)}
+[data-mv-app="brain"] .bn-sel .stat{border:1px solid var(--warn,#e8b339);color:var(--warn,#e8b339);
+  border-radius:99px;padding:0 5px;font-size:8.5px}
 [data-mv-app="brain"] .bn-sel{position:absolute;right:12px;top:12px;width:230px;z-index:4;
   background:var(--glass-2,rgba(20,26,29,.94));border:1px solid var(--glass-line-2,rgba(255,255,255,.14));
   border-radius:10px;padding:12px;font-size:11.5px;line-height:1.55}
@@ -476,10 +530,30 @@ export function mount(host, root) {
   const gstage = el("div", "bn-graph");
   const sel = el("div", "bn-sel");
   sel.hidden = true;
-  gwrap.append(gstage, sel);
-  panes.graph.append(gbar, gwrap);
+
+  /* Ask a question and watch which part of the graph answered it.
+     The Graph tab could draw the whole index and say nothing about WHY any of
+     it mattered. Asking here joins the two halves: the passages that answer,
+     the entities they assert, and the documents those came out of. */
+  const gask = el("div", "bn-gask");
+  const gaskIn = document.createElement("input");
+  gaskIn.placeholder = "Ask, and see which part of the graph answers it";
+  gaskIn.setAttribute("aria-label", "Question");
+  const gaskBtn = el("button", "primary", "Ask");
+  const gaskClear = el("button", null, "Show all");
+  gaskClear.hidden = true;
+  gask.append(gaskIn, gaskBtn, gaskClear);
+
+  /* The answer rail. A sibling of the stage, never a child — 3D Force-Graph
+     clears the element it is given, which already ate one overlay. */
+  const rail = el("div", "bn-rail");
+  rail.hidden = true;
+
+  gwrap.append(gstage, sel, rail);
+  panes.graph.append(gbar, gask, gwrap);
 
   let G = null, spin = true, graphData = { nodes: [], links: [] };
+  let answer = null;          /* {hits, nodeIds:Set, docs:Map} while a question is open */
 
   async function drawGraph(force) {
     if (G && !force) { G.width(gstage.clientWidth).height(gstage.clientHeight); return; }
@@ -507,9 +581,23 @@ export function mount(host, root) {
         .graphData(graphData)
         .nodeId("id")
         .nodeLabel((n) => n.label + " · " + n.kind)
-        .nodeColor((n) => KIND_COLOUR[n.kind] || "#8f8ff0")
-        .nodeVal((n) => Math.max(1, Math.min(12, n.mentions || 1)))
-        .linkColor(() => "rgba(255,255,255,.24)")
+        /* While a question is open, everything that did NOT answer it fades.
+           Hiding it instead would be a lie of omission — the rest of the graph
+           still exists, and a reader should see that the answer is a small part
+           of a larger picture rather than the whole of it. */
+        .nodeColor((n) => (answer && !answer.nodeIds.has(n.id))
+          ? "rgba(150,160,170,.16)"
+          : (KIND_COLOUR[n.kind] || "#8f8ff0"))
+        .nodeVal((n) => {
+          const base = Math.max(1, Math.min(12, n.mentions || 1));
+          return answer && answer.nodeIds.has(n.id) ? base * 2.2 : base;
+        })
+        .linkColor((l) => {
+          if (!answer) return "rgba(255,255,255,.24)";
+          const a = l.source.id || l.source, b = l.target.id || l.target;
+          return (answer.nodeIds.has(a) && answer.nodeIds.has(b))
+            ? "rgba(63,211,182,.75)" : "rgba(255,255,255,.07)";
+        })
         /* Confidence, drawn. An extracted relation is a claim with a
            probability, and a graph whose edges all look alike is asserting
            certainty it does not have. */
@@ -522,13 +610,27 @@ export function mount(host, root) {
           sel.hidden = false;
           const links = graphData.links.filter((l) =>
             (l.source.id || l.source) === n.id || (l.target.id || l.target) === n.id);
+          /* The documents this entity was actually extracted from. Without
+             them the graph is a picture of names with no way back to the
+             paper, and a graph you cannot check is decoration. */
+          const docs = (answer && answer.docs.get(n.id)) || n.docs || [];
           sel.innerHTML =
             '<div class="k">' + esc(n.kind) + "</div><h4>" + esc(n.label) + "</h4>" +
             (n.note ? "<p>" + esc(n.note) + "</p>" : "") +
             "<p>seen " + (n.mentions || 1) + " time(s) · " + links.length + " relation(s)</p>" +
             (links.length
               ? "<p>" + links.slice(0, 6).map((l) => esc(l.rel)).join(", ") + "</p>"
-              : "");
+              : "") +
+            (docs.length
+              ? '<div class="k" style="margin-top:9px">from these files</div>' +
+                docs.slice(0, 6).map((d) => {
+                  const stale = d.meta && d.meta.status && d.meta.status !== "current";
+                  return '<div class="bn-src' + (stale ? " stale" : "") + '">' +
+                    esc(d.title || (d.source || "").split("/").pop()) +
+                    (stale ? ' <span class="stat">' + esc(String(d.meta.status).toUpperCase()) + "</span>" : "") +
+                    '<span class="n">' + d.asserts + " mention" + (d.asserts === 1 ? "" : "s") + "</span></div>";
+                }).join("")
+              : '<div class="k" style="margin-top:9px">no source recorded</div>');
         });
       gtag.textContent = graphData.nodes.length + " entities · " + graphData.links.length + " relations";
       (function tick() {
@@ -541,6 +643,124 @@ export function mount(host, root) {
       sel.innerHTML = '<div class="k">error</div><h4>Could not draw</h4>' + esc(e.message);
     }
   }
+  /* ---- asking, inside the graph -----------------------------------------
+     One query gives us both halves: the passages that answer, and the
+     entities those passages assert. Joining them is the whole feature — you
+     can start from an answer and find the file, or start from a node in the
+     graph and find the answer that used it. */
+  async function askGraph() {
+    const q = gaskIn.value.trim();
+    if (!q) return;
+    gaskBtn.disabled = true;
+    const was = gaskBtn.textContent;
+    gaskBtn.textContent = "Asking…";
+    try {
+      if (!G) await drawGraph();
+      const r = await host.invoke("ask", { q, hops: 2, graph: true });
+      const g = r.graph || { nodes: [], edges: [] };
+
+      answer = {
+        q,
+        hits: r.hits || [],
+        weak: !!(r.answerable && r.answerable.weak),
+        nodeIds: new Set((g.nodes || []).map((n) => n.id)),
+        docs: new Map((g.nodes || []).map((n) => [n.id, n.docs || []])),
+        nodes: g.nodes || [],
+      };
+      paintRail();
+      gaskClear.hidden = false;
+      /* Re-run the accessors so the fade and the highlight take effect. */
+      if (G) G.nodeColor(G.nodeColor()).nodeVal(G.nodeVal()).linkColor(G.linkColor());
+      gtag.textContent = answer.nodeIds.size + " of " + graphData.nodes.length +
+        " entities answered this";
+    } catch (e) {
+      rail.hidden = false;
+      rail.innerHTML = '<div class="bn-err">' + esc(e.message) + "</div>";
+    } finally {
+      gaskBtn.disabled = false;
+      gaskBtn.textContent = was;
+    }
+  }
+
+  function paintRail() {
+    if (!answer) { rail.hidden = true; return; }
+    rail.hidden = false;
+
+    /* Group the passages by file. The question people ask of an answer is
+       "which document is this from", not "which chunk". */
+    const byDoc = new Map();
+    for (const h of answer.hits) {
+      const key = h.documentId;
+      if (!byDoc.has(key)) {
+        byDoc.set(key, {
+          title: h.title || (h.source || "").split("/").pop(),
+          meta: h.meta || {}, passages: [],
+        });
+      }
+      byDoc.get(key).passages.push(h);
+    }
+
+    rail.innerHTML =
+      '<div class="rl-h">' +
+        "<b>" + byDoc.size + (byDoc.size === 1 ? " file" : " files") + "</b> answered · " +
+        "<b>" + answer.nodeIds.size + "</b> entities lit up" +
+        '<button class="rl-x" data-railclose aria-label="Close">×</button>' +
+      "</div>" +
+      (answer.weak
+        ? '<div class="rl-weak">Nothing stood out from the rest — these may not ' +
+          "answer the question.</div>"
+        : "") +
+      [...byDoc.entries()].map(([id, d]) => {
+        const stale = d.meta && d.meta.status && d.meta.status !== "current";
+        return '<div class="rl-doc' + (stale ? " stale" : "") + '" data-doc="' + esc(id) + '">' +
+          '<div class="ttl">' + esc(d.title) +
+          (stale ? ' <span class="stat">' + esc(String(d.meta.status).toUpperCase()) + "</span>" : "") +
+          "</div>" +
+          d.passages.map((h) =>
+            '<div class="pg">' +
+              '<div class="hd">' + esc(h.heading || "—") +
+                '<span class="sim' + (h.similarity != null && h.similarity < 0.46 ? " low" : "") +
+                '">' + (h.similarity != null ? h.similarity.toFixed(3) : "") + "</span></div>" +
+              '<div class="tx"' + (h.lang === "ar" ? ' dir="rtl"' : "") + ">" +
+              esc(h.text.slice(0, 260)) + (h.text.length > 260 ? "…" : "") + "</div>" +
+            "</div>").join("") +
+        "</div>";
+      }).join("") +
+      (answer.nodes.length
+        ? '<div class="rl-ents"><div class="k">entities in this answer — click to inspect</div>' +
+          answer.nodes.slice(0, 24).map((n) =>
+            '<button class="ent" data-ent="' + esc(n.id) + '">' + esc(n.label) + "</button>").join("") +
+          "</div>"
+        : "");
+  }
+
+  function clearAnswer() {
+    answer = null;
+    rail.hidden = true;
+    gaskClear.hidden = true;
+    gaskIn.value = "";
+    if (G) G.nodeColor(G.nodeColor()).nodeVal(G.nodeVal()).linkColor(G.linkColor());
+    gtag.textContent = graphData.nodes.length + " entities · " + graphData.links.length + " relations";
+  }
+
+  gaskBtn.addEventListener("click", askGraph);
+  gaskIn.addEventListener("keydown", (e) => { if (e.key === "Enter") askGraph(); });
+  gaskClear.addEventListener("click", clearAnswer);
+
+  rail.addEventListener("click", (e) => {
+    if (e.target.closest("[data-railclose]")) { clearAnswer(); return; }
+    /* Click an entity in the answer and the camera flies to it in the graph —
+       the other direction of the same link. */
+    const b = e.target.closest("[data-ent]");
+    if (!b || !G) return;
+    const id = b.getAttribute("data-ent");
+    const n = graphData.nodes.find((x) => x.id === id);
+    if (!n || n.x == null) return;
+    const d = 90, r = 1 + d / Math.hypot(n.x, n.y, n.z || 1);
+    G.cameraPosition({ x: n.x * r, y: n.y * r, z: (n.z || 1) * r }, n, 900);
+    G.onNodeClick()(n);
+  });
+
   bRefresh.addEventListener("click", () => { if (G) { G._destructor?.(); G = null; } gstage.querySelectorAll("canvas").forEach((c) => c.remove()); drawGraph(true); });
   bSpin.addEventListener("click", function () { spin = !spin; this.classList.toggle("on", spin); });
   bFit.addEventListener("click", () => G && G.zoomToFit(600, 50));
