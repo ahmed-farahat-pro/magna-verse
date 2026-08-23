@@ -78,6 +78,11 @@ COPY web-os/   ./web-os/
 COPY backend/  ./backend/
 COPY harness/  ./harness/
 COPY package.json ./
+# The .magna toolchain. tools/magna/reserved.json is read at RUNTIME by the
+# upload endpoint (backend/app/bundle.py) to reject app ids that collide with a
+# built-in; without it every install fails with "reserved-name list is missing".
+# The rest of tools/ comes along so the container can also run `app:check`.
+COPY tools/    ./tools/
 COPY deploy/allinone/link-modules.mjs ./deploy/allinone/link-modules.mjs
 
 # ---- the profile ------------------------------------------------------------

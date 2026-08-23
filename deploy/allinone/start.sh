@@ -58,6 +58,18 @@ api_pid=$!
 cd /srv
 
 # ── dsh, alongside ──────────────────────────────────────────────────────────
+# Tell the harness-side data client where the backend actually is.
+#
+# The apps' host halves (Slides, Docs, Sheets, Tasks…) read and write through
+# os.data, which fetches the FastAPI backend over loopback. Its default is
+# :3080 — the LOCAL dev port — but here the backend binds $PORT (8080, or
+# whatever the platform assigned). Without this every data app fails with "the
+# backend is not reachable (fetch failed)", because it is knocking on a port
+# nothing answers. Derived from $PORT rather than hardcoded so it stays correct
+# if the platform overrides the port.
+export MAGNA_API_URL="http://127.0.0.1:${PORT}"
+say "harness data client → ${MAGNA_API_URL}"
+
 say "starting dsh on :${DSH_PORT}"
 dsh web --port "$DSH_PORT" &
 dsh_pid=$!
