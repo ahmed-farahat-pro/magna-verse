@@ -33,6 +33,10 @@ function loadVendor() {
   });
   vendorReady = (async () => {
     await script("3d-force-graph.min.js");
+    /* The 2D renderer, which is now the default view. A separate bundle from
+       the 3D one — loading only the 3D library left window.ForceGraph
+       undefined and the flat view drew nothing at all, silently. */
+    await script("force-graph.min.js");
     await script("cytoscape.min.js");
     await script("layout-base.js");
     await script("cose-base.js");
@@ -123,6 +127,11 @@ const CSS = `
 [data-mv-app="brain"] .bn-graph{position:absolute;inset:0;background:var(--bg-2,#0d1114)}
 [data-mv-app="brain"] .bn-gbar{flex:none;display:flex;gap:7px;align-items:center;flex-wrap:wrap;
   padding:9px 14px;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.11))}
+[data-mv-app="brain"] .bn-gbar select{font:inherit;font-size:11px;padding:3px 7px;
+  border-radius:7px;background:var(--glass-1,rgba(255,255,255,.05));color:var(--tx-2,#b3c0c6);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.14))}
+[data-mv-app="brain"] .bn-gbar select:focus{outline:0;border-color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .bn-gbar button:disabled{opacity:.4}
 [data-mv-app="brain"] .bn-gbar .tag{font-family:var(--mono,ui-monospace,monospace);font-size:10.5px;
   color:var(--tx-4,#5f6e75)}
 [data-mv-app="brain"] .bn-legend{display:flex;gap:9px;flex-wrap:wrap;font-size:10px;
@@ -229,6 +238,30 @@ const CSS = `
 [data-mv-app="brain"] .bn-q .bar i{display:block;height:100%;background:var(--accent,#3fd3b6);
   transition:width .5s ease}
 `;
+
+/* Colour themes for the graph.
+   Each names its own kind palette plus a background and link colour, because a
+   palette that reads well on near-black is muddy on paper and vice versa. The
+   kinds keep their MEANING across all of them — a person is always the warm
+   one — so switching theme never re-teaches the legend. */
+const THEMES = {
+  night:  { name: "Night", bg: "rgba(0,0,0,0)", link: "rgba(255,255,255,.24)",
+            hi: "rgba(63,211,182,.85)", dim: "rgba(150,160,170,.16)", text: "#e8eef0",
+            kinds: { person:"#ef8080", org:"#4ade80", project:"#3fd3b6", document:"#8f8ff0",
+                     decision:"#e8b339", standard:"#e8d84a", system:"#67b7f0", event:"#f078c8" } },
+  paper:  { name: "Paper", bg: "#fbfaf7", link: "rgba(20,30,28,.22)",
+            hi: "rgba(10,111,96,.9)", dim: "rgba(20,30,28,.10)", text: "#1c1a15",
+            kinds: { person:"#b3372a", org:"#2f7a3e", project:"#0a6f60", document:"#4a4ab8",
+                     decision:"#a06c07", standard:"#8a7a05", system:"#2b5c8a", event:"#a3357f" } },
+  blueprint:{ name:"Blueprint", bg:"#0a1a2e", link:"rgba(140,190,240,.28)",
+            hi:"rgba(255,220,120,.9)", dim:"rgba(140,190,240,.12)", text:"#cfe4f7",
+            kinds: { person:"#ffd166", org:"#8ecae6", project:"#a8dadc", document:"#bde0fe",
+                     decision:"#ffb703", standard:"#e9c46a", system:"#90e0ef", event:"#cdb4db" } },
+  mono:   { name: "Mono", bg: "rgba(0,0,0,0)", link: "rgba(255,255,255,.2)",
+            hi: "#ffffff", dim: "rgba(255,255,255,.10)", text: "#e8eef0",
+            kinds: { person:"#f2f2f2", org:"#cfcfcf", project:"#ababab", document:"#8f8f8f",
+                     decision:"#f2f2f2", standard:"#cfcfcf", system:"#ababab", event:"#8f8f8f" } },
+};
 
 const KIND_COLOUR = {
   person: "#ef8080", org: "#5cc98c", project: "#3fd3b6", document: "#8f8ff0",
@@ -514,13 +547,38 @@ export function mount(host, root) {
   /* ---- Graph ------------------------------------------------------------ */
   const gbar = el("div", "bn-gbar");
   const bRefresh = el("button", null, "Refresh");
-  const bSpin = el("button", "on", "Rotate");
+  /* Rotation is OFF by default now.
+     It looked alive in a screenshot and was miserable to use: every time you
+     went to click a node it had moved. Motion should be something you turn on
+     to admire the shape, not something you fight while reading. */
+  const bSpin = el("button", null, "Rotate");
   const bFit = el("button", null, "Fit");
+  const bLabels = el("button", "on", "Labels");
+
+  const viewSel = document.createElement("select");
+  viewSel.setAttribute("aria-label", "Graph view");
+  viewSel.innerHTML = '<option value="2d">2D · flat</option>' +
+                      '<option value="3d">3D · orbit</option>';
+  /* 2D is the default. Labels are legible without hovering, clicking hits what
+     you aimed at, and on a graph this size the third dimension mostly buys
+     nodes hiding behind other nodes. */
+  viewSel.value = "2d";
+
+  const themeSel = document.createElement("select");
+  themeSel.setAttribute("aria-label", "Colour theme");
+  themeSel.innerHTML = Object.keys(THEMES)
+    .map((k) => '<option value="' + k + '">' + THEMES[k].name + "</option>").join("");
+
   const legend = el("div", "bn-legend");
-  legend.innerHTML = Object.entries(KIND_COLOUR)
-    .map(([k, c]) => '<span><i style="background:' + c + '"></i>' + k + "</span>").join("");
   const gtag = el("span", "tag", "");
-  gbar.append(bRefresh, bSpin, bFit, legend, el("span", "sp"), gtag);
+  function paintLegend() {
+    const c = THEMES[themeSel.value].kinds;
+    legend.innerHTML = Object.entries(c)
+      .map(([k, v]) => '<span><i style="background:' + v + '"></i>' + k + "</span>").join("");
+  }
+  paintLegend();
+  gbar.append(bRefresh, viewSel, themeSel, bFit, bLabels, bSpin, legend,
+              el("span", "sp"), gtag);
   /* The stage and the detail panel are SIBLINGS inside a positioned wrapper,
      not parent and child. 3D Force-Graph takes ownership of the element it is
      given and clears it on mount, so an overlay parked inside the stage is
@@ -552,7 +610,7 @@ export function mount(host, root) {
   gwrap.append(gstage, sel, rail);
   panes.graph.append(gbar, gask, gwrap);
 
-  let G = null, spin = true, graphData = { nodes: [], links: [] };
+  let G = null, spin = false, graphData = { nodes: [], links: [] };
   let answer = null;          /* {hits, nodeIds:Set, docs:Map} while a question is open */
 
   async function drawGraph(force) {
@@ -575,9 +633,22 @@ export function mount(host, root) {
         return;
       }
       sel.hidden = true;
-      const Ctor = window.ForceGraph3D || window["3d-force-graph"];
+      const T = THEMES[themeSel.value] || THEMES.night;
+      const is2d = viewSel.value === "2d";
+
+      /* Two renderers from the same vendored bundle. ForceGraph (2D) draws to a
+         plain canvas, which is what lets labels be painted directly beside each
+         node — in 3D a label is a sprite that has to face the camera, so on a
+         graph this size they overlap into noise and the dots end up anonymous.
+         That is the actual complaint about the old view. */
+      const Ctor = is2d
+        ? (window.ForceGraph || window["force-graph"])
+        : (window.ForceGraph3D || window["3d-force-graph"]);
+      if (!Ctor) throw new Error(
+        (is2d ? "the 2D" : "the 3D") + " renderer did not load from /desktop/vendor/graph");
+
       G = Ctor()(gstage)
-        .backgroundColor("rgba(0,0,0,0)")
+        .backgroundColor(T.bg)
         .graphData(graphData)
         .nodeId("id")
         .nodeLabel((n) => n.label + " · " + n.kind)
@@ -586,23 +657,21 @@ export function mount(host, root) {
            still exists, and a reader should see that the answer is a small part
            of a larger picture rather than the whole of it. */
         .nodeColor((n) => (answer && !answer.nodeIds.has(n.id))
-          ? "rgba(150,160,170,.16)"
-          : (KIND_COLOUR[n.kind] || "#8f8ff0"))
+          ? T.dim
+          : (T.kinds[n.kind] || T.kinds.document))
         .nodeVal((n) => {
           const base = Math.max(1, Math.min(12, n.mentions || 1));
           return answer && answer.nodeIds.has(n.id) ? base * 2.2 : base;
         })
         .linkColor((l) => {
-          if (!answer) return "rgba(255,255,255,.24)";
+          if (!answer) return T.link;
           const a = l.source.id || l.source, b = l.target.id || l.target;
-          return (answer.nodeIds.has(a) && answer.nodeIds.has(b))
-            ? "rgba(63,211,182,.75)" : "rgba(255,255,255,.07)";
+          return (answer.nodeIds.has(a) && answer.nodeIds.has(b)) ? T.hi : T.dim;
         })
         /* Confidence, drawn. An extracted relation is a claim with a
            probability, and a graph whose edges all look alike is asserting
            certainty it does not have. */
         .linkWidth((l) => 0.3 + (l.conf || 0.5) * 2)
-        .linkOpacity(0.42)
         .linkDirectionalParticles((l) => (l.conf > 0.85 ? 2 : 0))
         .linkDirectionalParticleWidth(1.4)
         .onEngineStop(() => { if (!G.__fit) { G.__fit = true; G.zoomToFit(700, 50); } })
@@ -632,11 +701,40 @@ export function mount(host, root) {
                 }).join("")
               : '<div class="k" style="margin-top:9px">no source recorded</div>');
         });
+      /* Methods the two renderers do NOT share.
+         `linkOpacity` is 3D-only, and chaining it on the 2D graph threw
+         "is not a function" — which surfaced as "Could not draw" while a
+         perfectly good canvas sat behind the error panel. Feature-detect
+         rather than assume the APIs match, because they nearly do. */
+      if (typeof G.linkOpacity === "function") G.linkOpacity(0.42);
+
+      if (is2d) {
+        /* Paint the label with the node. Only above a zoom threshold, or a
+           dense graph becomes a wall of overlapping text — which is worse than
+           no labels, because it looks like the tool is broken. */
+        G.nodeCanvasObjectMode(() => "after")
+         .nodeCanvasObject((n, ctx, scale) => {
+           const lit = !answer || answer.nodeIds.has(n.id);
+           if (!lit || scale < 1.1) return;
+           const label = String(n.label || "");
+           ctx.font = `${Math.max(3.5, 11 / scale)}px ui-sans-serif, system-ui, sans-serif`;
+           ctx.textAlign = "center";
+           ctx.textBaseline = "top";
+           ctx.fillStyle = T.text;
+           const r = Math.sqrt(Math.max(1, Math.min(12, n.mentions || 1))) * 1.4;
+           ctx.fillText(label.length > 26 ? label.slice(0, 25) + "…" : label,
+                        n.x, n.y + r + 2 / scale);
+         })
+         .nodeRelSize(4)
+         .linkDirectionalParticles(0);
+      } else {
+        /* Orbit, only if asked. Off by default — see the Rotate button. */
+        (function tick() {
+          if (G && spin && G.scene) { G.scene().rotation.y += 0.0016; }
+          requestAnimationFrame(tick);
+        })();
+      }
       gtag.textContent = graphData.nodes.length + " entities · " + graphData.links.length + " relations";
-      (function tick() {
-        if (G && spin) { G.scene().rotation.y += 0.0016; }
-        requestAnimationFrame(tick);
-      })();
     } catch (e) {
       gtag.textContent = "";
       sel.hidden = false;
@@ -762,7 +860,43 @@ export function mount(host, root) {
   });
 
   bRefresh.addEventListener("click", () => { if (G) { G._destructor?.(); G = null; } gstage.querySelectorAll("canvas").forEach((c) => c.remove()); drawGraph(true); });
-  bSpin.addEventListener("click", function () { spin = !spin; this.classList.toggle("on", spin); });
+  /* Rotate only means anything in 3D, so it disables itself in 2D rather than
+     sitting there doing nothing when pressed. */
+  function syncControls() {
+    const is2d = viewSel.value === "2d";
+    bSpin.disabled = is2d;
+    bSpin.title = is2d ? "Rotation applies to the 3D view" : "Orbit the graph slowly";
+    bLabels.disabled = !is2d;
+    bLabels.title = is2d ? "Show a name beside each node"
+                         : "Labels are drawn on hover in the 3D view";
+  }
+  syncControls();
+
+  function redraw() {
+    if (G) { try { G._destructor?.(); } catch { /* gone */ } G = null; }
+    gstage.querySelectorAll("canvas").forEach((c) => c.remove());
+    syncControls();
+    paintLegend();
+    drawGraph(true);
+  }
+  viewSel.addEventListener("change", redraw);
+  themeSel.addEventListener("change", redraw);
+
+  let showLabels = true;
+  bLabels.addEventListener("click", function () {
+    showLabels = !showLabels;
+    this.classList.toggle("on", showLabels);
+    if (G && G.nodeCanvasObjectMode) {
+      G.nodeCanvasObjectMode(() => (showLabels ? "after" : "replace"));
+      G.nodeCanvasObject(showLabels ? G.nodeCanvasObject() : () => {});
+      redraw();
+    }
+  });
+
+  bSpin.addEventListener("click", function () {
+    spin = !spin;
+    this.classList.toggle("on", spin);
+  });
   bFit.addEventListener("click", () => G && G.zoomToFit(600, 50));
 
   /* ---- Documents -------------------------------------------------------- */

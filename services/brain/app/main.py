@@ -306,6 +306,36 @@ async def graph(collection: str | None = None, node: str | None = None,
               AND src = ANY(%(i)s::uuid[]) AND dst = ANY(%(i)s::uuid[])""",
         {"c": coll["id"], "i": ids},
     ) if ids else []
+
+    # The same provenance `expand()` attaches. Added here too because the Graph
+    # window loads THIS route, not /query — so without it, clicking a node in
+    # the full graph showed no source files at all, while clicking the same node
+    # inside an answer showed them. One of those was right and the split was
+    # invisible from the code.
+    if ids:
+        prov = db.q(
+            """SELECT e.id::text AS entity_id, d.id::text AS document_id,
+                      d.title, d.source, d.meta,
+                      count(DISTINCT r.chunk_id) AS asserts
+                 FROM rag.relation r
+                 JOIN rag.entity   e ON e.id IN (r.src, r.dst)
+                 JOIN rag.chunk    c ON c.id = r.chunk_id
+                 JOIN rag.document d ON d.id = c.document_id
+                WHERE e.id = ANY(%(i)s::uuid[])
+                GROUP BY e.id, d.id
+                ORDER BY count(DISTINCT r.chunk_id) DESC""",
+            {"i": ids},
+        )
+        by_entity: dict[str, list[dict]] = {}
+        for r in prov:
+            by_entity.setdefault(r["entity_id"], []).append({
+                "documentId": r["document_id"], "title": r["title"],
+                "source": r["source"], "meta": r["meta"] or {},
+                "asserts": r["asserts"],
+            })
+        for n in nodes:
+            n["docs"] = by_entity.get(n["id"], [])
+
     return {"nodes": nodes, "edges": edges, "collection": coll["name"]}
 
 
