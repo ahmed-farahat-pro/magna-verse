@@ -45,8 +45,10 @@ for i in $(seq 1 60); do
   fi
   # If dsh died, say so now rather than timing out in silence 60 seconds later.
   if ! kill -0 "$dsh_pid" 2>/dev/null; then
-    say "dsh exited during startup — see its output above"
-    exit 1
+    say "dsh exited during startup — its output is above this line."
+    say "Continuing without it: the desktop will serve, the agent will not."
+    dsh_pid=""
+    break
   fi
   sleep 1
   [ "$i" = 60 ] && say "dsh did not answer within 60s; starting the front door anyway"
@@ -73,18 +75,28 @@ cd /srv/backend
 "$UVICORN" app.main:app --host 0.0.0.0 --port "$PORT" --no-access-log &
 api_pid=$!
 
-# Whichever exits first takes the container with it. A half-running deployment
-# that answers some routes and not others is harder to diagnose than one that
-# is plainly down, and the platform will restart a dead container.
+# The front door is what keeps the container alive; dsh is allowed to die.
 #
-# Polled rather than `wait -n`, which needs bash 4.3. On an older shell it does
-# not merely fail to wait — it returns an error immediately, the script runs
-# straight into shutdown, and the container exits about a second after it
-# started. That is a deeply confusing way to discover a shell version, so this
-# uses only what every POSIX shell has.
-while kill -0 "$dsh_pid" 2>/dev/null && kill -0 "$api_pid" 2>/dev/null; do
-  sleep 2
+# This was the other way round, and it was the wrong trade. Taking the whole
+# container down when dsh exits turns a working sign-in page into a 502 with
+# nothing behind it — no /healthz, no Console, no way to see WHY, and a restart
+# loop that hides the original error in a wall of repeats. A desktop with a
+# dead agent is diagnosable; a 502 is not.
+#
+# So: if dsh goes, say so loudly and keep serving. The Console already degrades
+# to "service down" for the agent, which is the honest signal, and every other
+# route still works.
+#
+# Polled rather than `wait -n`, which needs bash 4.3 — on an older shell that
+# returns an error immediately and the container exits a second after starting.
+while kill -0 "$api_pid" 2>/dev/null; do
+  if [ -n "$dsh_pid" ] && ! kill -0 "$dsh_pid" 2>/dev/null; then
+    say "WARNING: dsh has exited. Auth and documents still work; chat, tools"
+    say "         and terminals will not until it is restarted."
+    dsh_pid=""
+  fi
+  sleep 5
 done
-kill -0 "$dsh_pid" 2>/dev/null || say "dsh exited"
-kill -0 "$api_pid" 2>/dev/null || say "the backend exited"
+
+say "the backend exited"
 shutdown
