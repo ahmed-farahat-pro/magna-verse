@@ -459,6 +459,31 @@ relationship:  C  —[refers to]→  <span class="hl">SP-114 rev C</span>  ←[i
     </figcaption>
   </figure>
 
+  <div class="box bad">
+    <span class="tag" style="background:var(--bad);color:var(--bg)">the one thing to get straight</span>
+    <p>
+      <b>“1st” means the method’s best <i>guess</i> — not that the document has
+      the answer.</b> Dense’s 1st means “this one’s meaning is closest to the
+      question”. Sparse’s 1st means “this one has the strongest word overlap”.
+      Neither method knows what the right answer is. They measure
+      <i>resemblance</i>, and resemblance is a guess about relevance.
+    </p>
+    <p>
+      There is also no “I found nothing” option. Search always returns its
+      nearest neighbours, so <b>something always comes 1st</b> — even for a
+      question your documents cannot answer at all. Ask about concrete when you
+      have no concrete documents and a contract clause will come first, looking
+      exactly as confident as a real answer.
+    </p>
+    <p style="margin-bottom:0">
+      This is precisely why hit@k, recall and MRR exist. If first place were
+      reliably correct, you would never need to score anything — you would just
+      trust the top result. <b>Ranking tells you what order to look in.
+      <code>similarity</code> tells you whether looking is worth it. Only reading
+      the passage tells you if it is the answer.</b>
+    </p>
+  </div>
+
   <p>The table simply reads those positions off, and turns each one into points:</p>
 
   <div class="scroll">
@@ -537,7 +562,7 @@ dense 2nd  →  1 ÷ (60 + 2)  =  <span class="hl">0.01613</span></div>
       <tbody>
         <tr><td>“what happens if we finish late?”</td><td><b>A</b></td><td><b class="win">A</b>, C, B</td></tr>
         <tr><td>“what is the anchor spacing?”</td><td><b>B</b> and <b>C</b></td><td>D, A, <b class="win">C</b></td></tr>
-        <tr><td>“who is the site engineer?”</td><td><b>A</b></td><td>D, B, C</td></tr>
+        <tr><td>“who is the site engineer?”</td><td><b>A</b></td><td>D, B, C&nbsp; <span class="lose">← D came 1st and is the IT policy</span></td></tr>
       </tbody>
     </table>
   </div>
