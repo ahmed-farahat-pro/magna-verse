@@ -70,6 +70,40 @@ cd /srv
 export MAGNA_API_URL="http://127.0.0.1:${PORT}"
 say "harness data client → ${MAGNA_API_URL}"
 
+# ── keep user data across redeploys, when a volume is mounted ────────────────
+# dsh keeps API keys (.credentials.yaml), the settings document (settings.yaml,
+# where "Add a model" writes a provider), agent sessions, per-app storages and
+# attachments under $DSH_HOME. This container is REBUILT on every deploy, so all
+# of that is erased — which is why an API key added through the UI vanishes on
+# the next deploy.
+#
+# The fix is to move ONLY that user data onto a persistent disk. The profile
+# (which plugins are installed) is baked into the image and must track it, so it
+# is deliberately left behind — persisting it would pin an old plugin set over a
+# new build.
+#
+# Add a Railway volume mounted at $MAGNA_DATA (default /data) and these paths
+# live on it, seeded from whatever the image shipped. No volume mounted → this
+# whole block is a no-op and behaviour is exactly as before.
+DSH_HOME="${DSH_HOME:-/root/.dsh}"
+DATA_DIR="${MAGNA_DATA:-/data}"
+if [ -d "$DATA_DIR" ] && [ -w "$DATA_DIR" ]; then
+  mkdir -p "$DSH_HOME" "$DATA_DIR/dsh"
+  for item in .credentials.yaml settings.yaml sessions storages attachments magna; do
+    src="$DSH_HOME/$item"; dst="$DATA_DIR/dsh/$item"
+    # First boot with a volume: move whatever the image shipped onto it once.
+    if [ ! -e "$dst" ] && [ -e "$src" ] && [ ! -L "$src" ]; then mv "$src" "$dst"; fi
+    # Directories must exist to be a symlink target; files dsh creates on write.
+    case "$item" in sessions|storages|attachments|magna) mkdir -p "$dst" ;; esac
+    rm -rf "$src" 2>/dev/null || true
+    ln -sfn "$dst" "$src"
+  done
+  say "persisting credentials, settings, sessions and storages on $DATA_DIR/dsh"
+else
+  say "no persistent volume at $DATA_DIR — credentials and settings reset each deploy"
+  say "  (add a Railway volume mounted at $DATA_DIR to keep them)"
+fi
+
 say "starting dsh on :${DSH_PORT}"
 dsh web --port "$DSH_PORT" &
 dsh_pid=$!
