@@ -88,9 +88,60 @@ RULES — breaking any of these means the app will not install:
    - return an unmount function that clears any interval or listener you set.
 
 Keep it small and self-contained. Prefer in-memory state unless asked otherwise.
-Make it actually work — the app will be run immediately.`;
+Make it actually work AND look finished — a DESIGN BRIEF follows with the size
+and visual style to build to. Treat it as part of the requirements.`;
 
 const UPLOAD_URL = "/desktop/__os/market/upload";
+
+/* ── Size and style, chosen by the person and folded into the prompt ─────────
+   The IDE generated apps that WORKED and looked plain — the preamble taught
+   correctness, not taste. These two axes fix that: the person picks a size and
+   a look, and each choice contributes concrete, checkable design direction to
+   the prompt. `window` is what the manifest sets; `brief` is design prose the
+   model can act on. The first option in each is the default. */
+const SIZES = [
+  { id: "compact",  label: "Compact",  window: "{ w: 380, h: 460, minW: 320, minH: 380, multi: false }",
+    brief: "A single-purpose tool sized like a widget (about 380x460). One column, generous touch targets, no wasted chrome." },
+  { id: "standard", label: "Standard", window: "{ w: 760, h: 580, minW: 420, minH: 380, multi: false }",
+    brief: "A standard app window (about 760x580). A clear header, one main area, room to breathe." },
+  { id: "large",    label: "Large",    window: "{ w: 1080, h: 720, minW: 640, minH: 460, multi: true }",
+    brief: "A large, multi-pane workspace (about 1080x720). A sidebar or list beside a detail area; it should fill the space, not float in the middle." },
+];
+
+const STYLES = [
+  { id: "magna", label: "MagnaVERSE", brief:
+    "Match the MagnaVERSE desktop so the app looks native to it. Dark glass on the OS tokens: " +
+    "background var(--glass-2, rgba(255,255,255,.03)); text var(--tx, #E6E8EC) and var(--tx-3, #8A8F98) for secondary; " +
+    "borders var(--glass-line-2, rgba(255,255,255,.1)); ONE blue accent var(--cyan, #4C86FF) for the primary action, " +
+    "green var(--private, #35D08A) for success. 10-12px radius, an 8px spacing rhythm, 13-14px text. Restrained and precise." },
+  { id: "minimal", label: "Minimal", brief:
+    "Clean and minimal: lots of whitespace, a near-monochrome palette on the OS tokens, one restrained accent, " +
+    "thin borders, larger type for hierarchy. Nothing decorative — every element earns its place." },
+  { id: "vibrant", label: "Vibrant", brief:
+    "Vivid and friendly: a tasteful gradient header, rounded 14-16px corners, a confident accent colour with a soft glow " +
+    "on the primary action, playful but still legible on the dark desktop. Keep contrast high." },
+  { id: "data", label: "Data-dense", brief:
+    "Operator/data-dense: compact rows, tabular numbers (font-variant-numeric: tabular-nums), tight 6-8px spacing, " +
+    "a monospace face for values, subtle zebra striping, small labels. Maximise information per pixel while staying scannable." },
+];
+
+/* The design brief prepended to the user's request, from the two choices. */
+function designBrief(sizeId, styleId) {
+  const size = SIZES.find((s) => s.id === sizeId) || SIZES[0];
+  const style = STYLES.find((s) => s.id === styleId) || STYLES[0];
+  return [
+    "DESIGN BRIEF — follow this as closely as the functional rules:",
+    "",
+    "Size: " + size.brief,
+    "In registerApp set window: " + size.window + ".",
+    "",
+    "Look: " + style.brief,
+    "",
+    "In every case: give custom properties a literal fallback (var(--tx, #E6E8EC)); scope every rule to " +
+    "[data-mv-app=\"<appId>\"]; use a consistent spacing scale and radius; style hover/active/focus states; " +
+    "and make the app fill its window rather than sitting in a small box in the corner. Make it look finished.",
+  ].join("\n");
+}
 
 export function mount(host, root, win) {
   root.setAttribute("data-mv-app", "magna-ide");
@@ -120,6 +171,27 @@ export function mount(host, root, win) {
   const files = { "package.json": "", "lib/index.js": "", "client/app.js": "" };
   let activeTab = "package.json";
   let previewUnmount = null;
+  let sizeId = SIZES[0].id;
+  let styleId = STYLES[0].id;
+
+  /* The two chip rows. First option selected by default; clicking swaps it. */
+  function drawChips() {
+    const rows = { size: { opts: SIZES, get: () => sizeId, set: (v) => { sizeId = v; } },
+                   style: { opts: STYLES, get: () => styleId, set: (v) => { styleId = v; } } };
+    for (const key of Object.keys(rows)) {
+      const host = el.querySelector('.ide-chips[data-choice="' + key + '"]');
+      const row = rows[key];
+      host.innerHTML = "";
+      for (const opt of row.opts) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ide-chip" + (opt.id === row.get() ? " on" : "");
+        b.textContent = opt.label;
+        b.addEventListener("click", () => { row.set(opt.id); drawChips(); });
+        host.appendChild(b);
+      }
+    }
+  }
 
   const FILE_ORDER = ["package.json", "lib/index.js", "client/app.js"];
 
@@ -171,7 +243,7 @@ export function mount(host, root, win) {
     stream.textContent = "";
     stream.classList.add("on");
 
-    const prompt = PREAMBLE + "\n\n---\n\nBuild this app:\n\n" + ask;
+    const prompt = PREAMBLE + "\n\n" + designBrief(sizeId, styleId) + "\n\n---\n\nBuild this app:\n\n" + ask;
 
     window.MVDsh.send(
       "magna-ide",
@@ -286,8 +358,9 @@ export function mount(host, root, win) {
   });
 
   drawTabs();
+  drawChips();
   updateButtons();
-  setStatus("Describe an app and press Generate.");
+  setStatus("Describe an app, pick a size and style, and press Generate.");
 
   return function unmount() {
     if (previewUnmount) { try { previewUnmount(); } catch { /* ignore */ } }
@@ -461,6 +534,14 @@ function layout() {
     <div class="ide-left">
       <label class="ide-lbl">Describe the app you want</label>
       <textarea class="ide-prompt" placeholder="e.g. A tip calculator: a bill amount, a tip percentage, and it shows the tip and the total."></textarea>
+      <div class="ide-choice">
+        <span class="ide-choice-lbl">Size</span>
+        <div class="ide-chips" data-choice="size"></div>
+      </div>
+      <div class="ide-choice">
+        <span class="ide-choice-lbl">Style</span>
+        <div class="ide-chips" data-choice="style"></div>
+      </div>
       <button type="button" class="ide-gen">Generate with the agent</button>
       <div class="ide-stream" aria-live="polite"></div>
       <div class="ide-tabs"></div>
@@ -493,6 +574,14 @@ function css() {
 [data-mv-app="magna-ide"] .ide-gen{height:36px;border-radius:9px;font:inherit;font-weight:640;cursor:pointer;
   color:var(--bg,#0B0D10);background:var(--tx,#E6E8EC);border:0}
 [data-mv-app="magna-ide"] .ide-gen[disabled]{opacity:.55;cursor:default}
+[data-mv-app="magna-ide"] .ide-choice{display:flex;align-items:center;gap:10px}
+[data-mv-app="magna-ide"] .ide-choice-lbl{font-size:11px;font-weight:640;color:var(--tx-3,#8A8F98);width:38px;flex:none}
+[data-mv-app="magna-ide"] .ide-chips{display:flex;gap:5px;flex-wrap:wrap}
+[data-mv-app="magna-ide"] .ide-chip{height:26px;padding:0 11px;border-radius:13px;font:inherit;font-size:11.5px;
+  cursor:pointer;color:var(--tx-3,#8A8F98);background:var(--glass-2,rgba(255,255,255,.04));
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.1));transition:all .12s}
+[data-mv-app="magna-ide"] .ide-chip:hover{color:var(--tx,#E6E8EC)}
+[data-mv-app="magna-ide"] .ide-chip.on{color:var(--bg,#0B0D10);background:var(--tx,#E6E8EC);border-color:var(--tx,#E6E8EC);font-weight:640}
 [data-mv-app="magna-ide"] .ide-stream{display:none;max-height:120px;overflow:auto;padding:8px 10px;border-radius:8px;
   font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap;color:var(--tx-3,#8A8F98);
   background:var(--glass-2,rgba(255,255,255,.04))}
