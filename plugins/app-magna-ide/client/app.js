@@ -85,7 +85,14 @@ RULES — breaking any of these means the app will not install:
    - NEVER set root.className (it is the window body). Scope every CSS rule to
      [data-mv-app="<appId>"], and give every custom property a literal fallback
      like var(--tx, #E6E8EC), var(--glass-2, rgba(255,255,255,.04)).
-   - return an unmount function that clears any interval or listener you set.
+   - BE INTERACTIVE. Attach event listeners for clicks, input, keydown, etc.
+     Bind app events on elements inside \`root\` (root.querySelector(...)
+     .addEventListener); bind global shortcuts on \`document\`. \`win\` is a small
+     metadata object ({ id, appId }) — you MAY call win.addEventListener for
+     window-level events and it is cleaned up for you, but do NOT expect other
+     DOM-window methods on it.
+   - return an unmount function that clears EVERY interval, timeout and listener
+     you set — an interval that outlives the window is the most common bug.
 
 Keep it small and self-contained. Prefer in-memory state unless asked otherwise.
 Make it actually work AND look finished — a DESIGN BRIEF follows with the size
@@ -332,8 +339,29 @@ export function mount(host, root, win) {
     preview.setAttribute("data-mv-app", appId);
     const url = "/desktop/plugins/" + appId + "/app.js?v=" + Date.now();
     const mod = await import(url);
-    const un = mod.mount(hostFor(appId), preview, { id: "magna-ide-preview", appId });
-    if (typeof un === "function") previewUnmount = un;
+    /* `win` is a metadata object, but interactive apps reach for
+       win.addEventListener expecting a window. Give it one: it delegates to the
+       real window and every listener is tracked, so closing the preview removes
+       them all — an app cannot leak a global listener past its own lifetime.
+       This mirrors what the desktop does, so preview and installed behave the
+       same. */
+    const win = makeWin({ id: "magna-ide-preview", appId });
+    const un = mod.mount(hostFor(appId), preview, win);
+    previewUnmount = function () {
+      try { if (typeof un === "function") un(); } finally { win.__dispose(); }
+    };
+  }
+
+  /* A window object that supports addEventListener/removeEventListener without
+     leaking. Kept here (not imported) so the IDE has no dependency on OS
+     internals; the desktop has its own copy for the same reason. */
+  function makeWin(meta) {
+    const tracked = [];
+    return Object.assign({}, meta, {
+      addEventListener(type, fn, opts) { window.addEventListener(type, fn, opts); tracked.push([type, fn, opts]); },
+      removeEventListener(type, fn, opts) { window.removeEventListener(type, fn, opts); },
+      __dispose() { for (const [t, f, o] of tracked) window.removeEventListener(t, f, o); tracked.length = 0; },
+    });
   }
 
   // ── export ─────────────────────────────────────────────────────────────

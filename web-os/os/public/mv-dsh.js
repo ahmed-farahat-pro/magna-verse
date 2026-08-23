@@ -1406,8 +1406,29 @@
       var p = mods[url] || (mods[url] = import(url));
       p.then(function (mod) {
         body.innerHTML = "";
+        /* The window object an app is handed carries its id and title, but
+           interactive apps reach for win.addEventListener expecting a window —
+           and without it they throw "win.addEventListener is not a function" and
+           never mount. Give it one, delegating to the real window, and TRACK
+           every listener so closing the app removes them all. Bound to `w` once
+           and idempotently: two mounts of a multi-window app share the shim, and
+           each window's listeners are cleaned when that window closes. */
+        var tracked = [];
+        if (typeof w.addEventListener !== "function") {
+          w.addEventListener = function (type, fn, opts) {
+            window.addEventListener(type, fn, opts); tracked.push([type, fn, opts]);
+          };
+          w.removeEventListener = function (type, fn, opts) {
+            window.removeEventListener(type, fn, opts);
+          };
+        }
         var un = mod.mount(MVApps.hostFor(appId), body, w);
-        if (typeof un === "function") live[w.id] = un;
+        /* Always store an unmounter, even if the app returned none, so the
+           tracked global listeners are removed when the window closes. */
+        live[w.id] = function () {
+          try { if (typeof un === "function") un(); }
+          finally { tracked.forEach(function (t) { window.removeEventListener(t[0], t[1], t[2]); }); tracked.length = 0; }
+        };
       }).catch(function (e) {
         body.innerHTML = '<div class="empty-msg">' + appId + " could not load: " + e.message + "</div>";
       });
