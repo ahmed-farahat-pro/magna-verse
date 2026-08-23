@@ -128,6 +128,14 @@ export async function apply(ctx) {
     parameters: {
       q: { type: "string", required: true, description: "The question, in the user's own words." },
       k: { type: "number", description: "How many passages to return. Default 8." },
+      where: {
+        type: "json",
+        description:
+          "Optional metadata filter, e.g. {\"status\":\"current\"} or " +
+          "{\"doc_type\":\"contract\"}. Use {\"status\":\"current\"} whenever the " +
+          "answer must not come from a superseded revision — two revisions of one " +
+          "document are near-identical in wording and retrieval cannot tell them apart.",
+      },
     },
     output: {
       schema: {
@@ -140,15 +148,21 @@ export async function apply(ctx) {
         text: v.ok
           ? ((v.hits || []).map((h, i) =>
               "[" + (i + 1) + "] " + (h.title || h.source) +
-              (h.heading ? " › " + h.heading : "") + "\n" + h.text).join("\n\n")
+              (h.heading ? " › " + h.heading : "") +
+              /* A superseded passage reads as authoritative unless it is
+                 labelled where the model will actually see it. */
+              (h.meta && h.meta.status && h.meta.status !== "current"
+                ? "  [" + h.meta.status.toUpperCase() + "]" : "") +
+              "\n" + h.text).join("\n\n")
              || "No passages matched.")
           : "Retrieval failed — do NOT answer from memory: " + v.error,
       }],
     },
     async execute(args) {
       try {
-        const r = await svc.post("/query", { q: args.q, k: args.k || 8, graph: false },
-                                 { timeoutMs: 60000 });
+        const r = await svc.post("/query",
+          { q: args.q, k: args.k || 8, graph: false, where: args.where || null },
+          { timeoutMs: 60000 });
         return { ok: true, hits: r.hits, error: "" };
       } catch (e) {
         return { ok: false, hits: [], error: e.message };
@@ -172,6 +186,15 @@ export async function apply(ctx) {
           k: args.k || null,
           hops: args.hops == null ? 1 : args.hops,
           graph: args.graph !== false,
+          /* These three were dropped on the floor until an audit went looking.
+             The service has supported all of them for a while and nothing in
+             the desktop could reach them — `where` in particular, which is the
+             only thing that reliably keeps a superseded revision out of an
+             answer and was measured taking those cases from 66.7% to 100%.
+             A feature the UI cannot call is a feature that does not exist. */
+          where: args.where || null,
+          rerank: args.rerank == null ? null : !!args.rerank,
+          candidates: args.candidates || null,
         }, { timeoutMs: 60000 });
 
       case "ingest": {
@@ -184,6 +207,10 @@ export async function apply(ctx) {
         const reindex = !!args.reindex;
         const r = await svc.post("/ingest", {
           source, collection: args.collection || null, reindex,
+          /* Applied over whatever the documents declare in their own front
+             matter, so a bulk import that knows these are all superseded
+             wins over a file that forgot to say so. */
+          meta: args.meta || null,
         });
         os.observe({
           appId: "brain", verb: reindex ? "reindex" : "ingest", target: source,
@@ -224,6 +251,25 @@ export async function apply(ctx) {
         catch (e) { return { up: false, error: e.message, base: svc.base }; }
 
       case "collections": {
+        /* Creating one was unreachable from the desktop: POST /collections
+           exists on the service and nothing here called it, so a second
+           collection could only be made with curl. That matters because
+           holding a fixed corpus apart from live data is the whole reason the
+           endpoint exists. */
+        const name = String(args.name || "").trim();
+        if (name) {
+          const made = await svc.post("/collections", {
+            name,
+            residency: args.residency || "private",
+            extract_graph: !!args.extract_graph,
+          });
+          os.observe({
+            appId: "brain", verb: "create", target: name,
+            summary: made.created ? "created collection " + name
+                                  : "collection " + name + " already existed",
+          });
+          return made;
+        }
         const h = await svc.get("/health");
         return { collections: h.collections || [] };
       }

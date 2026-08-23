@@ -11023,15 +11023,42 @@ MOUNT.chat = function(body, w){
   body.addEventListener("click", function(e){
     var a = e.target.closest("[data-ask]"); if(a){ fire(a.getAttribute("data-ask")); return; }
     var k = e.target.closest("[data-kb]");
-    if(k){ var on = k.getAttribute("aria-pressed") !== "true"; k.setAttribute("aria-pressed", String(on));
-           toast(on ? "Company Knowledge on — 8,400 documents searched when the question needs it"
-                    : "Company Knowledge off — answers use the model only"); return; }
+    if(k){
+      /* This toggle used to do nothing at all except flip an attribute, and
+         announce "8,400 documents" — a number with no source. The index holds
+         whatever it holds; asking it is one request. And the switch now
+         actually changes the turn rather than only the label. */
+      var on = k.getAttribute("aria-pressed") !== "true";
+      k.setAttribute("aria-pressed", String(on));
+      w.state.kb = on;
+      if(!on){ toast("Company Knowledge off — this thread answers from the model alone."); return; }
+      kbCount(function(n, err){
+        toast(err ? "Company Knowledge on — the index is not reachable right now (" + err + ")"
+                  : "Company Knowledge on — " + n + (n === 1 ? " document" : " documents") +
+                    " searched when a question needs them.");
+      });
+      return;
+    }
     var ef = e.target.closest("[data-eff]");
     if(ef){ var order=["Low","Medium","High","Max"], i=order.indexOf(w.state.effort);
             w.state.effort = order[(i+1)%4];
             body.querySelector("[data-efftx]").textContent = w.state.effort;
             toast("Reasoning effort: " + w.state.effort); return; }
   });
+  /* The live count, straight from the brain. Cached per window so toggling
+     twice is not two requests, and honest about being unreachable. */
+  function kbCount(cb){
+    if(w.state.kbN != null) return cb(w.state.kbN, null);
+    fetch("/desktop/__os/invoke", {
+      method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify({ appId:"brain", command:"health", args:{} }),
+    }).then(function(r){ return r.json(); }).then(function(j){
+      var n = j && j.result && j.result.counts && j.result.counts.documents;
+      if(typeof n !== "number") throw new Error("no count");
+      w.state.kbN = n; cb(n, null);
+    }).catch(function(e){ cb(null, e.message || "unavailable"); });
+  }
+
   function fire(text){
     text = (text||"").trim();
     /* An attachment on its own is a legitimate message — "what is this?" is
@@ -11089,7 +11116,15 @@ MOUNT.chat = function(body, w){
          keeps the shape it always had. Otherwise content blocks: text files are
          inlined and fenced with their own name, because a model handed three
          unlabelled documents cannot cite which one it used. */
-      var payload = text;
+      /* Off means off. Without this the toggle was decoration: brain_search is
+         registered for the session regardless, so the model would search
+         whatever the switch said. */
+      var body = w.state.kb === false
+        ? "Answer from your own knowledge only. Do not call brain_search or any "
+          + "document retrieval tool for this message.\n\n" + text
+        : text;
+
+      var payload = body;
       if(sent.length){
         var blocks = [];
         sent.forEach(function(at){
@@ -11100,7 +11135,7 @@ MOUNT.chat = function(body, w){
             blocks.push({ type:"image", mediaType: at.mediaType, data: at.data, name: at.name });
           }
         });
-        blocks.push({ type:"text", text: text || "What is this?" });
+        blocks.push({ type:"text", text: body || "What is this?" });
         payload = blocks;
       }
 

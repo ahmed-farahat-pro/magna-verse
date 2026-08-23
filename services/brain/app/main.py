@@ -218,7 +218,7 @@ async def query(body: QueryIn):
             {
                 "chunkId": h.chunk_id, "documentId": h.document_id,
                 "text": h.text, "lang": h.lang,
-                "source": h.source, "title": h.title,
+                "source": h.source, "title": h.title, "meta": h.meta,
                 "page": h.page, "heading": h.heading_path,
                 "score": round(h.score, 6),
                 # The fused score orders results; it does NOT say how good they

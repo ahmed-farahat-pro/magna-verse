@@ -68,6 +68,28 @@ const CSS = `
   border-radius:9px;background:var(--glass-1,rgba(255,255,255,.04));color:var(--tx,#fff);
   border:1px solid var(--glass-line-2,rgba(255,255,255,.14))}
 [data-mv-app="brain"] .bn-ask input:focus{outline:0;border-color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .bn-opts{flex:none;display:flex;gap:7px;align-items:center;flex-wrap:wrap;
+  padding:0 14px 11px;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.11))}
+[data-mv-app="brain"] .bn-opts select,[data-mv-app="brain"] .bn-opts .scope{
+  font:inherit;font-size:11.5px;padding:5px 9px;border-radius:8px;
+  background:var(--glass-1,rgba(255,255,255,.04));color:var(--tx-2,#b3c0c6);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.14))}
+[data-mv-app="brain"] .bn-opts .scope{flex:1;min-width:190px;
+  font-family:var(--mono,ui-monospace,monospace);font-size:11px}
+[data-mv-app="brain"] .bn-opts .scope:focus,[data-mv-app="brain"] .bn-opts select:focus{
+  outline:0;border-color:var(--accent,#3fd3b6)}
+[data-mv-app="brain"] .bn-opts .tog{font:inherit;font-size:11.5px;padding:5px 11px;border-radius:8px;
+  background:transparent;color:var(--tx-3,#87959c);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.14))}
+[data-mv-app="brain"] .bn-opts .tog[aria-pressed="true"]{color:var(--accent,#3fd3b6);
+  border-color:var(--accent,#3fd3b6);background:rgba(63,211,182,.10)}
+/* The similarity of the top hit is the only honest relevance number here — the
+   fused score is 1/(60+rank) and says nothing about quality. */
+[data-mv-app="brain"] .bn-hit .sim{font-variant-numeric:tabular-nums;color:var(--tx-3,#87959c)}
+[data-mv-app="brain"] .bn-hit .sim.low{color:var(--warn,#e8b339)}
+[data-mv-app="brain"] .bn-hit .stat{border:1px solid var(--warn,#e8b339);color:var(--warn,#e8b339);
+  border-radius:99px;padding:0 7px;font-size:9.5px;letter-spacing:.06em}
+[data-mv-app="brain"] .bn-hit.stale{border-color:rgba(232,179,57,.42)}
 [data-mv-app="brain"] .bn-body{flex:1;overflow-y:auto;padding:14px;min-height:0}
 
 [data-mv-app="brain"] .bn-hit{border:1px solid var(--glass-line,rgba(255,255,255,.11));
@@ -210,8 +232,62 @@ export function mount(host, root) {
   askIn.setAttribute("aria-label", "Question");
   const askBtn = el("button", "primary", "Ask");
   askBar.append(askIn, askBtn);
+
+  /* Controls for the three things the service has always supported and the
+     window could not reach. `where` matters most: two revisions of one
+     specification are near-identical in wording, and scoping to current is the
+     only thing that reliably keeps the superseded one out of an answer. */
+  const askOpts = el("div", "bn-opts");
+  const collSel = document.createElement("select");
+  collSel.setAttribute("aria-label", "Collection");
+  const scopeIn = document.createElement("input");
+  scopeIn.className = "scope";
+  scopeIn.placeholder = "scope — status:current, doc_type:contract";
+  scopeIn.setAttribute("aria-label", "Metadata filter");
+  const rrBtn = el("button", "tog", "Rerank");
+  rrBtn.type = "button";
+  rrBtn.setAttribute("aria-pressed", "false");
+  rrBtn.title = "Re-order results with a model judging each passage against the " +
+                "question. Slow — several seconds per query — and measured on the " +
+                "golden set it does not currently improve the ranking.";
+  askOpts.append(collSel, scopeIn, rrBtn);
+  rrBtn.addEventListener("click", () => {
+    rrBtn.setAttribute("aria-pressed",
+      rrBtn.getAttribute("aria-pressed") === "true" ? "false" : "true");
+  });
+
   const askBody = el("div", "bn-body");
-  panes.ask.append(askBar, askBody);
+  panes.ask.append(askBar, askOpts, askBody);
+
+  /* `a:b, c:d` → {a:"b", c:"d"}. Deliberately not JSON: nobody types braces
+     and quotes into a search bar, and a filter people will not use is a filter
+     that does not exist. */
+  function parseScope(text) {
+    const out = {};
+    String(text || "").split(",").forEach((pair) => {
+      const i = pair.indexOf(":");
+      if (i < 1) return;
+      const k = pair.slice(0, i).trim(), v = pair.slice(i + 1).trim();
+      if (k && v) out[k] = v;
+    });
+    return Object.keys(out).length ? out : null;
+  }
+
+  async function loadCollections() {
+    try {
+      const r = await host.invoke("collections", {});
+      const list = r.collections || [];
+      collSel.innerHTML = list.map((c) =>
+        '<option value="' + esc(c.name) + '">' + esc(c.name) + "</option>").join("");
+      /* Default to the one the desktop actually writes into, not whichever
+         sorts first — `eval` sorts before `workspace` and searching it by
+         accident would look like the index had lost everything. */
+      if (list.some((c) => c.name === "workspace")) collSel.value = "workspace";
+    } catch {
+      collSel.innerHTML = '<option value="">workspace</option>';
+    }
+  }
+  loadCollections();
 
   askBody.innerHTML =
     '<div class="bn-empty">Ask a question and every passage comes back with a citation — ' +
@@ -224,7 +300,12 @@ export function mount(host, root) {
     askBtn.disabled = true;
     askBody.innerHTML = '<div class="bn-empty">Searching…</div>';
     try {
-      const r = await host.invoke("ask", { q, hops: 2 });
+      const r = await host.invoke("ask", {
+        q, hops: 2,
+        collection: collSel.value || null,
+        where: parseScope(scopeIn.value),
+        rerank: rrBtn.getAttribute("aria-pressed") === "true",
+      });
       renderHits(r);
     } catch (e) {
       askBody.innerHTML = '<div class="bn-err">' + esc(e.message) + "</div>";
@@ -246,14 +327,28 @@ export function mount(host, root) {
     }
     askBody.innerHTML = hits.map((h) => {
       const rtl = h.lang === "ar";
+      const st = (h.meta || {}).status;
+      const stale = st && st !== "current";
+      /* Shown, and shown as a number, because it is the only signal here that
+         says how good a match is. Below 0.46 it is inside the range measured
+         for questions the corpus cannot answer at all, so it is marked rather
+         than left to look like every other result. */
+      const sim = typeof h.similarity === "number" ? h.similarity : null;
       const bits = [
         "<b>" + esc(h.title || (h.source || "").split("/").pop()) + "</b>",
+        stale ? '<span class="stat">' + esc(String(st).toUpperCase()) + "</span>" : null,
         h.heading ? esc(h.heading) : null,
         h.page != null ? "p." + h.page : null,
         esc(h.lang),
+        sim != null
+          ? '<span class="sim' + (sim < 0.46 ? " low" : "") + '" title="Cosine similarity to '
+            + 'your question. Below 0.46 is inside the range measured for questions this '
+            + 'corpus cannot answer.">' + sim.toFixed(3) + "</span>"
+          : null,
         '<span class="why">' + esc((h.why || []).join(" + ")) + "</span>",
       ].filter(Boolean);
-      return '<div class="bn-hit"><div class="cite">' + bits.join("<span>·</span>") + "</div>" +
+      return '<div class="bn-hit' + (stale ? " stale" : "") + '"><div class="cite">'
+             + bits.join("<span>·</span>") + "</div>" +
              '<div class="txt"' + (rtl ? ' dir="rtl"' : "") + ">" + esc(h.text) + "</div></div>";
     }).join("");
 

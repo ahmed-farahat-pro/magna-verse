@@ -29,6 +29,10 @@ class Hit:
     heading_path: str | None
     source: str
     title: str | None
+    #: The document's declared metadata. Carried onto the hit because a
+    #: superseded passage reads as authoritative unless it is labelled where
+    #: the reader — or the model — actually sees it.
+    meta: dict | None = None
     dense_rank: int | None = None
     sparse_rank: int | None = None
     #: Cosine similarity to the question, 0..1, from the dense half.
@@ -86,7 +90,7 @@ async def search(
     dense = db.q(
         """
         SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, c.text,
-               c.lang, c.page, c.heading_path, d.source, d.title,
+               c.lang, c.page, c.heading_path, d.source, d.title, d.meta,
                (c.embedding <=> %(v)s::vector) AS dist
           FROM rag.chunk c
           JOIN rag.document d ON d.id = c.document_id
@@ -109,7 +113,7 @@ async def search(
         WITH qq AS (SELECT websearch_to_tsquery('{cfg}', %(q)s) AS t,
                            websearch_to_tsquery('simple',  %(q)s) AS s)
         SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, c.text,
-               c.lang, c.page, c.heading_path, d.source, d.title,
+               c.lang, c.page, c.heading_path, d.source, d.title, d.meta,
                GREATEST(
                  ts_rank_cd(COALESCE(c.fts_en, ''::tsvector), qq.t),
                  ts_rank_cd(COALESCE(c.fts_ar, ''::tsvector), qq.t),
@@ -168,7 +172,7 @@ def _hit(r: dict) -> Hit:
     return Hit(
         chunk_id=r["chunk_id"], document_id=r["document_id"], text=r["text"],
         lang=r["lang"], page=r.get("page"), heading_path=r.get("heading_path"),
-        source=r["source"], title=r.get("title"),
+        source=r["source"], title=r.get("title"), meta=r.get("meta") or {},
     )
 
 
