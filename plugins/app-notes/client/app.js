@@ -142,6 +142,45 @@ export function mount(host, root, win) {
 [data-mv-app="notes"] .nt-empty{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;
   color:var(--tx-4, #6d7480);text-align:center;line-height:1.7;font-size:13px}
 [data-mv-app="notes"] .nt-err{color:var(--fail, #f26d6d)}
+[data-mv-app="notes"] .nt-ai-fab{position:fixed;bottom:12px;right:12px;z-index:30;width:38px;height:38px;
+  border-radius:50%;border:1px solid var(--glass-line-2, rgba(255,255,255,.14));
+  background:var(--accent, #3b82f6);color:#fff;font-size:17px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+[data-mv-app="notes"] .nt-ai-fab:hover{filter:brightness(1.15)}
+[data-mv-app="notes"] .nt-ai-panel{position:fixed;bottom:60px;right:12px;z-index:35;width:360px;max-height:480px;
+  border-radius:14px;background:var(--surface-2, #21242b);
+  border:1px solid var(--glass-line-2, rgba(255,255,255,.14));
+  box-shadow:0 18px 44px rgba(0,0,0,.42);display:flex;flex-direction:column;overflow:hidden}
+[data-mv-app="notes"] .nt-ai-panel[hidden]{display:none}
+[data-mv-app="notes"] .nt-ai-head{display:flex;align-items:center;gap:8px;padding:10px 14px;
+  border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));flex:none}
+[data-mv-app="notes"] .nt-ai-head .nt-ai-title{flex:1;font-size:13px;font-weight:600;color:var(--tx, #fff)}
+[data-mv-app="notes"] .nt-ai-head button{background:transparent;border:0;color:var(--tx-3, #9aa1ad);
+  cursor:pointer;font-size:15px;padding:2px 6px;border-radius:6px}
+[data-mv-app="notes"] .nt-ai-head button:hover{color:var(--tx, #fff);background:var(--glass-3, rgba(255,255,255,.09))}
+[data-mv-app="notes"] .nt-ai-msgs{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px;
+  min-height:180px;max-height:340px}
+[data-mv-app="notes"] .nt-ai-msg{padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.55;
+  max-width:92%;word-wrap:break-word}
+[data-mv-app="notes"] .nt-ai-msg.user{background:var(--accent, #3b82f6);color:#fff;align-self:flex-end;
+  border-bottom-right-radius:3px}
+[data-mv-app="notes"] .nt-ai-msg.ai{background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx-2, #c6cad2);
+  align-self:flex-start;border-bottom-left-radius:3px}
+[data-mv-app="notes"] .nt-ai-msg.ai code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12px;background:var(--glass-1, rgba(255,255,255,.04));padding:1px 4px;border-radius:3px}
+[data-mv-app="notes"] .nt-ai-msg.tool{background:var(--glass-1, rgba(255,255,255,.03));color:var(--tx-4, #6d7480);
+  align-self:flex-start;font-size:11.5px;border:1px dashed var(--glass-line, rgba(255,255,255,.11));
+  padding:6px 10px}
+[data-mv-app="notes"] .nt-ai-input{display:flex;gap:6px;padding:10px 14px;
+  border-top:1px solid var(--glass-line, rgba(255,255,255,.11));flex:none}
+[data-mv-app="notes"] .nt-ai-input input{flex:1;font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;
+  background:var(--glass-1, rgba(255,255,255,.04));color:var(--tx, #fff);
+  border:1px solid var(--glass-line-2, rgba(255,255,255,.14))}
+[data-mv-app="notes"] .nt-ai-input input:focus{outline:0;border-color:var(--accent, #3b82f6)}
+[data-mv-app="notes"] .nt-ai-input button{min-height:34px;padding:0 12px;font-size:12.5px;border-radius:9px;
+  background:var(--accent, #3b82f6);color:#fff;cursor:pointer;border-color:transparent}
+[data-mv-app="notes"] .nt-ai-input button:disabled{opacity:.5;cursor:default}
+[data-mv-app="notes"] .nt-ai-thinking{color:var(--tx-4, #6d7480);font-size:12px;padding:4px 14px;font-style:italic}
 /* The rules above set display on elements this app also toggles with the
    hidden attribute, and a class beats the browser's own [hidden] rule on
    specificity every time. Without this line, hiding the head or the empty
@@ -242,6 +281,30 @@ export function mount(host, root, win) {
   main.append(head, editor, prevEl, emptyEl, foot);
   bodyEl.append(side, main);
   root.append(cap, bodyEl);
+
+  /* ---- AI panel ---------------------------------------------------------- */
+  const aiPanel = el("div", "nt-ai-panel");
+  aiPanel.hidden = true;
+  const aiHead = el("div", "nt-ai-head");
+  const aiTitleEl = el("span", "nt-ai-title", "AI Assistant");
+  const aiClose = el("button", null, "\u00d7");
+  aiClose.setAttribute("aria-label", "Close AI panel");
+  aiHead.append(aiTitleEl, aiClose);
+  const aiMsgs = el("div", "nt-ai-msgs");
+  const aiThinkingEl = el("div", "nt-ai-thinking");
+  const aiInputWrap = el("div", "nt-ai-input");
+  const aiIn = document.createElement("input");
+  aiIn.type = "text";
+  aiIn.placeholder = "Ask AI to write, organize, or find notes\u2026";
+  aiIn.setAttribute("aria-label", "Ask AI about notes");
+  const aiSendBtn = el("button", null, "Send");
+  aiSendBtn.type = "button";
+  aiInputWrap.append(aiIn, aiSendBtn);
+  aiPanel.append(aiHead, aiMsgs, aiThinkingEl, aiInputWrap);
+  const aiFab = el("button", "nt-ai-fab", "\u2728");
+  aiFab.setAttribute("aria-label", "Open AI assistant");
+  aiFab.type = "button";
+  root.append(aiFab, aiPanel);
 
   /* ---- little helpers --------------------------------------------------- */
 
@@ -747,6 +810,141 @@ export function mount(host, root, win) {
     const p = el("div", "nt-none nt-err", "Notes could not load: " + e.message);
     listEl.appendChild(p);
     renderEditor();
+  });
+
+  /* ---- AI panel logic ---------------------------------------------------- */
+  let aiSessionId = null;
+  let aiRunning = false;
+  let aiStreamEl = null;
+  let aiStreamText = "";
+  const rpc = (m, p) => window.MVDsh.rpc(m, p || {});
+
+  function aiScroll() { aiMsgs.scrollTop = aiMsgs.scrollHeight; }
+
+  function aiAddMsg(role, text) {
+    const n = el("div", "nt-ai-msg " + role);
+    n.textContent = text;
+    aiMsgs.appendChild(n);
+    aiScroll();
+    return n;
+  }
+
+  function aiAddToolMsg(text) {
+    const n = el("div", "nt-ai-msg tool");
+    n.textContent = "\u2699 " + text;
+    aiMsgs.appendChild(n);
+    aiScroll();
+  }
+
+  async function aiEnsureSession() {
+    if (aiSessionId) return aiSessionId;
+    const v = await rpc("session.create", { agentPreset: "standard" });
+    aiSessionId = v.sessionId;
+    await rpc("session.selectModel", {
+      sessionId: aiSessionId,
+      provider: MVDsh.model.provider,
+      model: MVDsh.model.model,
+    });
+    return aiSessionId;
+  }
+
+  async function doAiSend() {
+    if (aiRunning) return;
+    const text = aiIn.value.trim();
+    if (!text) return;
+    aiIn.value = "";
+    aiAddMsg("user", text);
+    aiRunning = true;
+    aiSendBtn.disabled = true;
+    aiThinkingEl.textContent = "Thinking\u2026";
+
+    try {
+      await aiEnsureSession();
+      let context = "";
+      if (note) {
+        context = "\n\n[Current note: \"" + note.title + "\" (id: " + note.id + ")]\n" +
+                  "Tags: " + (note.tags || []).join(", ") + "\n" +
+                  "Content:\n---\n" + (note.md || "").slice(0, 2000) + "\n---\n";
+      } else {
+        context = "\n\n[No note is currently open.]";
+      }
+
+      const systemPrompt = "You are the Notes AI assistant inside the MagnaVERSE Notes app. " +
+        "You can create, read, search, and manage notes. Notes are quick captures — keep them short. " +
+        "Available tools: notes_create (create a note), notes_read (read a note), " +
+        "notes_search (search notes). Markdown is supported. Tags help organize notes." +
+        context;
+
+      aiStreamEl = aiAddMsg("ai", "");
+      aiStreamText = "";
+
+      const off = MVDsh.on((kind, payload) => {
+        if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
+        const ev = payload;
+        if (ev.type === "text/delta") {
+          aiStreamText += ev.data || "";
+          aiStreamEl.textContent = aiStreamText;
+          aiScroll();
+        } else if (ev.type === "tool/call") {
+          const name = ev.data && ev.data.name ? ev.data.name : "tool";
+          const args = ev.data && ev.data.arguments ? ev.data.arguments : {};
+          aiAddToolMsg("Calling " + name + "(" + JSON.stringify(args).slice(0, 120) + ")");
+        } else if (ev.type === "tool/result") {
+          const ok = ev.data && !ev.data.error;
+          aiAddToolMsg("Tool result: " + (ok ? "done" : (ev.data && ev.data.error) || "error"));
+          if (ev.data && ev.data.name && ev.data.arguments) {
+            routeNoteToolCall(ev.data.name, ev.data.arguments).catch(() => {});
+          }
+        }
+      });
+
+      await rpc("session.prompt", {
+        sessionId: aiSessionId, mode: "queue",
+        content: [{ type: "text", text: systemPrompt + "\n\nUser: " + text }],
+        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+
+      await new Promise((resolve) => {
+        const check = MVDsh.on((kind, payload) => {
+          if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
+          if (payload.type === "turn/end" || payload.type === "error") { check(); resolve(); }
+        });
+        setTimeout(() => { check(); resolve(); }, 60000);
+      });
+      off();
+    } catch (e) {
+      aiAddMsg("ai", "Error: " + e.message);
+    } finally {
+      aiRunning = false;
+      aiSendBtn.disabled = false;
+      aiThinkingEl.textContent = "";
+      aiStreamEl = null;
+      aiStreamText = "";
+    }
+  }
+
+  async function routeNoteToolCall(name, args) {
+    if (name === "notes_create") {
+      const r = await host.invoke("create", { text: args.text, title: args.title, tags: args.tags });
+      await refresh();
+      return r;
+    }
+    if (name === "notes_read") {
+      return host.invoke("read", { id: args.id });
+    }
+    if (name === "notes_search") {
+      return host.invoke("search", { q: args.q, tag: args.tag });
+    }
+  }
+
+  aiFab.addEventListener("click", () => {
+    aiPanel.hidden = !aiPanel.hidden;
+    if (!aiPanel.hidden) aiIn.focus();
+  });
+  aiClose.addEventListener("click", () => { aiPanel.hidden = true; });
+  aiSendBtn.addEventListener("click", doAiSend);
+  aiIn.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); doAiSend(); }
   });
 
   /* Returned to the OS and called when the window closes. The interval above

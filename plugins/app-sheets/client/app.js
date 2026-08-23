@@ -102,6 +102,44 @@ export function mount(host, root, win) {
   color:var(--tx, #fff);box-shadow:inset 2px 0 0 var(--accent, #3b82f6)}
 [data-mv-app="sheets"] .sh-side .sub{display:block;font-size:10.5px;color:var(--tx-4, #6d7480);margin-top:2px}
 
+[data-mv-app="sheets"] .sh-ai-fab{position:absolute;bottom:36px;right:10px;z-index:30;width:36px;height:36px;
+  border-radius:50%;border:1px solid var(--glass-line-2, rgba(255,255,255,.14));
+  background:var(--accent, #3b82f6);color:#fff;font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+[data-mv-app="sheets"] .sh-ai-fab:hover{filter:brightness(1.15)}
+[data-mv-app="sheets"] .sh-ai-panel{position:absolute;bottom:0;right:0;z-index:35;width:360px;max-height:100%;
+  background:var(--surface-2, #21242b);border-left:1px solid var(--glass-line, rgba(255,255,255,.11));
+  display:flex;flex-direction:column;overflow:hidden}
+[data-mv-app="sheets"] .sh-ai-panel[hidden]{display:none}
+[data-mv-app="sheets"] .sh-ai-head{display:flex;align-items:center;gap:8px;padding:10px 14px;
+  border-bottom:1px solid var(--glass-line, rgba(255,255,255,.11));flex:none}
+[data-mv-app="sheets"] .sh-ai-head .sh-ai-title{flex:1;font-size:13px;font-weight:600;color:var(--tx, #fff)}
+[data-mv-app="sheets"] .sh-ai-head button{background:transparent;border:0;color:var(--tx-3, #9aa1ad);
+  cursor:pointer;font-size:15px;padding:2px 6px;border-radius:6px}
+[data-mv-app="sheets"] .sh-ai-head button:hover{color:var(--tx, #fff);background:var(--glass-3, rgba(255,255,255,.09))}
+[data-mv-app="sheets"] .sh-ai-msgs{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+[data-mv-app="sheets"] .sh-ai-msg{padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.55;
+  max-width:92%;word-wrap:break-word}
+[data-mv-app="sheets"] .sh-ai-msg.user{background:var(--accent, #3b82f6);color:#fff;align-self:flex-end;
+  border-bottom-right-radius:3px}
+[data-mv-app="sheets"] .sh-ai-msg.ai{background:var(--glass-2, rgba(255,255,255,.06));color:var(--tx-2, #c6cad2);
+  align-self:flex-start;border-bottom-left-radius:3px}
+[data-mv-app="sheets"] .sh-ai-msg.ai code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12px;background:var(--glass-1, rgba(255,255,255,.04));padding:1px 4px;border-radius:3px}
+[data-mv-app="sheets"] .sh-ai-msg.tool{background:var(--glass-1, rgba(255,255,255,.03));color:var(--tx-4, #6d7480);
+  align-self:flex-start;font-size:11.5px;border:1px dashed var(--glass-line, rgba(255,255,255,.11));
+  padding:6px 10px}
+[data-mv-app="sheets"] .sh-ai-input{display:flex;gap:6px;padding:10px 14px;
+  border-top:1px solid var(--glass-line, rgba(255,255,255,.11));flex:none}
+[data-mv-app="sheets"] .sh-ai-input input{flex:1;font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;
+  background:var(--glass-1, rgba(255,255,255,.04));color:var(--tx, #fff);
+  border:1px solid var(--glass-line-2, rgba(255,255,255,.14))}
+[data-mv-app="sheets"] .sh-ai-input input:focus{outline:0;border-color:var(--accent, #3b82f6)}
+[data-mv-app="sheets"] .sh-ai-input button{min-height:34px;padding:0 12px;font-size:12.5px;border-radius:9px;
+  background:var(--accent, #3b82f6);color:#fff;cursor:pointer;border-color:transparent}
+[data-mv-app="sheets"] .sh-ai-input button:disabled{opacity:.5;cursor:default}
+[data-mv-app="sheets"] .sh-ai-thinking{color:var(--tx-4, #6d7480);font-size:12px;padding:4px 14px;font-style:italic}
+
 [data-mv-app="sheets"] .sh-wrap{flex:1;overflow:auto;min-width:0;outline:0;position:relative}
 [data-mv-app="sheets"] table.sh{border-collapse:separate;border-spacing:0;table-layout:fixed}
 [data-mv-app="sheets"] table.sh th,[data-mv-app="sheets"] table.sh td{
@@ -211,6 +249,30 @@ export function mount(host, root, win) {
   root.appendChild(bar);
   root.appendChild(body);
   root.appendChild(status);
+
+  /* ---- AI panel ---------------------------------------------------------- */
+  const aiPanel = el("div", "sh-ai-panel");
+  aiPanel.hidden = true;
+  const aiHead = el("div", "sh-ai-head");
+  const aiTitle = el("span", "sh-ai-title", "AI Assistant");
+  const aiClose = el("button", null, "\u00d7");
+  aiClose.setAttribute("aria-label", "Close AI panel");
+  aiHead.append(aiTitle, aiClose);
+  const aiMsgs = el("div", "sh-ai-msgs");
+  const aiThinking = el("div", "sh-ai-thinking");
+  const aiInputWrap = el("div", "sh-ai-input");
+  const aiIn = document.createElement("input");
+  aiIn.type = "text";
+  aiIn.placeholder = "Ask AI to calculate, fill cells, create formulas\u2026";
+  aiIn.setAttribute("aria-label", "Ask AI about this sheet");
+  const aiSend = el("button", null, "Send");
+  aiSend.type = "button";
+  aiInputWrap.append(aiIn, aiSend);
+  aiPanel.append(aiHead, aiMsgs, aiThinking, aiInputWrap);
+  const aiFab = el("button", "sh-ai-fab", "\u2728");
+  aiFab.setAttribute("aria-label", "Open AI assistant");
+  aiFab.type = "button";
+  root.append(aiFab, aiPanel);
 
   /* ---- state -------------------------------------------------------------
      `state` is the last projection the host sent. Nothing is computed from it
@@ -1291,6 +1353,137 @@ export function mount(host, root, win) {
     const p = el("p", null, "Sheets could not load: " + e.message);
     p.style.padding = "20px";
     wrap.appendChild(p);
+  });
+
+  /* ---- AI panel logic ---------------------------------------------------- */
+  let aiSessionId = null;
+  let aiRunning = false;
+  let aiStreamEl = null;
+  let aiStreamText = "";
+  const rpc = (m, p) => window.MVDsh.rpc(m, p || {});
+
+  function aiScroll() { aiMsgs.scrollTop = aiMsgs.scrollHeight; }
+
+  function aiAddMsg(role, text) {
+    const n = el("div", "sh-ai-msg " + role);
+    n.textContent = text;
+    aiMsgs.appendChild(n);
+    aiScroll();
+    return n;
+  }
+
+  function aiAddToolMsg(text) {
+    const n = el("div", "sh-ai-msg tool");
+    n.textContent = "\u2699 " + text;
+    aiMsgs.appendChild(n);
+    aiScroll();
+  }
+
+  async function aiEnsureSession() {
+    if (aiSessionId) return aiSessionId;
+    const v = await rpc("session.create", { agentPreset: "standard" });
+    aiSessionId = v.sessionId;
+    await rpc("session.selectModel", {
+      sessionId: aiSessionId,
+      provider: MVDsh.model.provider,
+      model: MVDsh.model.model,
+    });
+    return aiSessionId;
+  }
+
+  async function doAiSend() {
+    if (aiRunning) return;
+    const text = aiIn.value.trim();
+    if (!text) return;
+    aiIn.value = "";
+    aiAddMsg("user", text);
+    aiRunning = true;
+    aiSend.disabled = true;
+    aiThinking.textContent = "Thinking\u2026";
+
+    try {
+      await aiEnsureSession();
+      let context = "\n\n[Current sheet: \"" + (state ? state.title : "none") + "\" (id: " + (state ? state.id : "none") + ")]\n";
+      if (state) {
+        context += "Dimensions: " + state.cols + " cols x " + state.rows + " rows\n";
+        context += "Used cells: " + Object.keys(state.cells || {}).length + "\n";
+      }
+
+      const systemPrompt = "You are the Sheets AI assistant inside the MagnaVERSE Sheets app. " +
+        "You can read and write spreadsheet cells, create formulas, and manage sheets. " +
+        "Available tools: sheets_read (read cells), sheets_set (write cells with values or formulas), " +
+        "sheets_find (search cells), sheets_list (list sheets). " +
+        "Formulas start with = and support: SUM, AVG, MIN, MAX, COUNT, IF, and arithmetic (+,-,*,/,^,%)." +
+        context;
+
+      aiStreamEl = aiAddMsg("ai", "");
+      aiStreamText = "";
+
+      const off = MVDsh.on((kind, payload) => {
+        if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
+        const ev = payload;
+        if (ev.type === "text/delta") {
+          aiStreamText += ev.data || "";
+          aiStreamEl.textContent = aiStreamText;
+          aiScroll();
+        } else if (ev.type === "tool/call") {
+          const name = ev.data && ev.data.name ? ev.data.name : "tool";
+          const args = ev.data && ev.data.arguments ? ev.data.arguments : {};
+          aiAddToolMsg("Calling " + name + "(" + JSON.stringify(args).slice(0, 120) + ")");
+        } else if (ev.type === "tool/result") {
+          const ok = ev.data && !ev.data.error;
+          aiAddToolMsg("Tool result: " + (ok ? "done" : (ev.data && ev.data.error) || "error"));
+          if (ev.data && ev.data.name && ev.data.arguments) {
+            routeSheetToolCall(ev.data.name, ev.data.arguments).catch(() => {});
+          }
+        }
+      });
+
+      await rpc("session.prompt", {
+        sessionId: aiSessionId, mode: "queue",
+        content: [{ type: "text", text: systemPrompt + "\n\nUser: " + text }],
+        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+
+      await new Promise((resolve) => {
+        const check = MVDsh.on((kind, payload) => {
+          if (kind !== "session/event" || !payload || payload.sessionId !== aiSessionId) return;
+          if (payload.type === "turn/end" || payload.type === "error") { check(); resolve(); }
+        });
+        setTimeout(() => { check(); resolve(); }, 60000);
+      });
+      off();
+    } catch (e) {
+      aiAddMsg("ai", "Error: " + e.message);
+    } finally {
+      aiRunning = false;
+      aiSend.disabled = false;
+      aiThinking.textContent = "";
+      aiStreamEl = null;
+      aiStreamText = "";
+    }
+  }
+
+  async function routeSheetToolCall(name, args) {
+    if (name === "sheets_set" && args.cells) {
+      for (const c of args.cells) {
+        await host.invoke("set", { id: state && state.id, ref: c.ref, value: c.value });
+      }
+    } else if (name === "sheets_read") {
+      return host.invoke("used", { id: state && state.id });
+    } else if (name === "sheets_find") {
+      return host.invoke("find", { id: state && state.id, q: args.q });
+    }
+  }
+
+  aiFab.addEventListener("click", () => {
+    aiPanel.hidden = !aiPanel.hidden;
+    if (!aiPanel.hidden) aiIn.focus();
+  });
+  aiClose.addEventListener("click", () => { aiPanel.hidden = true; });
+  aiSend.addEventListener("click", doAiSend);
+  aiIn.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); doAiSend(); }
   });
 
   /* Returned to the OS and called when the window closes. The interval also

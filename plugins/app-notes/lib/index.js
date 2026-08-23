@@ -549,6 +549,32 @@ export async function apply(ctx) {
       case "delete":
         return store.remove(String(args.id || ""));
 
+      case "ai_context": {
+        const cards = await store.list();
+        const currentNote = args.id ? await store.read(args.id).catch(() => null) : null;
+        return {
+          app: "notes",
+          noteCount: cards.length,
+          notes: cards.slice(0, 20).map((c) => ({
+            id: c.id, title: c.title, tags: c.tags, pinned: c.pinned,
+          })),
+          currentNote: currentNote ? {
+            id: currentNote.id,
+            title: currentNote.title,
+            md: currentNote.md,
+            tags: currentNote.tags,
+          } : null,
+          capabilities: [
+            "Create new notes (notes_create)",
+            "Read notes (notes_read)",
+            "Search notes (notes_search)",
+            "Append to notes via os_invoke",
+            "Pin/unpin notes",
+            "Add tags to notes",
+          ],
+        };
+      }
+
       default:
         throw new Error('notes: unknown command "' + command + '"');
     }
@@ -577,10 +603,10 @@ export async function apply(ctx) {
     permissions: { grant: ["notes:read", "notes:write"], deny: ["fs:write", "net:egress"] },
     contributes: {
       tools: ["notes_create", "notes_search", "notes_read"],
-      commands: ["list", "read", "create", "write", "append", "pin", "search", "tags", "delete"],
+      commands: ["list", "read", "create", "write", "append", "pin", "search", "tags", "delete", "ai_context"],
       /* Commands that only read. The window polls `list` every few seconds and
          journalling that teaches the brain that the user polls. */
-      readOnly: ["list", "read", "search", "tags"],
+      readOnly: ["list", "read", "search", "tags", "ai_context"],
       /* How these commands look as a form, so callers that generate UI — the
          Workflow palette — offer real fields instead of a hand-written JSON
          blob. `pick` resolves its options by CALLING the command in `from`, so

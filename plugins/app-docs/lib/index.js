@@ -826,6 +826,35 @@ export async function apply(ctx) {
         return { imported, remaining: strandedLocal() };
       }
 
+      /**
+       * AI context: the current state of the Docs app, so the AI panel can
+       * send it along with the user's message to the agent session.
+       */
+      case "ai_context": {
+        const who = callerFor(caller);
+        const allDocs = await store.list();
+        const currentDoc = args.id ? await store.read(args.id).catch(() => null) : null;
+        return {
+          app: "docs",
+          documentCount: allDocs.length,
+          documents: allDocs.slice(0, 20).map((d) => ({ id: d.id, title: d.title })),
+          currentDocument: currentDoc ? {
+            id: currentDoc.id,
+            title: currentDoc.title,
+            body: currentDoc.body,
+            words: currentDoc.meta && currentDoc.meta.words,
+          } : null,
+          capabilities: [
+            "Create new documents (docs_create)",
+            "Read documents (docs_read)",
+            "Append text to documents (docs_append)",
+            "List all documents (docs_list)",
+            "Search documents (docs_search)",
+            "Save/overwrite document content via os_invoke",
+          ],
+        };
+      }
+
       default:
         throw new Error('docs: unknown command "' + command + '"');
     }
@@ -869,11 +898,12 @@ export async function apply(ctx) {
     contributes: {
       tools: ["docs_list", "docs_search", "docs_create", "docs_read", "docs_append"],
       commands: ["list", "read", "search", "save", "create", "append", "write",
-                 "rename", "duplicate", "delete", "restore", "export", "status", "import_local"],
+                 "rename", "duplicate", "delete", "restore", "export", "status", "import_local",
+                 "ai_context"],
       /* Commands that only read. Polling these must not enter the journal —
          the window asks for `list` every two seconds and `status` on every
          mount, and a brain trained on that learns that the user polls. */
-      readOnly: ["list", "read", "search", "export", "status"],
+      readOnly: ["list", "read", "search", "export", "status", "ai_context"],
       /* How these commands look as a form, so callers that generate UI — the
          Workflow palette today — can offer real fields instead of asking for a
          hand-written JSON blob. `pick` resolves its options by calling the

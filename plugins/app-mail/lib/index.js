@@ -390,6 +390,29 @@ export async function apply(ctx) {
         return smtp.verifySend(a, await secretFor(a));
       }
 
+      case "ai_context": {
+        const a = current();
+        if (!a) return { app: "mail", connected: false, messages: [], capabilities: [] };
+        const msgs = store.messages(a.id, null).slice(0, 20).map(strip);
+        return {
+          app: "mail",
+          connected: true,
+          account: { address: a.address, kind: a.kind },
+          messageCount: msgs.length,
+          messages: msgs.map((m) => ({
+            id: m.id, subject: m.subject, from: m.from && m.from.address,
+            date: m.date, seen: m.seen,
+          })),
+          capabilities: [
+            "Search mailbox (mail_search)",
+            "Read messages (mail_read)",
+            "List recent messages (mail_list)",
+            "Draft emails for review (via os_invoke)",
+            "Note: sending requires human approval in the composer",
+          ],
+        };
+      }
+
       default:
         throw new Error('mail: unknown command "' + command + '"');
     }
@@ -421,9 +444,9 @@ export async function apply(ctx) {
     contributes: {
       tools: ["mail_search", "mail_read", "mail_list"],
       commands: ["state", "test", "connect", "disconnect", "sync", "folders", "list", "read", "search",
-                 "m365Start", "m365Poll", "sendPreview", "send", "testSend"],
+                 "m365Start", "m365Poll", "sendPreview", "send", "testSend", "ai_context"],
       /* Polling `state` and `list` must not fill the activity journal. */
-      readOnly: ["state", "list", "folders", "sendPreview"],
+      readOnly: ["state", "list", "folders", "sendPreview", "ai_context"],
     },
     clientRoot: resolve(HERE, "..", "client"),
     clientEntry: "app.js",

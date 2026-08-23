@@ -1061,6 +1061,39 @@ export async function apply(ctx) {
         return csvImport(caller, rec, a);
       }
 
+      case "ai_context": {
+        const sheets = await store.list(caller);
+        const currentSheetId = await currentId(caller);
+        let currentSheet = null;
+        if (a.id || currentSheetId) {
+          try {
+            const rec = await loadSheet(caller, a.id || currentSheetId, CACHE_MS);
+            currentSheet = {
+              id: rec.id, title: rec.title,
+              cols: rec.body.cols, rows: rec.body.rows,
+              cellCount: Object.keys(rec.body.cells).length,
+              formulas: metaOf(rec.body).formulas,
+            };
+          } catch {}
+        }
+        return {
+          app: "sheets",
+          sheetCount: sheets.length,
+          sheets: sheets.slice(0, 20).map((s) => ({
+            id: s.id, title: s.title, cells: s.meta && s.meta.cells,
+          })),
+          currentSheet,
+          capabilities: [
+            "Read sheet cells (sheets_read)",
+            "Write cells with values or formulas (sheets_set)",
+            "Search cells (sheets_find)",
+            "List all sheets (sheets_list)",
+            "Create/rename/delete sheets via os_invoke",
+            "Supported formula functions: " + FUNCTION_NAMES.slice(0, 20).join(", "),
+          ],
+        };
+      }
+
       default:
         throw new Error('sheets: unknown command "' + command + '"');
     }
@@ -1333,11 +1366,12 @@ export async function apply(ctx) {
         "peek", "grid", "used", "get", "find", "explain",
         "set", "setMany", "clear", "recalc",
         "resize", "format", "sort", "csvExport", "csvImport",
+        "ai_context",
       ],
       /* Commands that only read. Polling these must not enter the journal —
          `peek` runs every two seconds per open window, and a journal of polls
          is a journal about nothing. */
-      readOnly: ["list", "peek", "grid", "used", "get", "find", "explain", "csvExport"],
+      readOnly: ["list", "peek", "grid", "used", "get", "find", "explain", "csvExport", "ai_context"],
       /* How these look as a form, so the Workflow palette can offer real fields
          instead of a hand-written JSON blob. `pick` resolves its options by
          calling the named command, so the list is the sheets that exist now. */
