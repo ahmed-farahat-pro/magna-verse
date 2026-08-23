@@ -5438,9 +5438,26 @@ $("#bootForm").addEventListener("submit", function(e){
       return;
     }
     if(res.body.confirmRequired){
-      bootSay("Check your email to confirm the account, then sign in.", "ok");
+      /* Say who can end this. Without that line the only visible instruction is
+         "check your email" — and when the confirmation mail is rate-limited or
+         never arrives, the account is simply stuck with no stated way out. */
+      bootSay("Account created. Confirm it from the link in your email, then " +
+              "sign in — or ask an administrator to turn off email confirmation " +
+              "in Supabase → Authentication → Providers → Email.", "ok");
       $("#bootGo").disabled = false;
       bootMode("login");
+      return;
+    }
+    /* The password was right and there is no workspace to open.
+       This used to start the OS anyway: every panel came up empty and the
+       desktop looked broken rather than misconfigured, which sent the last
+       round of debugging at the wrong half of the system. The cause is almost
+       always server-side and knowable, so say so instead of proceeding. */
+    if(!(res.body.workspaces || []).length){
+      bootSay("Signed in, but this account has no workspace — so there is " +
+              "nothing to open. This is a server configuration problem, not a " +
+              "password one: check /healthz/database on this deployment.", "bad");
+      $("#bootGo").disabled = false;
       return;
     }
     MV_USER = { user: res.body.user, workspaces: res.body.workspaces || [],
