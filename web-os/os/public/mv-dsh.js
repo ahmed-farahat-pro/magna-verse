@@ -1886,12 +1886,15 @@
 
   function bringUpPicker() {
     return MVDsh.init().then(function (groups) {
-      /* Model choice now belongs to the Assistant composer. Keep the shared
-         catalogue warm for plugins, but do not inject a global picker into
-         the OS menu bar where it changes every open session at once. */
-      var old = document.getElementById("mvModelWrap");
-      if (old) old.remove();
-      modelsReady = groups.length > 0;
+      /* Restore the global model picker in the menu bar, WITH its "Add a
+         model" section (injectPicker wires openAddModel). The Assistant's own
+         composer picker is separate — it lives in the plugin and is untouched
+         — so the two coexist: the header sets the OS-wide default, the composer
+         overrides it per conversation. An earlier merge removed this header
+         picker on the reasoning that model choice belongs only to the composer;
+         keeping both is the asked-for behaviour, and it is what also brings the
+         "add a model" flow back. */
+      modelsReady = injectPicker(groups);
       return modelsReady;
     }).catch(function (e) {
       /* Signed out this is expected, so it is not an error the user should see.
