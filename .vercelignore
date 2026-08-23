@@ -1,0 +1,21 @@
+# Everything the serverless function does not need at runtime.
+#
+# Vercel bundles the repository into the function; anything left in here is
+# uploaded, counted against the size limit, and cold-started with every
+# invocation. The vendor directory in particular is 10 MB and is now served
+# straight from the CDN, so shipping it twice would be pure cost.
+
+.git
+docs/
+services/brain/
+services/brain/eval/
+plugins/
+harness/
+web-os/vendor/
+node_modules/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+*.pdf
