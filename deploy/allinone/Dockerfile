@@ -1,0 +1,68 @@
+# The desktop, whole: the FastAPI front door and dsh in one container.
+#
+# This is the arrangement that already works locally — :3080 answers the
+# browser and proxies /api/* to dsh on :3081, and dsh mounts the OS plugin at
+# /desktop — moved into a single image so one URL serves all of it.
+#
+# It exists because the alternative does not work. dsh is a server: it holds
+# the WebSocket that carries every streamed token, keeps an agent session alive
+# across a turn, and spawns real pseudo-terminals. A platform that kills the
+# process when the response is sent can host the FastAPI half and none of the
+# rest, which is why splitting them across Vercel and somewhere else buys
+# nothing — the half that needs a real host still needs one.
+#
+# Two runtimes in one image is a deliberate trade. They could be two services
+# talking over a private network, and on a larger deployment they should be.
+# Here they are one, because the backend is a thin proxy in front of dsh and a
+# network hop between two processes that are always deployed together is
+# latency and a failure mode bought for nothing.
+
+FROM node:22-slim
+
+# python3      the backend
+# git          the Code app clones repositories
+# procps       the harness scripts identify processes by name
+# tini         PID 1 that reaps children and forwards signals; without it a
+#              killed container leaves dsh orphaned and the platform waits out
+#              the full grace period on every deploy
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3 python3-pip python3-venv git ca-certificates procps tini \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /srv
+
+# ---- the harness -----------------------------------------------------------
+# Pinned rather than `latest`: dsh defines the seam contract every plugin is
+# written against, and a version that changes silently between deploys changes
+# that contract underneath 22 plugins.
+ARG DSH_VERSION=latest
+RUN npm i -g "@deepseek-ai/dsh@${DSH_VERSION}"
+
+# ---- the backend -----------------------------------------------------------
+ENV VIRTUAL_ENV=/opt/venv PATH=/opt/venv/bin:$PATH
+RUN python3 -m venv "$VIRTUAL_ENV"
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ---- the application -------------------------------------------------------
+# plugins/ is not optional. dsh without them is an empty desktop, and the OS
+# itself is one of them.
+COPY plugins/  ./plugins/
+COPY web-os/   ./web-os/
+COPY backend/  ./backend/
+COPY harness/  ./harness/
+COPY package.json ./
+COPY deploy/allinone/start.sh ./start.sh
+RUN chmod +x ./start.sh
+
+# The platform assigns the public port. dsh stays on loopback — it ships gated
+# only by loopback, exactly as upstream, and the front door is what checks for a
+# session before anything reaches it.
+ENV PORT=8080
+ENV DSH_PORT=3081
+ENV MAGNA_HARNESS_URL=http://127.0.0.1:3081
+ENV MAGNA_SESSION_STORE=memory
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["./start.sh"]

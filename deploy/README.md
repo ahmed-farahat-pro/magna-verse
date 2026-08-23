@@ -17,7 +17,36 @@ and that is how every streamed token reaches the browser. Serverless functions
 are killed when the response is sent; a WebSocket has no response. There is no
 configuration that changes this.
 
-## dsh
+## The one you probably want: everything in one container
+
+```
+deploy/allinone/Dockerfile
+```
+
+The arrangement that already works locally, moved into one image: the FastAPI
+front door on `$PORT`, dsh on loopback, the OS plugin mounted at `/desktop`, all
+22 plugins loaded. **One URL, and chat works.**
+
+This is the answer to "run dsh and the OS on the same server as the frontend".
+It cannot be Vercel — but it can be one host, which is what that request
+actually needs.
+
+Railway → New Project → Deploy from GitHub → this repo →
+Settings → Build → **Dockerfile Path**: `deploy/allinone/Dockerfile`.
+
+Set the same variables the Vercel deployment uses:
+
+```
+SUPABASE_URL, SUPABASE_ANON_KEY, MAGNA_SESSION_SECRET
+```
+
+`MAGNA_SESSION_STORE` can stay `memory` here — this one is a real process, so
+the dict survives between requests, and cookie mode exists only because
+serverless has no memory to survive in.
+
+Then point your domain at it, and Vercel becomes a redirect or nothing at all.
+
+## dsh alone
 
 ```
 deploy/dsh/Dockerfile
