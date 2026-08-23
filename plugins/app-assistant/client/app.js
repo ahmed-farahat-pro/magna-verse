@@ -1268,10 +1268,21 @@ export function mount(host, root, win) {
   }
 
   async function loadModels() {
-    let value;
-    if (state.currentId) value = await rpc("session.models", { sessionId: state.currentId });
-    else value = await rpc("llm.models", {});
-    state.groups = value.groups || [];
+    /* The LIST always comes from llm.models — the full catalogue the menu-bar
+       picker shows — so the composer offers exactly the same models as the
+       header. session.models returns a session-scoped subset, and using it for
+       the list made the two pickers disagree the moment a conversation existed.
+       We still consult the session, but only for its CURRENT selection. */
+    const full = await rpc("llm.models", {});
+    state.groups = full.groups || [];
+    let current = full.current;
+    if (state.currentId) {
+      try {
+        const sess = await rpc("session.models", { sessionId: state.currentId });
+        if (sess && sess.current) current = sess.current;
+      } catch (error) { /* keep the catalogue; the session's pick is a nicety */ }
+    }
+    const value = { groups: state.groups, current };
     if (value.current) {
       state.model = { ...value.current, label: modelLabel(state.groups, value.current.provider, value.current.model) };
     } else if (!state.model.provider) {
