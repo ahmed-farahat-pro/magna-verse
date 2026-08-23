@@ -27,11 +27,28 @@ class State:
     scope: ScopeTokens
 
 
+
+def _identity(s):
+    """
+    Pick a session store.
+
+    `cookie` for serverless, `memory` for a process that stays up. Chosen from
+    configuration rather than detected, because guessing wrong is invisible:
+    memory mode on Vercel signs people out on the click after login, with no
+    error anywhere to explain it.
+    """
+    if (s.session_store or "memory").lower() == "cookie":
+        from .statelessauth import CookieIdentity
+        return CookieIdentity(s.supabase_url, s.supabase_anon_key,
+                              s.session_ttl_seconds, s.session_secret)
+    return Identity(s.supabase_url, s.supabase_anon_key, s.session_ttl_seconds)
+
+
 def build_state(settings: Settings | None = None) -> State:
     s = settings or get_settings()
     return State(
         settings=s,
-        identity=Identity(s.supabase_url, s.supabase_anon_key, s.session_ttl_seconds) if s.auth_enabled else None,
+        identity=_identity(s) if s.auth_enabled else None,
         db=Postgrest(s.supabase_url, s.supabase_anon_key) if s.auth_enabled else None,
         scope=ScopeTokens(s.scope_secret),
     )

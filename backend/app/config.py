@@ -51,6 +51,15 @@ def _read_dotenv(path: Path) -> dict[str, str]:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
+    #: Where the session lives. `memory` is right for a long-running process and
+    #: wrong for serverless, where each invocation may be a fresh instance and
+    #: the dict a login wrote to is not the dict the next request reads.
+    session_store: str = Field(default="memory", alias="MAGNA_SESSION_STORE")
+    #: Signs the cookie in `cookie` mode. No default on purpose — a generated
+    #: fallback would differ per instance, which invalidates every session on
+    #: every cold start and looks exactly like the bug it was meant to fix.
+    session_secret: str = Field(default="", alias="MAGNA_SESSION_SECRET")
+
     supabase_url: str = Field(default="", alias="SUPABASE_URL")
     supabase_anon_key: str = Field(default="", alias="SUPABASE_ANON_KEY")
 

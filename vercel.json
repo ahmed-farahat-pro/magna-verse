@@ -1,21 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
-  "trailingSlash": false,
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
-    },
-    {
-      "source": "/assets/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
-    }
+  "framework": null,
+  "functions": {
+    "api/index.py": { "runtime": "@vercel/python@4.3.0", "maxDuration": 30 }
+  },
+  "rewrites": [
+    { "source": "/desktop/vendor/(.*)", "destination": "/web-os/vendor/$1" },
+    { "source": "/(.*)", "destination": "/api/index" }
   ]
 }

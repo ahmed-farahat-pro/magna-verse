@@ -13,3 +13,7 @@ package-lock.json
 
 # Local secrets
 .env
+
+# Vercel
+.vercel/
+.env.vercel
