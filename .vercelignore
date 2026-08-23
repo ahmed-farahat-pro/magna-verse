@@ -6,7 +6,6 @@
 # straight from the CDN, so shipping it twice would be pure cost.
 
 .git
-docs/
 services/brain/
 services/brain/eval/
 plugins/
@@ -18,4 +17,3 @@ node_modules/
 **/__pycache__/
 **/*.pyc
 .pytest_cache/
-*.pdf

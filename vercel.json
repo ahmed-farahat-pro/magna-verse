@@ -4,6 +4,9 @@
   "functions": {
     "api/index.py": { "runtime": "@vercel/python@4.3.0", "maxDuration": 30 }
   },
+  "redirects": [
+    { "source": "/", "destination": "/desktop/console/", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/desktop/vendor/:path*", "destination": "/web-os/vendor/:path*" },
     { "source": "/desktop/mv-dsh.js",     "destination": "/web-os/os/public/mv-dsh.js" },
