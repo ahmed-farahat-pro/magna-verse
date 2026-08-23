@@ -53,11 +53,24 @@ for i in $(seq 1 60); do
 done
 
 # ── the front door ──────────────────────────────────────────────────────────
-say "starting the backend on :${PORT}"
+# Resolve the server explicitly. The venv is on PATH via ENV, but a start
+# command run through a platform's own shell does not always inherit it — and
+# "uvicorn: command not found" after a two-minute health-check window is a poor
+# way to discover that.
+UVICORN="/opt/venv/bin/uvicorn"
+if [ ! -x "$UVICORN" ]; then
+  UVICORN="$(command -v uvicorn || true)"
+fi
+if [ -z "$UVICORN" ]; then
+  say "uvicorn is not installed — check that requirements.txt lists it"
+  exit 1
+fi
+
+say "starting the backend on :${PORT} ($UVICORN)"
 cd /srv/backend
 # Backgrounded, not exec'd: this shell has to stay alive to hold the trap
 # and to notice which process dies first.
-uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --no-access-log &
+"$UVICORN" app.main:app --host 0.0.0.0 --port "$PORT" --no-access-log &
 api_pid=$!
 
 # Whichever exits first takes the container with it. A half-running deployment

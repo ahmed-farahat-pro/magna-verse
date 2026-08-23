@@ -43,6 +43,12 @@ ENV VIRTUAL_ENV=/opt/venv PATH=/opt/venv/bin:$PATH
 RUN python3 -m venv "$VIRTUAL_ENV"
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+# Fail the BUILD, not the boot. A missing server binary is discoverable in one
+# second here and takes a two-minute health-check window plus a log dig to find
+# at runtime — where it reads as "the app crashed" rather than "a dependency is
+# absent".
+RUN uvicorn --version && python3 -c "import fastapi, httpx, pydantic_settings, websockets" \
+ && echo "runtime dependencies present"
 
 # ---- the application -------------------------------------------------------
 # plugins/ is not optional. dsh without them is an empty desktop, and the OS

@@ -2,6 +2,12 @@
 # Kept in step with backend/pyproject.toml by hand — there are two of them
 # because uv and Vercel do not read the same manifest.
 fastapi>=0.115
+# The ASGI server. Vercel supplies its own and does not need this — the
+# container does, and it was left out because this file was written for Vercel
+# first and then reused. Without it the image builds cleanly and the process
+# dies on start with "uvicorn: command not found", after the health check has
+# already spent two minutes retrying.
+uvicorn[standard]>=0.32
 httpx>=0.27
 pydantic>=2.9
 pydantic-settings>=2.6
