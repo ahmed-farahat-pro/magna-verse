@@ -281,6 +281,24 @@ def test_an_id_the_console_defines_is_refused_with_409(client: TestClient):
     assert "never appear" in r.json()["error"]
 
 
+def test_reserved_check_survives_a_missing_file(client: TestClient, sandbox):
+    """The container shipped without tools/magna/reserved.json and every install
+    died on a 500. The built-in ids are carried in the code now, so a missing
+    file must NOT block installing — and must still catch a built-in collision.
+    """
+    (sandbox / "tools" / "magna" / "reserved.json").unlink()
+
+    # A normal app still installs (no 500 for the missing file).
+    ok = post(client, make_bundle())
+    assert ok.status_code == 200, ok.text
+
+    # And a built-in id is still refused, from the hardcoded list.
+    pkg = {**GOOD_PKG, "magna": {**GOOD_PKG["magna"], "appId": "chat"}}
+    clash = post(client, make_bundle(pkg=pkg))
+    assert clash.status_code == 409
+    assert "never appear" in clash.json()["error"]
+
+
 def test_a_renamed_package_under_one_app_id_is_refused(client: TestClient):
     post(client, make_bundle())
     pkg = {**GOOD_PKG, "name": "@test/app-widget-renamed"}

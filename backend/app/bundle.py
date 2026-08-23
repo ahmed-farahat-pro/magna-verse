@@ -108,28 +108,55 @@ class Bundle:
 
 # ── the reserved lists ───────────────────────────────────────────────────────
 
-def reserved_names(repo_root: Path) -> dict[str, frozenset[str]]:
-    """App ids, tile classes and icon symbols the Console already defines.
+#: The app ids the Console hardcodes, carried HERE as the source of truth for
+#: the server.
+#:
+#: This used to be read only from tools/magna/reserved.json, and a missing file
+#: was a hard 500 — which is what happened in the container, where the file was
+#: not shipped: every install and every "Run" in the IDE died on it. That is the
+#: wrong dependency. The collision check is a real safety net (an app claiming a
+#: built-in id installs, runs, and never appears), but it must not itself be the
+#: thing that blocks installing. So the list lives in the code, and the file is
+#: an optional augmentation kept in step by tools/magna/gen-reserved.mjs.
+#:
+#: These 25 ids are the Console's own and change only when the Console does, so
+#: a hardcoded copy is as current as the deploy it ships in.
+_BUILTIN_APP_IDS = frozenset({
+    "agents", "api", "approvals", "autos", "brain", "browser", "chat", "code",
+    "conn", "db", "docs", "files", "gantt", "ledger", "mail", "market", "memory",
+    "models", "settings", "sheets", "slides", "tasks", "terminal", "trash",
+    "workflow",
+})
 
-    Generated into ``tools/magna/reserved.json`` by a script that parses the
-    Console, so this and the build CLI enforce one list rather than two copies
-    that drift. A missing file is an error rather than an empty set: silently
-    dropping the collision check would let an app install, run, and never
-    appear on the desktop, which is the single most confusing outcome available.
+
+def reserved_names(repo_root: Path) -> dict[str, frozenset[str]]:
+    """App ids the Console already defines, plus any tiles/icons the file lists.
+
+    The built-in app ids are always known (:data:`_BUILTIN_APP_IDS`). If
+    ``tools/magna/reserved.json`` is present it is merged in — so a regenerated
+    file that adds ids still wins — but its absence is not an error: the server
+    falls back to what it carries rather than refusing to install anything.
+
+    Only ``appIds`` is used server-side; ``tiles`` and ``icons`` are for the
+    build CLI, and are returned empty when the file is missing.
     """
+    app_ids = set(_BUILTIN_APP_IDS)
+    tiles: set[str] = set()
+    icons: set[str] = set()
     path = repo_root / "tools" / "magna" / "reserved.json"
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise MagnaBundleError(
-            "The reserved-name list is missing or unreadable "
-            f"({path}). Run: node tools/magna/gen-reserved.mjs",
-            status=500,
-        ) from exc
+        app_ids |= set(raw.get("appIds") or ())
+        tiles |= set(raw.get("tiles") or ())
+        icons |= set(raw.get("icons") or ())
+    except (OSError, ValueError):
+        # No file, or unreadable: keep the built-in ids. The collision check
+        # still works; only the (server-unused) tile/icon lists are empty.
+        pass
     return {
-        "appIds": frozenset(raw.get("appIds") or ()),
-        "tiles": frozenset(raw.get("tiles") or ()),
-        "icons": frozenset(raw.get("icons") or ()),
+        "appIds": frozenset(app_ids),
+        "tiles": frozenset(tiles),
+        "icons": frozenset(icons),
     }
 
 
