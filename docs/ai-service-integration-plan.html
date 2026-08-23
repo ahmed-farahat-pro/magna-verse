@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MagnaVERSE · AI Service Integration Plan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#F4F5F2; --surface:#FFFFFF; --surface-2:#EBEDE8; --raise:#FCFCFB;
+    --ink:#15181A; --muted:#59636D; --faint:#8A929B; --line:#DCE0DA;
+    --accent:#33449A; --accent-soft:#E7EAF7;
+    --present:#2E7D57; --partial:#B0770F; --missing:#B23A32;
+    --present-bg:#E5F2EB; --partial-bg:#F6EDDA; --missing-bg:#F6E3E1;
+    --shadow:0 1px 2px rgba(20,24,28,.05),0 8px 24px rgba(20,24,28,.06);
+    --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#121417; --surface:#1A1D22; --surface-2:#22262D; --raise:#20242A;
+      --ink:#E9ECEF; --muted:#9BA5B0; --faint:#6C7681; --line:#2B303A;
+      --accent:#8DA0FF; --accent-soft:#242A44;
+      --present:#5FC08C; --partial:#E0AC55; --missing:#E7736A;
+      --present-bg:#173026; --partial-bg:#33290F; --missing-bg:#331d1b;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  header.top{border-bottom:1px solid var(--line);background:var(--surface)}
+  .mast{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:22px 0 20px}
+  .mast .ey{font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+  .mast .meta{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,5vw,42px);line-height:1.1;letter-spacing:-.01em;margin:.35em 0 .2em;text-wrap:balance}
+  .lede{font-size:18px;color:var(--muted);max-width:70ch;margin:0 0 6px}
+  main{padding:44px 0 80px}
+  section{margin:0 0 56px}
+  h2{font-family:var(--serif);font-weight:600;font-size:25px;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance;scroll-margin-top:20px}
+  h2 .n{font-family:var(--mono);font-size:13.5px;color:var(--accent);margin-right:12px;font-weight:400}
+  h3{font-family:var(--sans);font-weight:650;font-size:16.5px;margin:28px 0 8px}
+  .kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:0 0 20px}
+  p{margin:0 0 14px}
+  a{color:var(--accent);text-underline-offset:2px}
+  code{font-family:var(--mono);font-size:.88em;background:var(--surface-2);padding:.1em .38em;border-radius:4px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:100px;white-space:nowrap;border:1px solid transparent}
+  .chip::before{content:"";width:7px;height:7px;border-radius:50%}
+  .chip.present{color:var(--present);background:var(--present-bg)} .chip.present::before{background:var(--present)}
+  .chip.partial{color:var(--partial);background:var(--partial-bg)} .chip.partial::before{background:var(--partial)}
+  .chip.missing{color:var(--missing);background:var(--missing-bg)} .chip.missing::before{background:var(--missing)}
+  .note{border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--raise);border-radius:8px;padding:15px 18px;margin:20px 0;font-size:15px}
+  .note.warn{border-left-color:var(--missing)}
+  .note.pick{border-left-color:var(--present)}
+  .note p:last-child{margin-bottom:0}
+  .note .h{font-weight:650;margin:0 0 4px}
+  .fig{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 16px;margin:20px 0;overflow-x:auto;box-shadow:var(--shadow)}
+  .fig pre{margin:0;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--muted);white-space:pre}
+  .fig .cap{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 12px}
+  .fig b{color:var(--ink);font-weight:650}
+  .fig i{color:var(--accent);font-style:normal}
+  table{border-collapse:collapse;width:100%;margin:18px 0;font-size:14px}
+  th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:left;font-weight:600}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  td code{white-space:nowrap}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:22px 0}
+  .card{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
+  .card h4{font-size:14.5px;font-weight:650;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+  .card p{font-size:13.5px;color:var(--muted);margin:0}
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:18px 0}
+  ol.steps>li{counter-increment:s;position:relative;padding:0 0 18px 52px}
+  ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-family:var(--mono);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center}
+  ol.steps>li b{display:block;margin-bottom:2px}
+  ol.steps>li p{font-size:14.5px;color:var(--muted);margin-bottom:4px}
+  .toc{columns:2;gap:32px;font-size:14px;margin:16px 0 0;padding:16px 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .toc a{text-decoration:none;display:block;padding:2.5px 0;color:var(--muted)}
+  .toc a:hover{color:var(--accent)}
+  .toc .s{font-family:var(--mono);color:var(--faint);font-size:11px;margin-right:8px}
+  .path{font-family:var(--mono);font-size:.85em;background:var(--surface-2);padding:.15em .5em;border-radius:5px}
+  footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--faint);font-family:var(--mono);font-size:11.5px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="mast">
+    <span class="ey">Integration Plan · AI Service</span>
+    <span class="meta">web-os ⇠ ai-service · rev 1 · Aug 2026</span>
+  </div>
+  <h1>One Railway, Three Processes, One Wall</h1>
+  <p class="lede">How the GraphRAG ingestion service on <code>ai-service</code> lands on <code>web-os</code>: the same Postgres, the same auth, a Docker microservice with a background worker, and the desktop's Brain app rebuilt on top of it — without widening a single tenant boundary the data-layer plan (rev&nbsp;3) drew.</p>
+</div></header>
+
+<main><div class="wrap">
+
+<div class="toc">
+  <a href="#s1"><span class="s">01</span>What exists, where</a>
+  <a href="#s2"><span class="s">02</span>The shape of the system on Railway</a>
+  <a href="#s3"><span class="s">03</span>Auth: one secret, two mints</a>
+  <a href="#s4"><span class="s">04</span>Schema: connect, don't fork</a>
+  <a href="#s5"><span class="s">05</span>The ingestion flow, end to end</a>
+  <a href="#s6"><span class="s">06</span>The worker flow</a>
+  <a href="#s7"><span class="s">07</span>Retrieval: the Brain app</a>
+  <a href="#s8"><span class="s">08</span>Code changes, file by file</a>
+  <a href="#s9"><span class="s">09</span>Railway runbook</a>
+  <a href="#s10"><span class="s">10</span>Milestones &amp; what stays true</a>
+</div>
+
+<!-- ================================================================ -->
+<section id="s1">
+<h2><span class="n">§1</span>What exists, where</h2>
+<p class="kicker">inventory · two branches, zero overlap in effort</p>
+
+<p>The <code>ai-service</code> branch holds a complete, tested GraphRAG microservice under <span class="path">ai/</span> — FastAPI ingest API, a <code>SELECT … FOR UPDATE SKIP LOCKED</code> worker, Alembic migrations, Dockerfile and <code>railway.toml</code>. The <code>web-os</code> branch holds the desktop (backend + dsh + 23 plugins in one container), Supabase auth, and the tenant-scoped <code>app.*</code> / <code>rag.*</code> schema with RLS. Nothing has been wired between them. That wiring is this plan.</p>
+
+<table>
+  <thead><tr><th>Piece</th><th>Branch</th><th>Path</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>Ingest API <code>/v1/ingest · /v1/query · /v1/graph · /v1/jobs · /healthz</code></td><td><code>ai-service</code></td><td><span class="path">ai/app/main.py</span></td><td><span class="chip present">done</span></td></tr>
+    <tr><td>Pipeline: parse → quality-gate → OCR → chunk → embed</td><td><code>ai-service</code></td><td><span class="path">ai/app/services/ingestion/</span></td><td><span class="chip present">done</span></td></tr>
+    <tr><td>Graph build: extract → cluster → community reports</td><td><code>ai-service</code></td><td><span class="path">ai/app/services/graph/</span></td><td><span class="chip present">done</span></td></tr>
+    <tr><td>Retrieval: basic / local / global (dense+fts+RRF, GraphRAG modes)</td><td><code>ai-service</code></td><td><span class="path">ai/app/services/retrieval/</span></td><td><span class="chip present">done</span></td></tr>
+    <tr><td>Background worker (job queue drain)</td><td><code>ai-service</code></td><td><span class="path">ai/app/worker.py</span></td><td><span class="chip present">done</span></td></tr>
+    <tr><td>Alembic schema (documents, chunks, entities, communities…)</td><td><code>ai-service</code></td><td><span class="path">ai/alembic/</span></td><td><span class="chip partial">needs retarget</span></td></tr>
+    <tr><td>Dockerfile + railway.toml + docker-compose</td><td><code>ai-service</code></td><td><span class="path">ai/Dockerfile</span></td><td><span class="chip present">done</span></td></tr>
+    <tr><td>Scope-token verifier (accepts the backend's mint shape)</td><td><code>ai-service</code></td><td><span class="path">ai/app/scope.py</span></td><td><span class="chip partial">1 fix</span></td></tr>
+    <tr><td>All-in-one desktop container (backend+dsh+plugins)</td><td><code>web-os</code></td><td><span class="path">deploy/allinone/</span></td><td><span class="chip present">running</span></td></tr>
+    <tr><td>Supabase auth + <code>app.*</code>/<code>rag.*</code> schema with RLS</td><td><code>web-os</code></td><td><span class="path">backend/supabase/migrations/</span></td><td><span class="chip present">live</span></td></tr>
+    <tr><td>Scope-token minter (<code>MAGNA_SCOPE_SECRET</code>, aud <code>magna-knowledge-service</code>)</td><td><code>web-os</code></td><td><span class="path">backend/app/scope.py</span></td><td><span class="chip present">live</span></td></tr>
+    <tr><td>Brain desktop app (Ask / Graph / Documents UI)</td><td><code>web-os</code></td><td><span class="path">plugins/app-brain/</span></td><td><span class="chip partial">rewire</span></td></tr>
+    <tr><td>Backend reverse-proxy to the AI service</td><td>—</td><td><span class="path">backend/app/routers/ai.py</span></td><td><span class="chip missing">to add</span></td></tr>
+    <tr><td>Old Ollama brain (<code>rag.document</code> singular writer)</td><td><code>web-os</code></td><td><span class="path">deploy/brain/</span></td><td><span class="chip missing">retire</span></td></tr>
+  </tbody>
+</table>
+
+<div class="note warn"><p class="h">The old brain is the thing being replaced</p>
+<p><span class="path">deploy/brain/Dockerfile</span> and the Ollama-based service it ships are the "singular schema" writer the data-layer plan retires in its Phase 3. This integration does not touch it — it lands the new service alongside, then the old one is deleted once the Brain app runs on the new API. Two brains writing two schemas is the bug; the milestone that removes it is §10.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s2">
+<h2><span class="n">§2</span>The shape of the system on Railway</h2>
+<p class="kicker">one project · three services · one database · one public URL</p>
+
+<p>Everything stays in the <strong>same Railway project</strong>. The desktop container that already runs keeps running. The AI service becomes a second service built from <span class="path">ai/Dockerfile</span> (Railway: root directory <code>ai/</code>), and the worker a third — <strong>same image, command overridden</strong> to <code>python scripts/worker.py</code>, exactly what the service's own <code>railway.toml</code> anticipates. The AI service and worker are <em>never public</em>: the backend reaches them over Railway's private network, so the browser only ever sees the one desktop URL and CORS stays closed.</p>
+
+<div class="fig"><p class="cap">figure 1 — the deployed topology</p>
+<pre>
+                        <b>Railway project · magna</b>
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │                                                                          │
+ │  <i>service: desktop</i>                <i>service: magna-ai</i>             <i>service: magna-ai-worker</i>
+ │  ┌──────────────────────┐   private   ┌──────────────────┐              ┌──────────────────┐
+ │  │ allinone container   │  network    │ ai/Dockerfile    │  same image  │ cmd override:    │
+ │  │  ├ FastAPI  :$PORT ◄─┼─────────────┤ uvicorn app.main │              │ python scripts/  │
+ │  │  │  /ai/* proxy      │  :8000      │ :8000  /healthz  │              │ worker.py        │
+ │  │  ├ dsh      :3081    │             └────────┬─────────┘              └────────┬─────────┘
+ │  │  └ /desktop + 23 apps│                      │                                │
+ │  └──────────┬───────────┘                      │                                │
+ │             │                                  │                                │
+ └─────────────┼──────────────────────────────────┼────────────────────────────────┼──────┘
+               │ https (public)                   │ pooled :6543          session :5432
+               ▼                                  ▼                                ▼
+        ┌────────────┐                ┌───────────────────────────────────────────────┐
+        │  browser   │                │  Supabase Postgres  (one database)             │
+        │  Console + │                │   auth.*   GoTrue identity                     │
+        │  Brain app │                │   app.*    workspaces·collections·docs  (RLS)  │
+        └────────────┘                │   rag.*    tenant schema (empty, per rev 3)    │
+                                      │   ai.*     ← new: graph corpus (this plan)     │
+                                      └───────────────────────────────────────────────┘
+                                           ▲                 ▲
+                                           │ embeddings      │ extraction/reports
+                                           ▼                 ▼
+                                     OpenAI API        OpenRouter API
+                                  (text-embedding-3-small)  (gpt-4.1-mini, gemini-2.5-flash)</pre></div>
+
+<div class="cards">
+  <div class="card"><h4>Desktop <span class="chip present">exists</span></h4><p><code>deploy/allinone/Dockerfile</code>. Gains one router (<code>/ai/*</code>) and one env var (<code>MAGNA_AI_URL</code>). Nothing else changes.</p></div>
+  <div class="card"><h4>AI API <span class="chip present">exists</span></h4><p><code>ai/Dockerfile</code> + <code>railway.toml</code> already on the branch. Deployed privately, health-checked at <code>/healthz</code>.</p></div>
+  <div class="card"><h4>Worker <span class="chip present">same image</span></h4><p>Railway service with start-command override. Claims graph jobs with <code>SKIP LOCKED</code>, so N workers scale horizontally with no coordinator.</p></div>
+</div>
+
+<div class="note pick"><p class="h">Why the worker is a separate service, not a thread</p>
+<p>The service's own docstring states it and a crash confirms it: graph extraction pulls megabytes of context through an LLM and can die mid-build. In-process background tasks take the ingest API down with them; a separate process (or three) means a failed stage requeues and the API never notices. Railway makes this free — same image, one field different.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s3">
+<h2><span class="n">§3</span>Auth: one secret, two mints</h2>
+<p class="kicker">the trust boundary, already built on both sides</p>
+
+<p>The two halves were designed to meet. The backend mints a five-minute HS256 <strong>capability token</strong> naming exact folders — verified first under RLS against <code>app.collections</code> — with audience <code>magna-knowledge-service</code>. The AI service verifies that exact shape (<code>{scope:{collection_roots, include_children, mode}}</code>) and <em>only</em> that: no route accepts a raw <code>collection_id</code>, ever. The single requirement is that both sides share one secret:</p>
+
+<div class="fig"><p class="cap">figure 2 — the token crossing</p>
+<pre>
+ browser                    desktop backend                     ai service
+   │  session cookie              │                                 │
+   ├─ POST /ai/query ────────────►│                                 │
+   │  (files=Board Packs)         │  read app.collections as caller │
+   │                              │  under RLS — invisible folders  │
+   │                              │  simply don't come back         │
+   │                              │  ┌────────────────────────┐    │
+   │                              │  │ mint: HS256, 5 min     │    │
+   │                              │  │ iss=magna-os           │    │
+   │                              │  │ aud=magna-knowledge-…  │    │
+   │                              │  │ tid=<workspace_id>  ◄──┼────┼─ the tenancy key
+   │                              │  │ scope.collection_roots │    │
+   │                              │  └────────────────────────┘    │
+   │                              ├─ POST /v1/query ──────────────►│
+   │                              │  Authorization: Bearer <token> │ verify sig+aud+exp
+   │                              │                                 │ walk roots→children
+   │                              │                                 │ (app.collections)
+   │                              │◄──────── results ──────────────┤ never another tenant's
+   │◄──────── answer ─────────────┤                                 │
+</pre></div>
+
+<p>Three configuration rules make it true, and one code fix:</p>
+<table>
+  <thead><tr><th>Rule</th><th>Desktop backend</th><th>AI service</th></tr></thead>
+  <tbody>
+    <tr><td>Same secret</td><td><code>MAGNA_SCOPE_SECRET</code></td><td><code>SCOPE__SECRET</code> — identical value</td></tr>
+    <tr><td>Same audience</td><td><code>magna-knowledge-service</code> (hardcoded)</td><td><code>SCOPE__AUDIENCE=magna-knowledge-service</code></td></tr>
+    <tr><td>Same issuer</td><td><code>magna-os</code> (hardcoded)</td><td><code>SCOPE__ISSUER=magna-os</code></td></tr>
+    <tr><td>Fix — tree walk</td><td colspan="2"><code>ai/app/scope.py</code> <code>_TREE_CTE</code> reads unqualified <code>collections</code>; must become <code>app.collections</code> so the recursive walk sees the real folder tree</td></tr>
+  </tbody>
+</table>
+
+<div class="note"><p class="h">Why the browser never holds the token</p>
+<p>The backend proxies <em>and* mints in one hop (§8, <code>routers/ai.py</code>). The capability token crosses process boundaries only, server-to-server over Railway's private network. The browser keeps using its session cookie, which the AI service cannot read and doesn't need — the token <em>is</em> the delegated decision, and it expires in five minutes.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s4">
+<h2><span class="n">§4</span>Schema: connect, don't fork</h2>
+<p class="kicker">one database · a new ai.* schema · a door left open to rag.*</p>
+
+<p>The AI service's Alembic revision creates its corpus tables unqualified, which lands them in <code>public</code> with <code>workspace_id</code> defaulted to a zero UUID and no RLS. Landed as-is it would fork the tenancy model the data-layer plan spent thirteen sections defending. The integration therefore makes <strong>two small, deliberate changes</strong> — neither of which touches the pipeline code:</p>
+
+<ol class="steps">
+  <li><b>Retarget the migration into its own schema</b><p>Add <code>ai</code> to the Alembic <code>version_table_schema</code>, prefix every table with <code>ai.</code>, and stamp <code>search_path</code> on the service's DB role. The GraphRAG tables (<code>ai.documents, ai.chunks, ai.entities, ai.entity_mentions, ai.relationships, ai.communities, ai.community_reports, ai.jobs</code>) become a named, droppable guest in the one database — visibly separate from <code>app.*</code> and <code>rag.*</code>.</p></li>
+  <li><b>Thread the tenant through every row</b><p><code>main.py</code> ingest gains the token's <code>tid</code> (workspace) and passes it into the pipeline; the models' zero-default stays only as a migration-era fallback. Every document, chunk, entity and job now carries the <em>real</em> workspace id, so a later RLS pass (rev 3, Phase 3) is a policy + role change, not a data rewrite.</p></li>
+</ol>
+
+<div class="fig"><p class="cap">figure 3 — schemas after integration</p>
+<pre>
+              Supabase Postgres — one database, four schemas, one wall
+ ┌────────────────────────────────────────────────────────────────────────┐
+ │ <b>auth.*</b>   GoTrue — identity, the JWT everything else trusts          │
+ │                                                                        │
+ │ <b>app.*</b>   workspaces · memberships · collections · documents ·      │
+ │            tasks · attachments              <i>RLS: my_workspaces()</i>   │
+ │                    ▲ workspace_id + collection ids ────────┐            │
+ │                                                            │            │
+ │ <b>rag.*</b>   tenant corpus from migrations (rev 3 target)  │ empty      │
+ │            documents · chunks · entities · doc_links · jobs │ today     │
+ │                                                            │            │
+ │ <b>ai.*</b>    GraphRAG corpus — <i>NEW, this plan</i>          │            │
+ │            documents · chunks(vector 1536) · entities ──────┘            │
+ │            entity_mentions · relationships · communities                │
+ │            community_reports · jobs                                     │
+ │            every row: workspace_id = token tid                          │
+ └────────────────────────────────────────────────────────────────────────┘
+   scope today : token roots ∪ app.collections walk   (service is the door)
+   scope next  : RLS policies on ai.* = my_workspaces()   (rev 3, phase 3)</pre></div>
+
+<div class="note"><p class="h">Why not write straight into <code>rag.*</code> now</p>
+<p>The GraphRAG pipeline needs columns <code>rag.*</code> doesn't have (<code>heading_path</code>, <code>relationship_ids</code>, <code>communities</code>, <code>community_reports</code>) and the vendored GraphRAG functions read their own shapes. Forcing the mapping today means rewriting the one part that's finished and tested. Keeping the corpus in <code>ai.*</code> — behind the same token wall, carrying the same <code>workspace_id</code> — preserves every option: rev 3 Phase 4 adds <code>rag.edges</code>/<code>rag.communities</code>, and unification then becomes the deliberate migration it should be, not a prerequisite for shipping ingestion.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s5">
+<h2><span class="n">§5</span>The ingestion flow, end to end</h2>
+<p class="kicker">drop a file → searchable, with the wall decided once</p>
+
+<ol class="steps">
+  <li><b>Upload from the Brain app</b><p>The desktop's Brain app posts the file to <code>POST /ai/ingest?collection=&lt;id&gt;</code> on the backend, with the browser's session cookie.</p></li>
+  <li><b>The backend decides the wall</b><p>It reads that collection as the caller under RLS (a folder they can't see simply isn't there), then mints a 5-minute <em>write</em> token naming that root, carrying <code>tid</code>.</p></li>
+  <li><b>Forward, privately</b><p>multipart relays over Railway's private network to <code>POST /v1/ingest</code> on the AI service. The file never touches the public internet.</p></li>
+  <li><b>Sniff &amp; gate</b><p>Intake validates size (50 MB), page caps, and kind. <code>sha256</code> dedupes per workspace: same hash ⇒ the existing document is returned, <code>deduped: true</code>, nothing re-indexed.</p></li>
+  <li><b>Parse → quality → OCR</b><p>Pages are extracted and quality-scored; bad PDF pages route to the vision model (Gemini 2.5 Flash) for OCR, capped at 60 pages; hopeless pages are rejected <em>with a reason</em> that surfaces in the UI.</p></li>
+  <li><b>Chunk → embed</b><p>Clean text is split into 1200-token chunks (100 overlap) keeping page + heading provenance, then batch-embedded with <code>text-embedding-3-small</code> — every row stamped with model + dims.</p></li>
+  <li><b>Queue the graph</b><p>The document row is written <code>ready</code>, chunks land with HNSW-indexed vectors and a computed <code>tsvector</code>, and one <code>ai.jobs</code> row is queued: <code>stage=graph_extract</code>. The API returns <code>202</code> in seconds — search works already, the graph is minutes behind.</p></li>
+</ol>
+
+<div class="fig"><p class="cap">figure 4 — the fast path (API process) and the slow path (worker)</p>
+<pre>
+ browser          backend                ai-api  ·················  ai-worker
+   │  file+cookie    │                      │                         │
+   ├ POST /ai/ingest │                      │                         │
+   │────────────────►│ read app.collections │                         │
+   │                 │ under RLS, mint      │                         │
+   │                 │ write token (tid)    │                         │
+   │                 ├─ POST /v1/ingest ───►│ sniff · sha256 dedupe   │
+   │                 │                      │ parse · quality · OCR   │
+   │                 │                      │ chunk (heading+page)    │
+   │                 │                      │ embed → vector(1536)    │
+   │                 │                      │ INSERT ai.documents ────────────┐
+   │                 │                      │ INSERT ai.chunks+hnsw ──────────┤ one
+   │                 │                      │ INSERT ai.jobs(graph_extract)──┤ txn
+   │                 │◄───── 202 queued ────┤                               │
+   │◄ 202 {doc,job}──│                      │                         │     ▼
+   │                 │                      │            claim: FOR UPDATE     │
+   │                 │                      │            SKIP LOCKED ──────────┘
+   │                 │                      │                         │ graph_extract
+   │                 │                      │                         │  LLM entities/rels
+   │                 │                      │                         │  → clustering job
+   │                 │                      │                         │  → reporting job
+   │                 │                      │                         │ mark done / retry
+   │  GET /ai/jobs/… │                      │                         │
+   │◄ stage/status ──┼──────────────────────┼─────────────────────────┘</pre></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s6">
+<h2><span class="n">§6</span>The worker flow</h2>
+<p class="kicker">SKIP LOCKED · three stages · crash-safe by construction</p>
+
+<p>The worker is a two-second poll loop with one claim statement: <code>SELECT … WHERE status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED</code>. Multiple workers — or a crashed one that comes back — cannot double-claim; a stage that throws is requeued until <code>max_attempts</code>, then parked as <code>failed</code> with the error text the UI shows. Stages chain by enqueuing their successor:</p>
+
+<div class="fig"><p class="cap">figure 5 — job state machine</p>
+<pre>
+              ┌─────────────┐  claim (SKIP LOCKED)   ┌─────────┐
+   enqueue    │             │ ─────────────────────► │ running │
+ ───────────► │   queued    │                        └────┬────┘
+              │             │ ◄────────────────────────────┤ requeue if
+              └─────────────┘   attempts < max_attempts    │ attempts
+                     ▲                                      │ exhausted
+                     │                                      ▼
+                     │                              ┌────────────┐
+   graph_extract done├─ enqueue clustering          │   failed   │──► last_error
+   clustering  done  └─ enqueue reporting           └────────────┘    shown in UI
+   reporting   done  ──► status = done
+
+ stage: graph_extract   LLM pulls entities+relationships per chunk (gleanings=1)
+                        resolves mentions against the workspace's entities
+ stage: clustering      Leiden over the entity graph → ai.communities (levels)
+ stage: reporting       community summaries → ai.community_reports (embedded)</pre></div>
+
+<div class="note"><p class="h">Connection routing matters here</p>
+<p><code>FOR UPDATE SKIP LOCKED</code> and the graph's multi-statement transactions need a <strong>session-mode</strong> connection. The API service can use Supabase's pooled port 6543; the worker must use direct/session mode (port 5432 or the pooler's session endpoint), or pgbouncer's transaction pooling will bite mid-build. §9 pins this per service.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s7">
+<h2><span class="n">§7</span>Retrieval: the Brain app on the new service</h2>
+<p class="kicker">one proxy · three search modes · citations with provenance</p>
+
+<p>The Brain desktop app keeps its four surfaces (Ask, Graph, Documents, Health); its host-half service is rewired from the old Ollama brain to the backend's new <code>/ai/*</code> routes. The plugin stays a forwarder — no retrieval logic in the desktop, which is what lets the service move or scale without the UI noticing.</p>
+
+<table>
+  <thead><tr><th>Brain surface</th><th>Route</th><th>AI service</th><th>What it shows</th></tr></thead>
+  <tbody>
+    <tr><td>Ask (quick)</td><td><code>POST /ai/query</code> <code>mode=basic</code></td><td>dense (HNSW) + lexical (tsvector) fused</td><td>hits with page + heading path + per-half scores; optional LLM answer with <code>[n]</code> citations</td></tr>
+    <tr><td>Ask (local)</td><td><code>mode=local</code></td><td>GraphRAG local</td><td>entity-centred answer: top entities, their chunks, community context</td></tr>
+    <tr><td>Ask (global)</td><td><code>mode=global</code></td><td>GraphRAG global over community reports</td><td>"what are the themes across everything" from summaries, not fragments</td></tr>
+    <tr><td>Graph</td><td><code>GET /ai/graph</code></td><td>nodes + weighted edges, level-filtered</td><td>the existing 2D/3D force-graph over live entities</td></tr>
+    <tr><td>Documents</td><td><code>GET /ai/jobs/{id}</code> + doc list</td><td>job stages</td><td>ingest status, OCR rejections with reasons, failures with errors</td></tr>
+    <tr><td>Upload</td><td><code>POST /ai/ingest</code></td><td>§5</td><td>new surface: drop file → pick collection (from the tree it may see) → queued</td></tr>
+  </tbody>
+</table>
+
+<div class="fig"><p class="cap">figure 6 — a search, end to end</p>
+<pre>
+ Brain app          backend                 ai service
+    │ "what did the board decide on Emaar?"  │
+    ├ POST /ai/query {mode:local} ──────────►│ mint read token for the
+    │  (cookie)                              │ caller's visible roots
+    │                                        ├ POST /v1/query ─────────►│ verify token
+    │                                        │                          │ walk app.collections
+    │                                        │                          │  roots ∪ children
+    │                                        │                          │ ┌──────────────┐
+    │                                        │                          │ │ dense  HNSW  │
+    │                                        │                          │ │ fts tsvector │──► RRF
+    │                                        │                          │ │ graph neighbours│
+    │                                        │                          │ └──────────────┘
+    │                                        │                          │ GraphRAG local
+    │                                        │                          │ → entities+chunks
+    │◄─ answer + cited chunks + entities ────┼──────────────────────────┘
+    │  every hit: doc · page · heading · score│</pre></div>
+
+<div class="note pick"><p class="h">The Assistant's RAG, same door</p>
+<p>Because <code>/ai/query</code> is a backend route behind the session cookie, the Assistant app (and any app's AI panel) can ground answers the same way: the panel sends the question, the backend mints and forwards, the answer comes back with citations. No new auth path, no new surface to defend — RAG becomes a property of the platform, not a feature of one app.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s8">
+<h2><span class="n">§8</span>Code changes, file by file</h2>
+<p class="kicker">what lands on web-os, and the one edit in each borrowed file</p>
+
+<table>
+  <thead><tr><th>Change</th><th>Path (on web-os after)</th><th>Kind</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td>Import the service</td><td><span class="path">ai/</span> (whole tree, minus <code>uv.lock</code> noise)</td><td>copy</td><td>as-is from <code>ai-service</code>: app, alembic, scripts, tests, Dockerfile, railway.toml, .env.example</td></tr>
+    <tr><td>Schema-qualify the tree walk</td><td><span class="path">ai/app/scope.py</span></td><td>edit</td><td><code>_TREE_CTE</code>: <code>app.collections</code>; keep column list identical</td></tr>
+    <tr><td>Retarget Alembic</td><td><span class="path">ai/alembic/versions/…_initial.py</span>, <span class="path">ai/alembic/env.py</span></td><td>edit</td><td>tables into schema <code>ai</code>; <code>version_table_schema='ai'</code>; include_schemas</td></tr>
+    <tr><td>Thread the tenant</td><td><span class="path">ai/app/main.py</span> → pipeline</td><td>edit</td><td>ingest passes <code>ctx.tid</code> (add to ScopeContext) into <code>run_ingest</code>; models stamp it on every insert</td></tr>
+    <tr><td>Backend AI router</td><td><span class="path">backend/app/routers/ai.py</span></td><td>new</td><td><code>/ai/ingest</code> (multipart relay), <code>/ai/query</code>, <code>/ai/graph</code>, <code>/ai/jobs/{id}</code> — mint from session, forward to <code>MAGNA_AI_URL</code>, stream back</td></tr>
+    <tr><td>Register router</td><td><span class="path">backend/app/main.py</span></td><td>edit</td><td>mount <code>ai</code> router; read <code>MAGNA_AI_URL</code> in settings</td></tr>
+    <tr><td>Brain rewiring</td><td><span class="path">plugins/app-brain/lib/service.js</span>, <span class="path">client/app.js</span></td><td>edit</td><td>service calls host-invoke → backend <code>/ai/*</code>; client adds the Upload surface and job badges; Ask gains mode picker</td></tr>
+    <tr><td>Worker runbook</td><td><span class="path">ai/railway.worker.toml</span></td><td>new</td><td>same image; start command <code>python scripts/worker.py</code>; no public port</td></tr>
+    <tr><td>Env template</td><td><span class="path">ai/.env.example</span></td><td>edit</td><td>document <code>SCOPE__SECRET=$MAGNA_SCOPE_SECRET</code> and the session-port rule</td></tr>
+    <tr><td>Retire the old brain</td><td><span class="path">deploy/brain/</span>, <span class="path">services/brain/</span></td><td>delete (M2)</td><td>after Brain app runs on the new service for a week with real corpus</td></tr>
+  </tbody>
+</table>
+
+<div class="note"><p class="h">Total surface of change</p>
+<p>Four small edits inside the borrowed service, one new ~120-line router, one plugin rewire, two deploy files. Nothing in the pipeline, graph, or retrieval code changes — those are finished and tested, and the integration treats them as a sealed component.</p></div>
+</section>
+
+<!-- ================================================================ -->
+<section id="s9">
+<h2><span class="n">§9</span>Railway runbook</h2>
+<p class="kicker">the same project · click-by-click · env var by env var</p>
+
+<h3>Service 1 — <code>magna-ai</code> (the API)</h3>
+<ol class="steps">
+  <li><b>New service → GitHub repo → this branch</b><p>Settings → Build: Root Directory <code>ai/</code>, Dockerfile path <code>Dockerfile</code> (picked up from <code>railway.toml</code>).</p></li>
+  <li><b>Networking</b><p>Private only. Railway gives it a name like <code>magna-ai.railway.internal:8000</code> — that value becomes <code>MAGNA_AI_URL</code> on the desktop service.</p></li>
+  <li><b>Variables</b><p>Table below. Health check is already <code>/healthz</code> per <code>railway.toml</code>.</p></li>
+</ol>
+
+<h3>Service 2 — <code>magna-ai-worker</code> (the background loop)</h3>
+<ol class="steps">
+  <li><b>Same repo, same root <code>ai/</code></b><p>Settings → Deploy → Custom Start Command: <code>python scripts/worker.py</code>.</p></li>
+  <li><b>Same variables, one difference</b><p>Postgres host/port point at the <strong>session-mode</strong> endpoint (see the connection rule in §6).</p></li>
+  <li><b>No public networking</b><p>The worker serves nothing; it only polls.</p></li>
+</ol>
+
+<h3>Service 3 — the existing desktop</h3>
+<p>Add exactly one variable: <code>MAGNA_AI_URL=http://magna-ai.railway.internal:8000</code>, then redeploy.</p>
+
+<table>
+  <thead><tr><th>Variable</th><th>magna-ai</th><th>worker</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><code>POSTGRES__HOST</code> / <code>__PORT</code></td><td>pooler, 6543</td><td><b>direct, 5432</b></td><td>Supabase pooler / direct host</td></tr>
+    <tr><td><code>POSTGRES__DB</code> <code>__USER</code> <code>__PASSWORD</code></td><td>✔</td><td>✔</td><td>same Supabase credentials; <code>POSTGRES__SSL=require</code></td></tr>
+    <tr><td><code>SCOPE__SECRET</code></td><td>✔</td><td>—</td><td><b>identical to <code>MAGNA_SCOPE_SECRET</code></b> (§3)</td></tr>
+    <tr><td><code>SCOPE__AUDIENCE</code> / <code>SCOPE__ISSUER</code></td><td>✔</td><td>—</td><td><code>magna-knowledge-service</code> / <code>magna-os</code></td></tr>
+    <tr><td><code>OPENAI__API_KEY</code></td><td>✔</td><td>✔</td><td>embeddings (<code>text-embedding-3-small</code>, 1536)</td></tr>
+    <tr><td><code>OPENROUTER__API_KEY</code></td><td>✔</td><td>✔</td><td>extraction, reports, OCR vision</td></tr>
+    <tr><td><code>EMBEDDING__DIMENSIONS</code></td><td>✔</td><td>✔</td><td><code>1536</code> — changing it later is a migration, not a flip</td></tr>
+    <tr><td><code>UPLOAD__MAX_UPLOAD_MB</code> etc.</td><td>✔</td><td>—</td><td>defaults are sane; tune later</td></tr>
+    <tr><td><code>MAGNA_AI_URL</code></td><td colspan="2" style="text-align:center">— (set on the <b>desktop</b> service)</td><td><code>http://magna-ai.railway.internal:8000</code></td></tr>
+  </tbody>
+</table>
+
+<h3>One-time database steps (Supabase SQL editor)</h3>
+<ol class="steps">
+  <li><b>pgvector</b><p><code>create extension if not exists vector;</code> — already required by <code>rag.*</code>, so likely present.</p></li>
+  <li><b>Schema</b><p><code>create schema if not exists ai;</code> then run the retargeted Alembic once (<code>alembic upgrade head</code>) from a local shell or a one-off job — or paste the generated SQL. Idempotent; safe to re-run against a fresh volume.</p></li>
+  <li><b>Verify</b><p><code>\dt ai.*</code> shows nine tables; <code>select count(*) from ai.jobs;</code> is 0; <code>GET /healthz</code> on the private URL is green.</p></li>
+</ol>
+
+<h3>Smoke test, in order</h3>
+<ol class="steps">
+  <li><b>Health</b><p><code>curl …/healthz</code> → <code>{"status":"ok"}</code> and the dimension check passed at boot (it refuses to start on a mismatch — that's the guard, not a bug).</p></li>
+  <li><b>Token path</b><p>From the desktop, open Brain → Upload → pick a collection → drop a small PDF. Expect <code>202</code> with <code>document_id</code> + <code>job_id</code> in about the time it takes to embed.</p></li>
+  <li><b>Worker</b><p>Watch worker logs: claim → <code>graph_extract</code> → <code>clustering</code> → <code>reporting</code> → <code>done</code>. Poll <code>GET /ai/jobs/&lt;id&gt;</code> from the app.</p></li>
+  <li><b>Search</b><p>Brain → Ask, all three modes, against the uploaded file. Citations carry page + heading.</p></li>
+  <li><b>The wall</b><p>From a second account with no membership: the same collection is not in the picker, and a forged direct call to the AI service fails at the token — 401, not a narrowed result.</p></li>
+</ol>
+</section>
+
+<!-- ================================================================ -->
+<section id="s10">
+<h2><span class="n">§10</span>Milestones &amp; what stays true</h2>
+<p class="kicker">each shippable alone · each additive · each reversible</p>
+
+<div class="cards">
+  <div class="card"><h4>M1 · Ship ingestion + worker <span class="chip present">this sprint</span></h4><p><code>ai/</code> lands with the four edits; backend <code>/ai/*</code> router; Brain app rewired with Upload; both Railway services up; first document searchable end to end.</p></div>
+  <div class="card"><h4>M2 · Retire the old brain <span class="chip partial">next</span></h4><p>A week of real corpus on the new service, then delete <code>deploy/brain/</code> + <code>services/brain/</code> and the singular-schema writer with them — data-layer plan Phase 3's precondition, done by subtraction.</p></div>
+  <div class="card"><h4>M3 · Spaces &amp; RLS on the corpus <span class="chip missing">rev 3 phases</span></h4><p><code>orgs</code> + residency + <code>my_spaces()</code>; RLS policies on <code>ai.*</code>; the service connects as a scoped role with <code>SET LOCAL</code> claims; unification of <code>ai.*</code> into <code>rag.*</code> becomes the deliberate migration it should be.</p></div>
+</div>
+
+<div class="note pick"><p class="h">What stays true at every milestone</p>
+<p><strong>One database</strong> — every wall is a policy, not a second store. <strong>One secret</strong> — the scope token is the only thing that crosses, and it expires in five minutes. <strong>One public URL</strong> — the AI service is a private guest of the backend, never a second front door. <strong>Tenant on every row</strong> — from the first insert, so no later phase starts with a rewrite.</p></div>
+</section>
+
+</div></main>
+
+<footer><div class="wrap">
+  ai-service integration plan · rev 1 · grounded in the live trees of <code>magna-team/ai-service</code> (ai/) and <code>web-os</code> (backend/, deploy/, plugins/) · companion to the data-layer plan rev 3
+</div></footer>
+</body>
+</html>

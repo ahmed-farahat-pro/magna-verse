@@ -9,6 +9,34 @@ accident of how this was built — each one needs something the others do not.
 | **dsh** | A server holding a WebSocket and PTYs | Railway, Fly, Render, a VM |
 | **brain** | A server with two background loops | Railway, Fly, Render, a VM |
 
+## The knowledge service (GraphRAG ingest + worker)
+
+`ai/` — the new GraphRAG service. It is **two Railway services from one
+image**, both private, in the same project as the desktop:
+
+- **`magna-ai`** — the API. Root directory `ai/`, Dockerfile `ai/Dockerfile`
+  (picked up via `ai/railway.toml`), healthcheck `/healthz`. Serves
+  `/v1/ingest`, `/v1/query`, `/v1/graph`, `/v1/jobs/{id}`.
+- **`magna-ai-worker`** — the background loop. Same image, start command
+  `python scripts/worker.py` (see `ai/railway.worker.toml`). No public port.
+
+The browser never reaches either. The backend mints a five-minute scope token
+(`MAGNA_SCOPE_SECRET`) after checking the folder under RLS, and forwards over
+Railway's private network — set **`MAGNA_AI_URL=http://magna-ai.railway.internal:8000`**
+on the desktop service and the `/ai/*` routes come alive (Brain app: Upload,
+Ask, Graph, Documents).
+
+Variables both AI services need: `POSTGRES__*` (the same Supabase database —
+the worker on the **session-mode** endpoint, never transaction pooling),
+`SCOPE__SECRET` = the backend's `MAGNA_SCOPE_SECRET`, `OPENAI__API_KEY`
+(embeddings), `OPENROUTER__API_KEY` (extraction/reports/OCR). Full list with
+commentary: `ai/.env.example`.
+
+One-time DB step: `create extension if not exists vector;` then
+`cd ai && alembic upgrade head` — the corpus lands in its own `ai` schema of
+the one database, referencing `app.collections` with composite tenant-safe
+foreign keys. Nothing in `app.*` or `rag.*` changes.
+
 ## Why dsh cannot be serverless
 
 It is `npx @deepseek-ai/dsh web` — a third-party server binary, not a handler.

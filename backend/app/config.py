@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     #: The DeepSeek Harness, which owns the agent plane. See app/proxy.py.
     harness_url: str = Field(default="http://127.0.0.1:3081", alias="MAGNA_HARNESS_URL")
 
+    #: The GraphRAG knowledge service (ingest + worker), reached over the
+    #: private network. Empty disables the /ai/* routes — the desktop works
+    #: without it. See app/routers/ai.py.
+    ai_url: str = Field(default="", alias="MAGNA_AI_URL")
+
     #: ``Secure`` on the session cookie. Off by default because it would break
     #: plain-http local development; production must set this.
     secure_cookie: bool = Field(default=False, alias="MAGNA_SECURE_COOKIE")

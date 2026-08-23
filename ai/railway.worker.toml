@@ -1,0 +1,18 @@
+# The worker service: same image as the API, different process.
+#
+# Railway → New Service → GitHub → this repo → Settings:
+#   Root Directory: ai/
+#   Dockerfile Path: railway.worker.toml   (or copy these values inline)
+#   Custom Start Command: python scripts/worker.py
+#
+# The worker serves nothing — no public port, no healthcheck path. It polls
+# ai.jobs with SELECT ... FOR UPDATE SKIP LOCKED, which needs a SESSION-mode
+# Postgres connection: point POSTGRES__HOST/PORT at the direct endpoint
+# (Supabase :5432 or the pooler's session mode), never transaction pooling.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

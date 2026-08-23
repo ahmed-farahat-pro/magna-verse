@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>MagnaVERSE knowledge graph — throwaway viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script src="https://unpkg.com/3d-force-graph@1.73.3/dist/3d-force-graph.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #05060a; font-family: system-ui, sans-serif; }
+  #graph { position: absolute; inset: 0; }
+  #panel {
+    position: absolute; top: 12px; left: 12px; z-index: 10;
+    background: rgba(15, 17, 26, 0.92); border: 1px solid #2a2e3d; border-radius: 10px;
+    padding: 14px 16px; width: 340px; color: #e6e8ef; font-size: 13px;
+  }
+  #panel h1 { font-size: 14px; margin: 0 0 10px; font-weight: 600; letter-spacing: 0.02em; }
+  #panel label { display: block; margin-top: 8px; opacity: 0.8; }
+  #panel input {
+    width: 100%; box-sizing: border-box; margin-top: 3px; padding: 6px 8px;
+    background: #0d0f18; border: 1px solid #2a2e3d; border-radius: 6px; color: #e6e8ef; font-size: 12px;
+  }
+  #panel .row { display: flex; gap: 8px; }
+  #panel .row > div { flex: 1; }
+  #panel button {
+    margin-top: 12px; width: 100%; padding: 8px; border: none; border-radius: 6px;
+    background: #4f6bff; color: white; font-weight: 600; cursor: pointer; font-size: 13px;
+  }
+  #panel button:hover { background: #6580ff; }
+  #status { margin-top: 10px; font-size: 12px; opacity: 0.75; white-space: pre-wrap; }
+  #legend { margin-top: 10px; font-size: 11px; opacity: 0.8; line-height: 1.6; }
+  #legend span { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  #tooltip {
+    position: absolute; z-index: 20; pointer-events: none; display: none;
+    background: rgba(15, 17, 26, 0.95); border: 1px solid #2a2e3d; border-radius: 6px;
+    padding: 6px 10px; color: #e6e8ef; font-size: 12px; max-width: 320px;
+  }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+<div id="tooltip"></div>
+<div id="panel">
+  <h1>MagnaVERSE knowledge graph</h1>
+  <label>API base URL
+    <input id="apiBase" value="http://localhost:8090" />
+  </label>
+  <label>Scope token (Bearer) — scopes the view to its collection_id + children
+    <input id="token" placeholder="paste a scope token" />
+  </label>
+  <div class="row">
+    <div>
+      <label>Community level (optional)
+        <input id="level" placeholder="e.g. 0" />
+      </label>
+    </div>
+    <div>
+      <label>Entity limit (optional)
+        <input id="limit" placeholder="e.g. 200" />
+      </label>
+    </div>
+  </div>
+  <button id="load">Load graph</button>
+  <div id="status"></div>
+  <div id="legend">
+    <div><span style="background:#4f6bff"></span>document</div>
+    <div><span style="background:#ff7a45"></span>entity</div>
+    <div><span style="background:#37d67a"></span>community</div>
+  </div>
+</div>
+<script>
+  const COLORS = { document: "#4f6bff", entity: "#ff7a45", community: "#37d67a" };
+  const EDGE_COLORS = { mentions: "#4f6bff88", related: "#ff7a4588", in_community: "#37d67a88" };
+
+  const graphEl = document.getElementById("graph");
+  const tooltip = document.getElementById("tooltip");
+  const statusEl = document.getElementById("status");
+
+  const Graph = ForceGraph3D()(graphEl)
+    .backgroundColor("#05060a")
+    .nodeLabel(() => "")
+    .nodeColor((n) => COLORS[n.type] || "#888")
+    .nodeVal((n) => sizeOf(n))
+    .linkColor((l) => EDGE_COLORS[l.type] || "#ffffff33")
+    .linkWidth((l) => Math.min(4, 0.5 + Math.log2(1 + (l.weight || 1))))
+    .linkDirectionalParticles(1)
+    .linkDirectionalParticleWidth((l) => (l.type === "related" ? 1.2 : 0))
+    .onNodeHover((node) => {
+      graphEl.style.cursor = node ? "pointer" : null;
+      if (!node) { tooltip.style.display = "none"; return; }
+      tooltip.style.display = "block";
+      tooltip.innerHTML = `<b>${escapeHtml(node.label)}</b><br/>type: ${node.type}` +
+        (node.degree != null ? `<br/>degree: ${node.degree}` : "") +
+        (node.level != null ? `<br/>level: ${node.level}` : "") +
+        (node.size != null ? `<br/>size: ${node.size}` : "");
+    })
+    .onNodeClick((node) => {
+      const distance = 120;
+      const ratio = 1 + distance / Math.hypot(node.x, node.y, node.z || 1);
+      Graph.cameraPosition(
+        { x: node.x * ratio, y: node.y * ratio, z: (node.z || 0) * ratio },
+        node,
+        800
+      );
+    });
+
+  graphEl.addEventListener("mousemove", (e) => {
+    tooltip.style.left = e.clientX + 14 + "px";
+    tooltip.style.top = e.clientY + 14 + "px";
+  });
+
+  function sizeOf(node) {
+    if (node.type === "entity") return 1 + Math.sqrt(node.degree || 0);
+    if (node.type === "community") return 2 + Math.sqrt(node.size || 1);
+    return 3;
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  async function loadGraph() {
+    const base = document.getElementById("apiBase").value.trim().replace(/\/$/, "");
+    const token = document.getElementById("token").value.trim();
+    const level = document.getElementById("level").value.trim();
+    const limit = document.getElementById("limit").value.trim();
+
+    if (!token) {
+      statusEl.textContent = "Paste a scope token first — this page never mints one.";
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (level) params.set("level", level);
+    if (limit) params.set("limit", limit);
+    const url = `${base}/v1/graph${params.toString() ? "?" + params.toString() : ""}`;
+
+    statusEl.textContent = "Loading...";
+    try {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        const body = await res.text();
+        statusEl.textContent = `${res.status} ${res.statusText}\n${body}`;
+        return;
+      }
+      const data = await res.json();
+      Graph.graphData({
+        nodes: data.nodes.map((n) => ({ ...n })),
+        links: data.edges.map((e) => ({ source: e.source, target: e.target, type: e.type, weight: e.weight })),
+      });
+      statusEl.textContent =
+        `scope: collection ${data.scope.collection_id} (${data.scope.resolved} folder(s) resolved)\n` +
+        `${data.nodes.length} nodes, ${data.edges.length} edges`;
+    } catch (err) {
+      statusEl.textContent = `Request failed: ${err}`;
+    }
+  }
+
+  document.getElementById("load").addEventListener("click", loadGraph);
+</script>
+</body>
+</html>

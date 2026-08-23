@@ -1,0 +1,68 @@
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-06-13T11-33-47Z
+    container_name: magna-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - magna-ai
+
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: magna-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-magna}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Only statement that has to exist before Alembic can reference the
+      # `vector` type. Schema itself comes from `alembic upgrade head`, not
+      # from this initdb mount, so it is safe to re-run against a fresh volume.
+      - ./docker/init-vector.sql:/docker-entrypoint-initdb.d/00-vector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-magna}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - magna-ai
+
+  redis:
+    image: redis:latest
+    container_name: magna-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - magna-ai
+
+networks:
+  magna-ai:
+    name: magna-ai
+
+volumes:
+  minio-data:
+  postgres-data:
+  redis-data:

@@ -141,6 +141,12 @@ MOUNT = settings.mount
 # the server root, exactly as the harness serves it.
 app.include_router(proxy_router)
 
+# The knowledge plane, likewise at the root: the browser (Brain app) fetches
+# /ai/* on the same origin, and the router mints-and-forwards privately.
+from .routers import ai as ai_router  # noqa: E402  (placed for readability)
+
+app.include_router(ai_router.router)
+
 # ORDER MATTERS, and it is the only thing making the .magna upload reachable.
 #
 # The `__os/{rest:path}` catch-all registered below FULLY MATCHES
