@@ -177,7 +177,10 @@ class EntityMention(Base):
     """Entity ↔ chunk ↔ document ↔ folder. This is where scope actually lives."""
 
     __tablename__ = "entity_mentions"
-    __table_args__ = (Index("ix_entity_mentions_collection_id", "collection_id"),)
+    __table_args__ = (
+        _collection_fk(),
+        Index("ix_entity_mentions_collection_id", "collection_id"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = _workspace_col()

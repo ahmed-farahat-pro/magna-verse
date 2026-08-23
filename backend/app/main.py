@@ -108,6 +108,19 @@ class SessionGuard(BaseHTTPMiddleware):
                 peer = request.client.host if request.client else None
                 if forwarded_caller(peer, request.headers) is None:
                     return JSONResponse({"ok": False, "error": "not signed in"}, status_code=401)
+
+        # The knowledge plane, mounted at the root like /api, so the guard has
+        # to name it too. Every /ai data route also carries WorkspaceDep — this
+        # is the belt to that braces, here for the same reason as the mount:
+        # a route added tomorrow without the dependency must not be open.
+        # /ai/health is the one public exception: it answers "is the knowledge
+        # service configured" with no data, and the Brain app shows that
+        # status to a signed-out desktop as well.
+        if st.identity is not None and path.startswith("/ai") and path != "/ai/health":
+            if st.identity.get(request.cookies.get(COOKIE)) is None:
+                peer = request.client.host if request.client else None
+                if forwarded_caller(peer, request.headers) is None:
+                    return JSONResponse({"ok": False, "error": "not signed in"}, status_code=401)
         return await call_next(request)
 
 
