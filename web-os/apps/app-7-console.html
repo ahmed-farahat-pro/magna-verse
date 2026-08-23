@@ -806,7 +806,6 @@ body.holo #edgeGlow{opacity:1;animation:holoBreathe 7s ease-in-out infinite}
 /* per-app tile colours — transparent glass, colour only as accent */
 .g-chat{--tile:#F0353C;background:rgba(240,53,60,.12);border:1px solid rgba(240,53,60,.25)}
 .g-brain{--tile:#43E0A6;background:rgba(67,224,166,.12);border:1px solid rgba(67,224,166,.25)}
-.g-help{--tile:#FFC24B;background:rgba(255,194,75,.12);border:1px solid rgba(255,194,75,.25)}
 .g-notify{--tile:#FF8A5B;background:rgba(255,138,91,.12);border:1px solid rgba(255,138,91,.25)}
 .g-code{--tile:#7C6BFF;background:rgba(124,107,255,.12);border:1px solid rgba(124,107,255,.25)}
 .g-browser{--tile:#2CC5D8;background:rgba(44,197,216,.12);border:1px solid rgba(44,197,216,.25)}
@@ -967,78 +966,6 @@ body.dock-left #quickPanel{left:100px}
   background:var(--glass-3);border:1px solid var(--glass-line);padding:4px 9px;border-radius:7px;font-size:11.5px;
   color:var(--tx);box-shadow:var(--shadow-sm);opacity:0;pointer-events:none;transition:opacity .12s}
 @media (hover:hover){ .dk:hover .dk-tip{opacity:1} }
-
-/* ---- Primary apps ---------------------------------------------------------
-   The five apps a new person should reach for first (see PRIMARY in the script)
-   are marked three ways, in descending order of how much they interrupt:
-
-     a ring       — permanent, so they read as a group
-     a two-line tip — the app's PURPOSE, which the icon cannot convey
-     a beckon     — only until the app has been opened once, then never again
-
-   Only the beckon moves, and it is the only one that retires itself. Guidance
-   that keeps pulsing after you have learned it stops being guidance. */
-.dk.dk-key{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#0EA5B7) 52%,transparent),
-  0 6px 18px rgba(0,0,0,.28)}
-.dk.dk-key .ico{stroke-width:2.05}
-.dicon-key .tile{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#0EA5B7) 42%,transparent),
-  0 10px 24px rgba(0,0,0,.30)}
-.dk-tip.two{display:grid;gap:2px;text-align:center;white-space:normal;
-  width:max-content;max-width:212px;padding:6px 10px;line-height:1.35}
-.dk-tip.two b{font-weight:600;font-size:11.5px;color:var(--tx,#fff)}
-.dk-tip.two span{font-size:11px;color:var(--tx-3,#8b93a1)}
-
-@keyframes dkBeckon{
-  0%,74%,100%{transform:translateY(0)}
-  82%{transform:translateY(-7px)}
-  90%{transform:translateY(-2px)}
-}
-@keyframes keyRing{
-  0%,100%{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#0EA5B7) 52%,transparent),
-    0 6px 18px rgba(0,0,0,.28)}
-  50%{box-shadow:0 0 0 2.5px color-mix(in srgb,var(--accent,#0EA5B7) 88%,transparent),
-    0 0 18px color-mix(in srgb,var(--accent,#0EA5B7) 34%,transparent)}
-}
-.dk[data-beckon]{animation:dkBeckon 3.4s var(--e-out,ease) infinite, keyRing 3.4s ease-in-out infinite}
-.dicon[data-beckon] .tile{animation:keyRing 3.4s ease-in-out infinite}
-/* Staggered by rank so the five read left to right as one sequence rather than
-   five things twitching at once. calc() cannot reach an attribute value, so the
-   delays are spelt out — and these rules must stay AFTER the shorthand above,
-   which would otherwise reset animation-delay to 0. */
-.dk[data-rank="0"],.dicon[data-rank="0"] .tile{animation-delay:0s}
-.dk[data-rank="1"],.dicon[data-rank="1"] .tile{animation-delay:.26s}
-.dk[data-rank="2"],.dicon[data-rank="2"] .tile{animation-delay:.52s}
-.dk[data-rank="3"],.dicon[data-rank="3"] .tile{animation-delay:.78s}
-.dk[data-rank="4"],.dicon[data-rank="4"] .tile{animation-delay:1.04s}
-/* Hovering is the user taking over; the hover transform and the beckon are both
-   on `transform`, and whichever loses simply does not happen. */
-.dk[data-beckon]:hover{animation:none}
-@media (prefers-reduced-motion:reduce){
-  .dk[data-beckon],.dicon[data-beckon] .tile{animation:none}
-}
-
-/* The one-time coach mark: a single sentence pointing at the single next thing
-   worth pressing. It names an app that is really in the dock, it never covers
-   the dock itself, and closing it is permanent. */
-#dockCoach{position:fixed;z-index:201;max-width:290px;padding:10px 12px;
-  border-radius:var(--r-lg,12px);background:var(--glass-3,#1e242e);color:var(--tx,#fff);
-  border:1px solid color-mix(in srgb,var(--accent,#0EA5B7) 40%,transparent);
-  box-shadow:var(--shadow-pop,0 14px 34px rgba(0,0,0,.5));font-size:12px;line-height:1.45;
-  display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:start;
-  animation:coachIn .34s var(--e-out,ease) both}
-#dockCoach[hidden]{display:none}
-#dockCoach b{display:block;font-size:12.5px;font-weight:650;margin-bottom:1px}
-#dockCoach p{margin:0;color:var(--tx-2,#c6cad2)}
-#dockCoach .x{grid-row:1/3;align-self:center;width:24px;height:24px;border-radius:7px;
-  display:grid;place-items:center;cursor:pointer;border:0;background:transparent;color:var(--tx-3,#9aa1ad)}
-#dockCoach .x:hover{background:var(--glass-2,rgba(255,255,255,.07));color:var(--tx,#fff)}
-#dockCoach::after{content:"";position:absolute;bottom:-6px;left:var(--arrow,50%);
-  width:11px;height:11px;transform:translateX(-50%) rotate(45deg);
-  background:var(--glass-3,#1e242e);border-right:1px solid color-mix(in srgb,var(--accent,#0EA5B7) 40%,transparent);
-  border-bottom:1px solid color-mix(in srgb,var(--accent,#0EA5B7) 40%,transparent)}
-body.dock-left #dockCoach::after,#dockCoach.no-arrow::after{display:none}
-@keyframes coachIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){ #dockCoach{animation:none} }
 
 /* ============================ COMPANION ============================ */
 /* The Magna mark orb — a dark glass sphere carrying the animated logo.
@@ -3102,7 +3029,6 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
 <symbol id="i-mcp" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="9.5" rx="2.5"/><path d="M8 9V6.5a4 4 0 0 1 8 0V9"/><circle cx="9.5" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13.5" r="1" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-task" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 15l2.4-4 2.3 2.4L14.2 9l2.8 6"/><circle cx="7" cy="15" r="1.5" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.6 2H4.9z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/><circle cx="12" cy="5.5" r="1.5" fill="currentColor" stroke="none"/></symbol>
-<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.4 2.5c-.7.25-1 .8-1 1.5v.5"/><circle cx="12" cy="17.1" r="1.2" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-flow" viewBox="0 0 24 24"><rect x="2.5" y="4" width="6.5" height="5" rx="1.6"/><rect x="15" y="2.6" width="6.5" height="5" rx="1.6"/><rect x="15" y="16.4" width="6.5" height="5" rx="1.6"/><path d="M9 6.5h2.6a2 2 0 0 1 2 2v1.6M13.6 13.2v3.7a2 2 0 0 0 2 2h-.6M9 6.5"/><path d="M9 6.5h6"/><path d="M13.6 10.1v4.9"/><circle cx="13.6" cy="12.5" r="1.4" fill="currentColor" stroke="none" opacity=".45"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
 <symbol id="i-api" viewBox="0 0 24 24"><circle cx="5" cy="8" r="2.5"/><circle cx="19" cy="8" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 9l3 5M17 9l-3 5"/><circle cx="12" cy="11" r="1" fill="currentColor" stroke="none"/></symbol>
@@ -3215,7 +3141,6 @@ p.sub{margin:0 0 16px;font-size:12.8px;color:var(--tx-2);line-height:1.6;max-wid
   <div id="spaces"></div>
 
   <div id="dock" role="toolbar" aria-label="Dock"></div>
-  <div id="dockCoach" role="status" hidden></div>
 
   <button id="companion" aria-label="Ask the Console companion"><svg class="m-mark" viewBox="0 0 640 440" aria-hidden="true"><path d="M60 386 L577 33 L577 370"/><path d="M32 380 L32 35 L285 213"/></svg></button>
   <div id="compPanel" role="dialog" aria-label="Companion"></div>
@@ -5686,7 +5611,6 @@ $("#sovPill").addEventListener("click", function(){
    section 6; the shell below never needs to know what's inside.
    ============================================================ */
 var APPS = {
-  chat:    { name:"Chat",        icon:"i-chat",   tile:"g-chat",    w:720, h:560, minW:380, minH:320, multi:true  },
   brain:   { name:"Brain",       icon:"i-brain",  tile:"g-brain",   w:960, h:640, minW:520, minH:400, multi:false },
   code:    { name:"Code",        icon:"i-code",   tile:"g-code",    w:1260,h:760, minW:560, minH:420, multi:true  },
   browser: { name:"Browser",     icon:"i-globe",  tile:"g-browser", w:900, h:620, minW:420, minH:360, multi:true  },
@@ -5718,49 +5642,7 @@ var APPS = {
 /* Dock shows the 7 core apps. Running/contextual apps are appended with a
    separator, and renderDock shrinks --dk so the bar never overflows —
    everything else stays on the desktop and in Spotlight. */
-var DOCK_PINNED = ["helper","chat","code","agents","mail","brain","files","workflow","settings","trash"];
-
-/* ---- The apps somebody should reach for first ------------------------------
-
-   Twenty apps is past the point where a dock teaches anything. These five are
-   the ones a new person actually needs, in the order they need them, and the
-   desktop marks them three ways:
-
-     the tile   — an accent ring, so they read as a group at a glance
-     the tip    — what the app is FOR, not just its name. "Mail" tells you
-                  nothing you did not already know from the envelope.
-     the beckon — a slow pulse, staggered by rank so they read left to right.
-
-   The beckon is the part that has to be got right. It runs ONLY until the app
-   has been opened once, and then stops for that app permanently: guidance that
-   keeps pulsing after you have learned it is not guidance, it is a fault light
-   nobody can turn off. `prefers-reduced-motion` drops it entirely — the ring
-   and the tip carry the same information without moving.
-
-   `hint` is deliberately a sentence about the person's work rather than the
-   app's implementation. Someone looking for "where do I put a meeting note"
-   should be able to find Tasks by reading, not by guessing. */
-var PRIMARY = {
-  helper: { rank:0, hint:"Not sure where to start? Say what you want to do." },
-  chat:   { rank:1, hint:"Ask anything. The model answers here." },
-  code:   { rank:2, hint:"Open a folder and edit it with the agent beside you." },
-  agents: { rank:3, hint:"Everything running right now — and the stop button." },
-  mail:   { rank:4, hint:"Your inbox, with the agent reading along." }
-};
-
-/* Apps the user has opened at least once, so guidance can retire itself.
-   `store` is localStorage, so it holds strings and nothing else — handing it an
-   object writes the literal "[object Object]". Encode, like mv7.dock does. */
-function openedApps(){
-  try{ return JSON.parse(store.get("mv7.opened","")) || {}; }catch(e){ return {}; }
-}
-function markOpened(id){
-  var seen = openedApps();
-  if(seen[id]) return false;
-  seen[id] = 1;
-  store.set("mv7.opened", JSON.stringify(seen));
-  return true;                                    /* changed — worth a re-render */
-}
+var DOCK_PINNED = ["chat","brain","code","mail","files","agents","workflow","settings","trash"];
 var DOCK_REST   = ["code","files","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
 var DESKTOP_ORDER = ["chat","brain","code","browser","terminal","files","sheets","docs","slides","gantt","api","db","agents","autos","workflow","market","tasks","approvals","ledger","memory","models","conn","mail","settings","trash"];
 
@@ -5789,16 +5671,6 @@ window.MVHost = window.MVHost || {
     try{ renderIcons(); }catch(e){}
     try{ renderDock(); }catch(e){}
     try{ buildSpotActions(); }catch(e){}
-  },
-  /* Open an app by id, from a plugin.
-     The Console owns windows — placement, spaces, focus, z-order — so a plugin
-     asks for one rather than making one. The helper app needs exactly this and
-     nothing more: it suggests an app, and pressing the button has to actually
-     land you in it. Returns false for an id nothing registers, so a caller can
-     tell "opened" from "there is no such app". */
-  open: function(appId, params){
-    if(!appId || !APPS[appId]) return false;
-    try{ openApp(appId, params); return true; }catch(e){ return false; }
   },
   /* Hand a window back to its plugin.
 
@@ -6161,26 +6033,28 @@ function saveIconPos(appId, spaceId, x, y){
 function renderIcons(){
   var pos = iconPositions();
   var hid = desktopHidden();
-  var seen = openedApps();
   var area = iconArea(), W = area[0], H = area[1];
   SPACES.forEach(function(s){
     var layer = $('[data-icons="'+s.id+'"]'); if(!layer) return;
-    var visible = DESKTOP_ORDER.filter(function(id){ return !hid[s.id + ":" + id]; });
+    /* `&& APPS[id]` — skip any id not yet registered. "chat" is no longer a
+       static APPS entry (the Assistant plugin provides it), so at boot it is in
+       DESKTOP_ORDER but absent from APPS until MVApps.refresh adds it. Without
+       this guard renderIcons reads `undefined.name` and the whole Console
+       script dies before MVHost is ever defined — an empty desktop. renderDock
+       already guards this exact way; this brings renderIcons in line. */
+    var visible = DESKTOP_ORDER.filter(function(id){ return !hid[s.id + ":" + id] && APPS[id]; });
     var n = visible.length;
     layer.innerHTML = visible.map(function(id, i){
       var a = APPS[id], key = s.id + ":" + id;
       var xy = pos[key] || getLayoutPos(i, n, W, H);
       var badge = BADGES[id] ? '<span class="badge">'+BADGES[id]+'</span>' : "";
-      var p = PRIMARY[id];
       /* negative delays desync the drift/wave/spiral animations so icons
          don't move in lockstep — easier targets, nicer motion */
-      return '<button class="dicon'+(p?" dicon-key":"")+'" data-open="'+id+'" data-app="'+id+'" '+
-             (p?'data-rank="'+p.rank+'" ':"")+(p && !seen[id]?'data-beckon="1" ':"")+
+      return '<button class="dicon" data-open="'+id+'" data-app="'+id+'" '+
              'style="left:'+xy[0]+'px;top:'+xy[1]+'px;'+
                '--float-dur:'+(5+(i%4))+'s;--float-delay:-'+(i%7)+'s;'+
                '--wave-delay:-'+((i%5)*0.3)+'s;--spiral-delay:-'+((i%4)*0.5)+'s" '+
-             'title="'+esc(p ? p.hint : a.name)+'" '+
-             'aria-label="Open '+esc(a.name)+(p?" — "+esc(p.hint):"")+'">'+
+             'aria-label="Open '+esc(a.name)+'">'+
              '<span class="tile '+a.tile+'">'+ico(a.icon)+badge+'</span>'+
              '<span class="lbl">'+esc(a.name)+'</span></button>';
     }).join("");
@@ -6216,21 +6090,14 @@ function dockPinned(){
          id once, records that it has been offered, and then leaves it alone, so
          removing it afterwards sticks. */
       var seen = store.get("mv7.dockadd", ""), changed = false;
-      /* `after` names the neighbour to sit behind; null means the front. */
-      [{ id:"code", after:"brain" }, { id:"helper", after:null }].forEach(function(p){
-        if(seen.split(",").indexOf(p.id) >= 0) return;
-        /* Not registered YET is not the same as not wanted. Both of these are
-           plugin apps, and the plugin list arrives after the first render — so
-           recording them as offered here would mark them offered before they
-           could possibly be added, and they would never appear. Leave them for
-           the next render instead. */
-        if(!APPS[p.id]) return;
-        if(v.indexOf(p.id) < 0){
-          var at = p.after ? v.indexOf(p.after) : -1;
-          v.splice(p.after ? (at >= 0 ? at + 1 : Math.min(2, v.length)) : 0, 0, p.id);
+      ["code"].forEach(function(id){
+        if(seen.split(",").indexOf(id) >= 0) return;
+        if(v.indexOf(id) < 0 && APPS[id]){
+          var at = v.indexOf("brain");
+          v.splice(at >= 0 ? at + 1 : Math.min(2, v.length), 0, id);
           changed = true;
         }
-        seen = seen ? seen + "," + p.id : p.id;
+        seen = seen ? seen + "," + id : id;
       });
       if(changed) saveDock(v);
       store.set("mv7.dockadd", seen);
@@ -6403,11 +6270,6 @@ function winById(id){ return wins.filter(function(w){ return w.id===id; })[0]; }
 
 function openApp(appId, params){
   var a = APPS[appId]; if(!a) return;
-  /* Opening an app retires its guidance. Done here rather than on the dock
-     click so it counts however the app was reached — Spotlight, a desktop
-     icon, another app, or the helper suggesting it. */
-  var learned = markOpened(appId);
-  if(learned) renderIcons();
   if(!a.multi){
     var ex = wins.filter(function(w){ return w.appId===appId; })[0];
     if(ex){
@@ -6666,21 +6528,11 @@ function contextualIds(){
   if(BADGES.mail)   out.push("mail");
   return out.slice(0,3);
 }
-function dockBtn(id, running, seen){
-  var a = APPS[id], p = PRIMARY[id];
-  seen = seen || openedApps();
-  /* The beckon is on only for a primary app this person has never opened. Once
-     they have, it is off for good — see the note on PRIMARY. */
-  var beckon = p && !seen[id];
-  var tip = p
-    ? '<b>'+esc(a.name)+'</b><span>'+esc(p.hint)+'</span>'
-    : esc(a.name);
-  return '<button class="dk '+a.tile+(p?" dk-key":"")+'" data-open="'+id+'" '+
-         'data-running="'+(running?1:0)+'"'+(p?' data-rank="'+p.rank+'"':"")+
-         (beckon?' data-beckon="1"':"")+
-         ' aria-label="'+esc(a.name)+(p?" — "+esc(p.hint):"")+'">'+
+function dockBtn(id, running){
+  var a = APPS[id];
+  return '<button class="dk '+a.tile+'" data-open="'+id+'" data-running="'+(running?1:0)+'" aria-label="'+esc(a.name)+'">'+
          ico(a.icon)+(BADGES[id]?'<span class="badge">'+BADGES[id]+'</span>':"")+
-         '<span class="run"></span><span class="dk-tip'+(p?" two":"")+'">'+tip+'</span></button>';
+         '<span class="run"></span><span class="dk-tip">'+esc(a.name)+'</span></button>';
 }
 /* Windows-style left edge dock, toggled from the desktop context menu */
 function setDockPos(p){
@@ -6699,10 +6551,9 @@ function syncCtxLabels(){
 
 function renderDock(){
   var run = runningIds(), ctx = contextualIds(), pinned = dockPinned();
-  var seen = openedApps();        /* read once — this runs on every dock rebuild */
   /* only pinned + running/contextual live in the dock; the full catalogue
      stays on the desktop and in Spotlight */
-  var html = pinned.map(function(id){ return APPS[id] ? dockBtn(id, run[id], seen) : ""; }).join("");
+  var html = pinned.map(function(id){ return APPS[id] ? dockBtn(id, run[id]) : ""; }).join("");
   /* Anything with an open window belongs in the dock whether or not it is
      pinned — a dock that hides what is running is a dock you cannot use to get
      back to it. */
@@ -6710,7 +6561,7 @@ function renderDock(){
   var extra = ctx.filter(function(id){ return pinned.indexOf(id) < 0 && APPS[id]; });
   if(extra.length){
     html += '<span class="dk-sep"></span>';
-    html += '<span class="dk-ctx">' + extra.map(function(id){ return dockBtn(id, run[id], seen); }).join("") + '</span>';
+    html += '<span class="dk-ctx">' + extra.map(function(id){ return dockBtn(id, run[id]); }).join("") + '</span>';
   }
   var dock = $("#dock");
   dock.innerHTML = html;
@@ -6731,81 +6582,7 @@ function renderDock(){
     dock.style.setProperty("--dk", size + "px");
   }
   ambRepaint();                     /* ambient light survives a dock rebuild */
-  renderCoach();
 }
-
-/* ---- The coach mark --------------------------------------------------------
-   Points at ONE app: the lowest-ranked primary app that is in the dock right
-   now and has never been opened. It is anchored to that button's real position
-   rather than to a guessed one, because the dock re-flows — it shrinks its icons
-   to fit, it moves to the left edge, and plugin apps join it after boot. A
-   callout pointing at empty space is worse than none.
-
-   It disappears the moment there is nothing left to point at, and closing it
-   is remembered for good. */
-function renderCoach(){
-  var box = $("#dockCoach");
-  if(!box) return;
-  var hide = function(){ box.hidden = true; };
-  if(store.get("mv7.coach","") === "off") return hide();
-  if(isMobile()) return hide();                    /* the mobile bar has no dock */
-
-  var seen = openedApps(), pinned = dockPinned();
-  var next = Object.keys(PRIMARY)
-    .filter(function(id){ return APPS[id] && !seen[id] && pinned.indexOf(id) >= 0; })
-    .sort(function(a, b){ return PRIMARY[a].rank - PRIMARY[b].rank; })[0];
-  if(!next) return hide();
-
-  var btn = $('#dock .dk[data-open="' + next + '"]');
-  if(!btn) return hide();                          /* not drawn yet — try next rebuild */
-
-  box.innerHTML =
-    '<b>Start here — ' + esc(APPS[next].name) + '</b>' +
-    '<button class="x" data-coachclose aria-label="Dismiss">' + ico("i-x","xs") + '</button>' +
-    '<p>' + esc(PRIMARY[next].hint) + '</p>';
-  box.hidden = false;
-
-  /* Measure after the box is visible, or offsetWidth is 0 and it lands left. */
-  var r = btn.getBoundingClientRect();
-  var w = box.offsetWidth, h = box.offsetHeight;
-  if(document.body.classList.contains("dock-left")){
-    box.style.left = Math.round(r.right + 12) + "px";
-    box.style.top  = Math.round(clamp(r.top + r.height / 2 - h / 2, barH() + 8,
-                                      window.innerHeight - h - 8)) + "px";
-    box.style.setProperty("--arrow", "50%");
-  }else{
-    var cx = r.left + r.width / 2;
-    var left = clamp(cx - w / 2, 10, Math.max(10, window.innerWidth - w - 10));
-    var top  = Math.max(barH() + 8, r.top - h - 14);
-    /* The Ask AI pill sits in this exact corner. On a narrow window the dock
-       starts far enough left that a centred callout lands on top of it — so
-       step around it: to the right if there is room, above it if there is not.
-       Checked against the live rect rather than a guessed width, because the
-       pill grows when it has something to say. */
-    var pill = $("#quickAI");
-    if(pill){
-      var q = pill.getBoundingClientRect();
-      var hits = q.width && left < q.right + 8 && left + w > q.left - 8 &&
-                            top  < q.bottom + 8 && top  + h > q.top   - 8;
-      if(hits){
-        if(q.right + 12 + w <= window.innerWidth - 10) left = q.right + 12;
-        else top = Math.max(barH() + 8, q.top - h - 10);
-      }
-    }
-    box.style.left = Math.round(left) + "px";
-    box.style.top  = Math.round(top) + "px";
-    /* The arrow tracks the button even when the box was clamped or stepped
-       aside; past the edge of the box it is hidden rather than left lying. */
-    var ax = cx - left;
-    box.style.setProperty("--arrow", Math.round(clamp(ax, 14, Math.max(14, w - 14))) + "px");
-    box.classList.toggle("no-arrow", ax < 8 || ax > w - 8 || top + h < r.top - 30);
-  }
-}
-document.addEventListener("click", function(e){
-  if(!e.target.closest("[data-coachclose]")) return;
-  store.set("mv7.coach", "off");
-  var box = $("#dockCoach"); if(box) box.hidden = true;
-});
 function renderMobileBar(){
   var open = wins.filter(function(w){ return w.spaceId === curSpace; });
   $("#mobileBar").innerHTML = open.length
@@ -8555,29 +8332,7 @@ document.addEventListener("click", function(e){
   if(e.target.classList.contains("modal-overlay")){ e.target.style.display = "none"; }
 });
 
-/* ---- THEME SYSTEM (each theme × 2 modes, each with its own icon layout) ----
-
-   A theme is one CSS string holding a dark token block, a light token block and
-   a short tail of structural overrides. `applyThemeById` injects it whole and
-   lets the mode attribute pick which block wins, which is why cssD and cssL are
-   the same string for everything except the built-in `grid`.
-
-   Written out by hand that string is ~2,600 characters on one line, and the two
-   themes below that were authored that way are unreadable and unreviewable — a
-   wrong colour in the middle of one is invisible. `mkTheme` takes the same
-   thing as two palettes plus a shape, so a new theme is a table of colours you
-   can actually read down. It produces the identical shape of string, so
-   `themeTokens` (which parses the injected CSS back out to draw the picker
-   previews) keeps working unchanged.
-
-   Two constraints the builder has to respect, both learned the hard way:
-     - No `}` inside a token block. themeTokens matches with `[^}]*`, so a
-       value containing a brace silently truncates the whole palette.
-     - Every colour token must be set in BOTH modes. Anything omitted falls
-       through to the base `:root`, which is dark — so a light mode missing
-       `--tx` renders near-white text on near-white paper. */
-
-/* Shape and motion. Shared defaults; a theme overrides what it cares about. */
+/* ---- THEME SYSTEM (12 themes × 2 modes, each with unique layout) ---- */
 var THEME_SHAPE = {
   "r": "10px", "r-lg": "16px", "r-xl": "22px", "r-pill": "99px",
   "menubar-h": "34px", "dock-h": "82px", "icon-stroke": "1.8", "icon-r": "5px",
@@ -10899,452 +10654,7 @@ var AB_TEMPLATES = [
 var MOUNT = {};
 MOUNT._missing = function(body){ body.innerHTML = '<div class="empty-msg">This app has no content yet.</div>'; };
 
-/* ---------------------------------------------------------- CHAT */
-var CHAT_REPLIES = [
-  { match:/exposure|cost|sar|maths|money/i, build:function(){
-      return '<p>Short answer: at 45 days the exposure on C2 is <b>SAR 5.32 million</b>, and the 10% '+
-      'liquidated-damages cap does <i>not</i> protect you — it only starts to bite past day 67.</p>'+
-      '<ul><li>Liquidated damages — SAR 2.82M (GC-8 8.4, 0.15%/day)</li>'+
-      '<li>Rebar crew standby — SAR 4.23M (94k/day idled)</li>'+
-      '<li>Fabricator escalation — SAR 0.88M (2.1%)</li></ul>'+
-      '<p>Standby, not LD, is where the money actually goes. Check the standby rate against the '+
-      'current rate card before you commit this to the board.</p>'+
-      citeHTML(["n2","n3","n19","n4"]); } },
-  { match:/slide|deck|present|board pack/i, build:function(){ return "ARTIFACT:deck"; } },
-  { match:/letter|notice|pdf|document|draft/i, build:function(){ return "ARTIFACT:doc"; } },
-  { match:/csv|export|spreadsheet|excel/i, build:function(){ return "ARTIFACT:csv"; } },
-  { match:/.*/, build:function(q){
-      return '<p>I can see SAP S/4HANA, Primavera P6, Outlook and 8,400 Company Knowledge documents, and this '+
-      'thread is running on the Riyadh DC-1 cluster.</p><p>To answer “'+esc(q)+'” precisely, tell me which '+
-      'package to anchor on — C2, C3, D1 or E4 — and whether you want the commercial position, the schedule '+
-      'position, or both. I would rather ask than guess at a number you have to defend.</p>'; } }
-];
-/* inline retrieval citations — every claim traceable back into the Brain graph */
-function citeHTML(ids){
-  var chips = ids.map(function(id){
-    var n = nodeById(id); if(!n) return "";
-    return '<button class="cite" data-cite="'+id+'">'+ico("i-file","xs")+esc(n.label)+
-           '<span class="src">'+esc(n.src)+'</span></button>';
-  }).join("");
-  if(!chips) return "";
-  neuralCite();   /* knowledge was cited — pulse the graph */
-  return '<div class="cites"><span class="cl">'+ico("i-brain","xs")+'Answered from '+ids.length+
-         ' indexed sources</span>'+chips+'</div>';
-}
-var DECK = [
-  {h:"Package C2 — commercial position", b:["Exposure at 45 days: SAR 5.32M","LD cap binds only past day 67","Standby cost is the dominant term"]},
-  {h:"Where the delay actually is", b:["4 of 6 PO lines awaiting goods receipt","11 days behind Baseline r7","On the critical path to package finish"]},
-  {h:"What we did about it", b:["Split remaining tonnage across 2 vendors","Protected C3 float — declined to borrow","Variation notice drafted, not sent"]},
-  {h:"Decision needed Thursday", b:["Approve the dual-source unit rate (+1.8%)","Or accept a 19 Sep single-source date","Recommendation: approve the split"]}
-];
-MOUNT.chat = function(body, w){
-  w.state.deck = 0; w.state.effort = "High";
-  body.innerHTML =
-    '<div class="ch">'+
-      '<div class="ch-scroll" data-scroll>'+
-        '<div class="msg a"><div class="who">'+ico("i-magna")+'MagnaVERSE · Kimi K2 Instruct</div>'+
-        '<p>Ask about a package, a PO, the schedule, or your Company Knowledge. I can also build you a '+
-        'slide deck, an official letter or a CSV — say the word and it appears in this thread.</p></div>'+
-      '</div>'+
-      '<div class="ch-comp">'+
-        '<div class="ch-tray" data-tray></div>'+
-        '<div class="ch-note" data-note hidden></div>'+
-        '<textarea class="ch-ta" data-ta rows="1" '+
-          'placeholder="Message Console…  attach a file, or paste a screenshot"></textarea>'+
-        '<input type="file" data-file multiple hidden '+
-          'accept="image/*,.txt,.md,.markdown,.csv,.json,.yaml,.yml,.log,.py,.js,.ts,.tsx,.jsx,.sql,.sh,.html,.css,.xml">'+
-        '<div class="ch-row">'+
-          '<button class="chip" data-attach title="Attach files or images">'+ico("i-file","xs")+'Attach</button>'+
-          '<button class="chip" data-eff>'+ico("i-bolt","xs")+'<span data-efftx>High</span></button>'+
-          '<button class="chip" aria-pressed="true" data-kb>'+ico("i-db","xs")+'Company Knowledge</button>'+
-          '<button class="chip" data-ask="Build me a board deck for Thursday">'+ico("i-slides","xs")+'Slides</button>'+
-          '<button class="chip" data-ask="Draft the official variation letter to Al-Rajhi">'+ico("i-file","xs")+'Letter</button>'+
-          '<button class="chip" data-ask="Compare the two vendor quotes for rebar">'+ico("i-chart","xs")+'Duel</button>'+
-          '<button class="chip" data-ask="What should I know before the C2 meeting?">'+ico("i-chat","xs")+'Prep</button>'+
-          '<button class="chip" data-ask="How ready are we for the HSE audit?">'+ico("i-shield","xs")+'Audit</button>'+
-          '<button class="ch-send" data-send disabled aria-label="Send">'+ico("i-send","sm")+'</button>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
-  var ta = body.querySelector("[data-ta]"), scroll = body.querySelector("[data-scroll]"),
-      send = body.querySelector("[data-send]"),
-      tray = body.querySelector("[data-tray]"), note = body.querySelector("[data-note]"),
-      fileIn = body.querySelector("[data-file]");
-
-  /* ── attachments ────────────────────────────────────────────────────────
-     Read in the BROWSER, not through a plugin command. The Code app's
-     `readImage` reads out of an open project, which is the right seam there
-     and the wrong one here: a picture dropped into Chat comes off the person's
-     own machine and has no project to be relative to. FileReader is the whole
-     mechanism, and nothing touches disk on the way. */
-  var MAX_IMAGE  = 4 * 1024 * 1024;   /* before base64, which inflates by 4/3 */
-  var MAX_TEXT   = 120 * 1024;        /* one text file, inlined into the prompt */
-  var MAX_ATT    = 8;
-  var atts = w.state.atts = [];
-  var visionKnown = null;             /* true / false / null — see readsImages */
-
-  function human(n){
-    return n < 1024 ? n + " B"
-         : n < 1024 * 1024 ? (n / 1024).toFixed(0) + " KB"
-         : (n / 1048576).toFixed(1) + " MB";
-  }
-
-  /* Refuse on a hard false, allow-with-a-warning on null. The harness reports
-     "declares no image support" and "declares nothing" differently and a
-     composer that collapses them either blocks a working attachment or accepts
-     one that silently does nothing. */
-  function refreshVision(){
-    if(!window.MVDsh || !MVDsh.readsImages) return;
-    MVDsh.readsImages().then(function(v){ visionKnown = v; paintTray(); });
-  }
-  refreshVision();
-  document.addEventListener("mv:model", refreshVision);
-
-  function paintTray(){
-    tray.innerHTML = atts.map(function(a, i){
-      var blind = a.kind === "image" && visionKnown === false;
-      return '<span class="ch-att'+(blind ? " blind" : "")+'" title="'+
-        esc(blind ? a.name + " — the selected model does not read images" : a.name)+'">'+
-        (a.kind === "image"
-          ? '<img src="data:'+a.mediaType+';base64,'+a.data+'" alt="">'
-          : '<span class="ic">'+ico("i-file","xs")+'</span>')+
-        '<span class="nm">'+esc(a.name)+'</span>'+
-        '<span class="sz">'+human(a.bytes)+'</span>'+
-        '<button class="x" data-rm="'+i+'" aria-label="Remove '+esc(a.name)+'">×</button></span>';
-    }).join("");
-
-    var imgs = atts.filter(function(a){ return a.kind === "image"; });
-    var lines = [];
-    if(imgs.length && visionKnown === false){
-      lines.push('<span>'+ico("i-shield","xs")+'</span><span><b>'+
-        esc(MVDsh && MVDsh.model.label || "This model")+
-        '</b> does not read images. Pick a model badged with an eye in the model '+
-        'picker, or remove the picture — it will otherwise be dropped from the turn.</span>');
-    } else if(imgs.length){
-      /* Said out loud, next to the desktop's own "Egress today" claim. There is
-         no local vision model, so an attached picture is the one thing here
-         that genuinely leaves the machine, and a person is entitled to know
-         that before pressing send rather than after. */
-      lines.push('<span>'+ico("i-globe","xs")+'</span><span>'+imgs.length+
-        (imgs.length === 1 ? ' picture leaves' : ' pictures leave')+
-        ' this machine when you send — no local model reads images.</span>');
-    }
-    note.innerHTML = lines.join("");
-    note.hidden = !lines.length;
-    note.className = "ch-note" + (imgs.length && visionKnown !== false ? " egress" : "");
-    send.disabled = !ta.value.trim() && !atts.length;
-  }
-
-  function addFiles(list){
-    var files = Array.prototype.slice.call(list || []);
-    if(!files.length) return;
-    if(atts.length + files.length > MAX_ATT){
-      toast("Up to " + MAX_ATT + " attachments per message.", 2600);
-      files = files.slice(0, Math.max(0, MAX_ATT - atts.length));
-    }
-    files.forEach(function(f){
-      var isImg = /^image\//.test(f.type);
-      if(isImg && f.size > MAX_IMAGE){
-        toast('“'+f.name+'” is '+human(f.size)+' — the limit is '+human(MAX_IMAGE)+
-              " for a picture.", 3600);
-        return;
-      }
-      if(!isImg && f.size > MAX_TEXT){
-        toast('“'+f.name+'” is '+human(f.size)+' — text attachments are capped at '+
-              human(MAX_TEXT)+" so one file cannot eat the whole context window.", 4200);
-        return;
-      }
-      var r = new FileReader();
-      r.onload = function(){
-        if(isImg){
-          /* strip the `data:<type>;base64,` prefix — the wire wants raw base64 */
-          var s = String(r.result), comma = s.indexOf(",");
-          atts.push({ kind:"image", name:f.name, bytes:f.size,
-                      mediaType: f.type || "image/png",
-                      data: comma >= 0 ? s.slice(comma + 1) : s });
-        } else {
-          atts.push({ kind:"text", name:f.name, bytes:f.size, text:String(r.result) });
-        }
-        paintTray();
-        scroll.scrollTop = scroll.scrollHeight;
-      };
-      r.onerror = function(){ toast('Could not read “'+f.name+'”.', 3000); };
-      if(isImg) r.readAsDataURL(f); else r.readAsText(f);
-    });
-  }
-
-  body.querySelector("[data-attach]").addEventListener("click", function(){ fileIn.click(); });
-  fileIn.addEventListener("change", function(){ addFiles(fileIn.files); fileIn.value = ""; });
-  tray.addEventListener("click", function(e){
-    var b = e.target.closest("[data-rm]"); if(!b) return;
-    atts.splice(+b.getAttribute("data-rm"), 1); paintTray();
-  });
-
-  /* Paste, on the composer itself and in the capture phase.
-     The document-level handler at the top of this file deliberately returns
-     early on a TEXTAREA, so a screenshot pasted here reached nothing at all —
-     the browser cannot put an image into a textarea, so the paste silently did
-     nothing. Handling it here, and stopping propagation, keeps that global
-     "paste a file onto the desktop" behaviour intact everywhere else. */
-  ta.addEventListener("paste", function(e){
-    var dt = e.clipboardData; if(!dt || !dt.files || !dt.files.length) return;
-    e.preventDefault();
-    e.stopPropagation();
-    addFiles(dt.files);
-    toast(dt.files.length === 1 ? "Attached from the clipboard."
-                                : "Attached " + dt.files.length + " items.", 2000);
-  }, true);
-
-  /* Drop, anywhere in the chat window. */
-  var dropEl = null, dragDepth = 0;
-  body.addEventListener("dragenter", function(e){
-    if(!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") < 0) return;
-    e.preventDefault(); dragDepth++;
-    if(!dropEl){
-      dropEl = el("div","ch-drop");
-      dropEl.textContent = "Drop to attach";
-      body.querySelector(".ch").appendChild(dropEl);
-    }
-  });
-  body.addEventListener("dragover", function(e){
-    if(dropEl){ e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
-  });
-  body.addEventListener("dragleave", function(){
-    if(--dragDepth <= 0 && dropEl){ dropEl.remove(); dropEl = null; dragDepth = 0; }
-  });
-  body.addEventListener("drop", function(e){
-    if(!dropEl) return;
-    e.preventDefault(); e.stopPropagation();
-    dropEl.remove(); dropEl = null; dragDepth = 0;
-    addFiles(e.dataTransfer.files);
-  });
-
-  function grow(){ ta.style.height="auto"; ta.style.height=Math.min(ta.scrollHeight,120)+"px"; }
-  ta.addEventListener("input", function(){ grow(); send.disabled = !ta.value.trim() && !atts.length; });
-  ta.addEventListener("keydown", function(e){
-    if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); fire(ta.value); }
-  });
-  send.addEventListener("click", function(){ fire(ta.value); });
-  body.addEventListener("click", function(e){
-    var a = e.target.closest("[data-ask]"); if(a){ fire(a.getAttribute("data-ask")); return; }
-    var k = e.target.closest("[data-kb]");
-    if(k){
-      /* This toggle used to do nothing at all except flip an attribute, and
-         announce "8,400 documents" — a number with no source. The index holds
-         whatever it holds; asking it is one request. And the switch now
-         actually changes the turn rather than only the label. */
-      var on = k.getAttribute("aria-pressed") !== "true";
-      k.setAttribute("aria-pressed", String(on));
-      w.state.kb = on;
-      if(!on){ toast("Company Knowledge off — this thread answers from the model alone."); return; }
-      kbCount(function(n, dir, err){
-        if(err){ toast("Company Knowledge on — the index is not reachable right now (" + err + ")", 4000); return; }
-        if(!n){
-          /* An empty corpus with the switch on is the one state that would
-             otherwise look like a broken search. Say where to put the files. */
-          toast("Company Knowledge is empty. Put documents in " + (dir || "the folder") +
-                " — anything you drop there is indexed within a minute.", 7000);
-          return;
-        }
-        toast("Company Knowledge on — " + n + (n === 1 ? " document" : " documents") +
-              " in " + (dir || "the folder"), 4500);
-      });
-      return;
-    }
-    var ef = e.target.closest("[data-eff]");
-    if(ef){ var order=["Low","Medium","High","Max"], i=order.indexOf(w.state.effort);
-            w.state.effort = order[(i+1)%4];
-            body.querySelector("[data-efftx]").textContent = w.state.effort;
-            toast("Reasoning effort: " + w.state.effort); return; }
-  });
-  /* The live count, straight from the brain. Cached per window so toggling
-     twice is not two requests, and honest about being unreachable. */
-  /* The Company Knowledge folder, not "everything indexed".
-     Those are different corpora and conflating them was the original problem:
-     a scratch note and a signed subcontract are not equally authoritative, and
-     a switch that cannot tell them apart is not a switch. */
-  function kbCount(cb){
-    if(w.state.kbN != null) return cb(w.state.kbN, w.state.kbDir, null);
-    fetch("/desktop/__os/invoke", {
-      method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify({ appId:"brain", command:"company", args:{} }),
-    }).then(function(r){ return r.json(); }).then(function(j){
-      var c = j && j.result;
-      if(!c || typeof c.indexed !== "number") throw new Error("no answer from the index");
-      w.state.kbN = c.indexed; w.state.kbDir = c.folder;
-      cb(c.indexed, c.folder, null);
-    }).catch(function(e){ cb(null, null, e.message || "unavailable"); });
-  }
-
-  function fire(text){
-    text = (text||"").trim();
-    /* An attachment on its own is a legitimate message — "what is this?" is
-       implied by dropping a picture in. */
-    if(!text && !atts.length) return;
-
-    var sent = atts.slice();
-    /* Images the model provably cannot read are dropped here rather than sent
-       to be ignored. Saying so costs one toast; sending them costs a confusing
-       answer about a picture the model never saw. */
-    var dropped = 0;
-    if(visionKnown === false){
-      sent = sent.filter(function(a){
-        if(a.kind === "image"){ dropped++; return false; }
-        return true;
-      });
-    }
-    if(dropped){
-      toast(dropped + (dropped === 1 ? " picture was" : " pictures were") +
-            " not sent — " + esc(MVDsh && MVDsh.model.label || "this model") +
-            " does not read images.", 4200);
-    }
-
-    atts = w.state.atts = [];
-    ta.value=""; grow(); paintTray(); send.disabled = true;
-
-    var u = el("div","msg u");
-    u.innerHTML = '<div class="bub" dir="auto">'+
-      (sent.length
-        ? '<div class="ch-tray" style="margin:0 0 6px">' + sent.map(function(a){
-            return '<span class="ch-att">'+
-              (a.kind === "image"
-                ? '<img src="data:'+a.mediaType+';base64,'+a.data+'" alt="">'
-                : '<span class="ic">'+ico("i-file","xs")+'</span>')+
-              '<span class="nm">'+esc(a.name)+'</span></span>';
-          }).join("") + '</div>'
-        : "")+
-      esc(text)+'</div>';
-    scroll.appendChild(u);
-    setWinTitle(w, "Chat", (text || (sent.length ? sent[0].name : "")).slice(0,34));
-    var a = el("div","msg a");
-    a.innerHTML = '<div class="who">'+ico("i-magna")+'MagnaVERSE · Kimi K2 Instruct</div>'+
-                  '<div class="think">'+ico("i-magna")+'Thinking · '+w.state.effort.toLowerCase()+' effort · searching 2 documents…</div>';
-    scroll.appendChild(a);
-    dockActivity("chat", "thinking", 1400 + Math.random()*1400);   /* dock breathes while model thinks */
-    tsPush("Chat","thinking · "+w.state.effort.toLowerCase()+" effort · searching indexed sources");
-    scroll.scrollTop = scroll.scrollHeight;
-    /* Real agent turn. CHAT_REPLIES stays only for the artifact demos below;
-       anything a live model can answer, it now answers. */
-    if(window.MVDsh){
-      var label = MVDsh.model.label || MVDsh.model.model || "model";
-      a.querySelector(".who").innerHTML = ico("i-magna") + "MagnaVERSE · " + esc(label);
-
-      /* A plain string when there is nothing attached, so the ordinary turn
-         keeps the shape it always had. Otherwise content blocks: text files are
-         inlined and fenced with their own name, because a model handed three
-         unlabelled documents cannot cite which one it used. */
-      /* Off means off. Without this the toggle was decoration: brain_search is
-         registered for the session regardless, so the model would search
-         whatever the switch said. */
-      var body = w.state.kb === false
-        ? "Answer from your own knowledge only. Do not call brain_search or any "
-          + "document retrieval tool for this message.\n\n" + text
-        : "When this question needs facts about the company's own contracts, "
-          + "specifications, procedures or correspondence, call brain_search with "
-          + "collection=\"company\" — that corpus is the documents the company "
-          + "stands behind, and it is the one to cite from.\n\n" + text;
-
-      var payload = body;
-      if(sent.length){
-        var blocks = [];
-        sent.forEach(function(at){
-          if(at.kind === "text"){
-            blocks.push({ type:"text",
-              text: "--- attached file: " + at.name + " ---\n" + at.text + "\n--- end ---" });
-          } else {
-            blocks.push({ type:"image", mediaType: at.mediaType, data: at.data, name: at.name });
-          }
-        });
-        blocks.push({ type:"text", text: body || "What is this?" });
-        payload = blocks;
-      }
-
-      MVDsh.send("win"+w.id, payload, a, function(reason, ms){
-        send.disabled = false;
-        if(reason.kind !== "error"){
-          var meta = el("div","mv-meta"); meta.textContent = label + " · " + ms + " ms";
-          a.appendChild(meta);
-        }
-        scroll.scrollTop = scroll.scrollHeight;
-        tsPush("Chat", reason.kind === "error" ? "turn failed" : "answered in " + ms + " ms");
-      }, function(){ scroll.scrollTop = scroll.scrollHeight; });
-      return;
-    }
-
-    setTimeout(function(){
-      var rule = CHAT_REPLIES.filter(function(r){ return r.match.test(text); })[0];
-      var out = rule.build(text);
-      a.innerHTML = '<div class="who">'+ico("i-magna")+'MagnaVERSE · Kimi K2 Instruct</div>' +
-        (out.indexOf("ARTIFACT:") === 0 ? artifactHTML(out.split(":")[1], w) : out);
-      if(out === "ARTIFACT:deck") wireDeck(a, w);
-      scroll.scrollTop = scroll.scrollHeight;
-    }, REDUCED ? 120 : 900);
-  }
-  function artifactHTML(kind, w){
-    if(kind === "deck"){
-      return '<p>Four slides, built from this week&rsquo;s exposure, HSE and schedule movement:</p>'+
-        '<div class="artifact"><div class="ah">'+ico("i-slides","sm")+'C2-board-pack.pptx<span class="sp"></span>'+
-        '<span class="tag pv">private</span></div><div class="abody" data-deckhost></div></div>';
-    }
-    if(kind === "doc"){
-      return '<p>Drafted, not sent. The commercial figure is deliberately left blank for you.</p>'+
-        '<div class="artifact"><div class="ah">'+ico("i-file","sm")+'variation-notice-C2.pdf<span class="sp"></span>'+
-        '<button class="btn sm" onclick="window.print()">'+ico("i-download","xs")+'Print / PDF</button></div>'+
-        '<div class="abody"><div class="doc"><h6>Variation Notice — Package C2</h6>'+
-        '<div class="meta">Ref VN-C2-0114 · 18 Aug 2026 · To: Al-Rajhi Steel Co.</div>'+
-        '<p>Dear Mr Al-Rashid,</p><p>We write in respect of Subcontract GC-8 and the supply of grade B500B '+
-        'reinforcement to Package C2 of the Riyadh Metro Line 3 works.</p>'+
-        '<p>As at the date of this notice, 4 of 6 order lines under PO 4500219871 remain outstanding against '+
-        'a promised delivery date of 03 August 2026. The resulting delay to the rebar-fixing sequence is '+
-        '11 days and lies on the critical path.</p>'+
-        '<table><tr><th>Item</th><th>Position</th></tr>'+
-        '<tr><td>Ordered</td><td>1,240 t</td></tr><tr><td>Delivered</td><td>742 t</td></tr>'+
-        '<tr><td>Outstanding</td><td>498 t</td></tr><tr><td>Delay</td><td>11 days</td></tr>'+
-        '<tr><td>Assessed sum</td><td>SAR ____________</td></tr></table>'+
-        '<p>Liquidated damages accrue under clause 8.4 at 0.15% of package value per day, capped at 10%.</p>'+
-        '<p>Yours faithfully,<br>Ahmad Farahat<br>Delivery, Magna KSA</p></div></div></div>';
-    }
-    return '<p>Six rows, one per PO line:</p><div class="artifact"><div class="ah">'+ico("i-file","sm")+
-      'PO-4500219871-lines.csv<span class="sp"></span>'+
-      '<button class="btn sm" data-csv>'+ico("i-download","xs")+'Download</button></div>'+
-      '<div class="abody"><pre style="margin:0;font-family:var(--mono);font-size:11px;color:var(--tx-2);line-height:1.7">'+
-      'line,material,qty_t,promised,received_t,status\n10,B500B 16mm,320,2026-08-03,320,complete\n'+
-      '20,B500B 20mm,280,2026-08-03,280,complete\n30,B500B 25mm,240,2026-08-03,142,partial\n'+
-      '40,B500B 32mm,180,2026-08-03,0,awaiting\n50,B500B 12mm,140,2026-08-10,0,awaiting\n'+
-      '60,couplers,80,2026-08-10,0,awaiting</pre></div></div>';
-  }
-  function wireDeck(scope, w){
-    var host = scope.querySelector("[data-deckhost]"); if(!host) return;
-    function draw(){
-      var s = DECK[w.state.deck];
-      host.innerHTML = '<div class="deck"><h6>'+esc(s.h)+'</h6><ul>'+
-        s.b.map(function(x){ return "<li>"+esc(x)+"</li>"; }).join("")+
-        '</ul><span class="num">'+(w.state.deck+1)+' / '+DECK.length+'</span></div>'+
-        '<div class="deck-nav"><button class="btn sm" data-dk="-1">'+ico("i-chev-l","xs")+'</button>'+
-        '<button class="btn sm" data-dk="1">'+ico("i-chev-r","xs")+'</button><span class="sp"></span>'+
-        '<span class="dots">'+DECK.map(function(_,i){ return '<i class="'+(i===w.state.deck?"on":"")+'" data-dkgo="'+i+'"></i>'; }).join("")+
-        '</span></div>';
-    }
-    host.addEventListener("click", function(e){
-      var n = e.target.closest("[data-dk]"), g = e.target.closest("[data-dkgo]");
-      if(n){ w.state.deck = clamp(w.state.deck + (+n.getAttribute("data-dk")), 0, DECK.length-1); draw(); }
-      if(g){ w.state.deck = +g.getAttribute("data-dkgo"); draw(); }
-    });
-    draw();
-  }
-  body.addEventListener("click", function(e){
-    var c = e.target.closest("[data-cite]");
-    if(c){ var bw = openApp("brain"); brainSelect(bw, c.getAttribute("data-cite")); return; }
-    if(e.target.closest("[data-csv]")){
-      var csv = "line,material,qty_t,promised,received_t,status\n10,B500B 16mm,320,2026-08-03,320,complete\n20,B500B 20mm,280,2026-08-03,280,complete\n30,B500B 25mm,240,2026-08-03,142,partial\n40,B500B 32mm,180,2026-08-03,0,awaiting\n50,B500B 12mm,140,2026-08-10,0,awaiting\n60,couplers,80,2026-08-10,0,awaiting\n";
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
-      a.download = "PO-4500219871-lines.csv"; a.click();
-      toast("Downloaded. The file never left your browser.");
-    }
-  });
-  if(w.params.q) setTimeout(function(){ fire(w.params.q); }, 200);
-};
+/* Chat is a layer-3 app. The Console intentionally has no built-in fallback. */
 
 /* ---------------------------------------------------------- VENDOR QUOTE DUEL (RAG-extracted) */
 

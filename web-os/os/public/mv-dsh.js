@@ -1660,6 +1660,22 @@
      Answering is a `client-response` posted back with the frame's own rpcId. */
   var Questions = {
     live: {},                     /* rpcId -> node, for replay de-duplication */
+    claims: {},                   /* sessionId -> claim count */
+
+    /* An app that renders questions inline claims its session so this overlay
+       stands down for it. Returns the release, so a claim is unmount-safe. */
+    claim: function (sessionId) {
+      if (!sessionId) return function () {};
+      Questions.claims[sessionId] = (Questions.claims[sessionId] || 0) + 1;
+      var released = false;
+      return function () {
+        if (released) return;
+        released = true;
+        var left = (Questions.claims[sessionId] || 1) - 1;
+        if (left > 0) Questions.claims[sessionId] = left;
+        else delete Questions.claims[sessionId];
+      };
+    },
 
     css: function () {
       if (document.getElementById("mvq-css")) return;
@@ -1698,6 +1714,7 @@
 
     show: function (rpcId, p) {
       if (Questions.live[rpcId]) return;            /* the host replays on reconnect */
+      if (p && p.sessionId && Questions.claims[p.sessionId]) return;
       Questions.css();
       var questions = p.questions || [];
       if (!questions.length) return;
@@ -1869,7 +1886,12 @@
 
   function bringUpPicker() {
     return MVDsh.init().then(function (groups) {
-      modelsReady = injectPicker(groups);
+      /* Model choice now belongs to the Assistant composer. Keep the shared
+         catalogue warm for plugins, but do not inject a global picker into
+         the OS menu bar where it changes every open session at once. */
+      var old = document.getElementById("mvModelWrap");
+      if (old) old.remove();
+      modelsReady = groups.length > 0;
       return modelsReady;
     }).catch(function (e) {
       /* Signed out this is expected, so it is not an error the user should see.

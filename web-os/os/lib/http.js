@@ -153,9 +153,13 @@ export function createDesktopHandler(opts) {
       return;
     }
 
-    /* `<mount>/auth/*` was answered here. It is `backend/app/routers/auth.py`
-       now, and the front door owns the session — so those requests never reach
-       this process at all. Nothing is left to route. */
+     /* `<mount>/auth/*` is normally answered by FastAPI. Direct dsh access is
+       still a supported single-user development mode, so expose the one fact
+       the Console needs to distinguish it from a signed-out deployment. */
+     if (auth && !auth.enabled && rel === "auth/me") {
+      sendJson(res, 200, { unconfigured: true });
+      return;
+     }
 
     /* `__os/scope-token`, `__os/documents` and `__os/collections` used to be
        answered here. They are served by the FastAPI front door now and never
