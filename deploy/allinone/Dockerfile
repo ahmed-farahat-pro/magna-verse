@@ -48,6 +48,22 @@ RUN pip install --no-cache-dir -r requirements.txt
 # plugins/ is not optional. dsh without them is an empty desktop, and the OS
 # itself is one of them.
 COPY plugins/  ./plugins/
+# Plugin dependencies, installed inside the image.
+#
+# node_modules is not in git, so a clone has none — and app-mail needs
+# imapflow, mailparser and nodemailer to load at all. Without this the Mail
+# plugin throws on mount and dsh reports 21 of 22 plugins, which reads like a
+# mystery rather than a missing install.
+#
+# Per-plugin rather than a workspace install: each declares its own
+# dependencies, and one plugin's broken manifest should not stop the rest.
+RUN for d in ./plugins/*/; do \
+      if [ -f "$d/package.json" ] && grep -q '"dependencies"' "$d/package.json"; then \
+        echo "installing deps for $d" && \
+        (cd "$d" && npm install --omit=dev --no-audit --no-fund) || \
+        echo "WARNING: $d dependencies failed; that plugin will not mount"; \
+      fi; \
+    done
 COPY web-os/   ./web-os/
 COPY backend/  ./backend/
 COPY harness/  ./harness/

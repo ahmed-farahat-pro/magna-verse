@@ -1,0 +1,22 @@
+# What must NOT go into the build context.
+#
+# Without this the context is 1.4 GB, almost all of it virtualenvs and
+# node_modules that the image rebuilds anyway — uploaded to the builder on
+# every deploy, to be thrown away.
+#
+# Note these are EXCLUSIONS from the upload, not from the image: the Dockerfile
+# reinstalls what it needs. A plugin's dependencies are installed inside the
+# image, from its own package.json.
+
+**/.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+.git
+.pytest_cache
+services/brain/eval
+deploy/dsh
+deploy/brain
+deploy/README.md
+*.pdf
+.vercel
