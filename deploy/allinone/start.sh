@@ -30,39 +30,22 @@ shutdown() {
 }
 trap shutdown TERM INT
 
-# ── dsh ─────────────────────────────────────────────────────────────────────
-say "starting dsh on :${DSH_PORT}"
-dsh web --port "$DSH_PORT" &
-dsh_pid=$!
-
-# Wait for it to ANSWER, not merely to have been started. dsh composes 22
-# plugins before it listens, which takes seconds — and "the process exists" is
-# not the same claim as "the port is serving".
-for i in $(seq 1 60); do
-  if curl -sf -o /dev/null "http://127.0.0.1:${DSH_PORT}/desktop/" 2>/dev/null; then
-    say "dsh is answering after ${i}s"
-    break
-  fi
-  # If dsh died, say so now rather than timing out in silence 60 seconds later.
-  if ! kill -0 "$dsh_pid" 2>/dev/null; then
-    say "dsh exited during startup — its output is above this line."
-    say "Continuing without it: the desktop will serve, the agent will not."
-    dsh_pid=""
-    break
-  fi
-  sleep 1
-  [ "$i" = 60 ] && say "dsh did not answer within 60s; starting the front door anyway"
-done
-
-# ── the front door ──────────────────────────────────────────────────────────
-# Resolve the server explicitly. The venv is on PATH via ENV, but a start
-# command run through a platform's own shell does not always inherit it — and
-# "uvicorn: command not found" after a two-minute health-check window is a poor
-# way to discover that.
+# ── the front door, FIRST ───────────────────────────────────────────────────
+# Order matters, and I had it backwards.
+#
+# The first version started dsh and waited up to 60s for it to answer before
+# starting the backend — reasoning that a Console whose very first request
+# finds no agent looks broken. But the platform health-checks /healthz every
+# ~11 seconds from the moment the container starts, and /healthz is served by
+# the backend. Waiting meant failing the first five or six probes on every
+# deploy, and a health check that fails long enough is a deploy that never goes
+# live. A cosmetic flicker was traded for the whole thing not starting.
+#
+# So the backend comes up immediately and dsh starts alongside it. The Console
+# already reconnects its socket with backoff, which is precisely the case this
+# creates and precisely what that code is for.
 UVICORN="/opt/venv/bin/uvicorn"
-if [ ! -x "$UVICORN" ]; then
-  UVICORN="$(command -v uvicorn || true)"
-fi
+[ -x "$UVICORN" ] || UVICORN="$(command -v uvicorn || true)"
 if [ -z "$UVICORN" ]; then
   say "uvicorn is not installed — check that requirements.txt lists it"
   exit 1
@@ -70,10 +53,27 @@ fi
 
 say "starting the backend on :${PORT} ($UVICORN)"
 cd /srv/backend
-# Backgrounded, not exec'd: this shell has to stay alive to hold the trap
-# and to notice which process dies first.
 "$UVICORN" app.main:app --host 0.0.0.0 --port "$PORT" --no-access-log &
 api_pid=$!
+cd /srv
+
+# ── dsh, alongside ──────────────────────────────────────────────────────────
+say "starting dsh on :${DSH_PORT}"
+dsh web --port "$DSH_PORT" &
+dsh_pid=$!
+
+# Report when it becomes ready, in the background so nothing waits on it.
+(
+  for i in $(seq 1 120); do
+    if curl -sf -o /dev/null "http://127.0.0.1:${DSH_PORT}/desktop/" 2>/dev/null; then
+      say "dsh is answering after ${i}s — the agent is live"
+      exit 0
+    fi
+    kill -0 "$dsh_pid" 2>/dev/null || { say "dsh exited during startup; its error is above"; exit 1; }
+    sleep 1
+  done
+  say "dsh has not answered after 120s; the desktop is serving without an agent"
+) &
 
 # The front door is what keeps the container alive; dsh is allowed to die.
 #
