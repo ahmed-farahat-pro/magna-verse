@@ -417,11 +417,53 @@ relationship:  C  —[refers to]→  <span class="hl">SP-114 rev C</span>  ←[i
   </p>
 
   <h3>Worked example</h3>
-  <p>Someone searches <b>“anchor spacing”</b>. The three methods return:</p>
+  <p>Someone searches <b>“anchor spacing”</b>. First — and this is the part
+  that is easy to miss — <b>each method runs on its own and produces its own
+  separate list</b>. Three methods, three opinions:</p>
+
+  <figure>
+    <svg viewBox="0 0 660 250" role="img" aria-label="Three separate result lists side by side. Dense ranks B first, A second, C third. Sparse ranks C first and B second, and never returns A or D. The graph returns nothing for this query.">
+      <g fill="none" stroke="currentColor" stroke-width="1.3">
+        <rect x="14" y="30" width="196" height="176" rx="9"/>
+        <rect x="232" y="30" width="196" height="176" rx="9"/>
+        <rect x="450" y="30" width="196" height="176" rx="9"/>
+      </g>
+      <g font-size="13" font-weight="700" text-anchor="middle">
+        <text x="112" y="54" fill="var(--cool)">Dense’s list</text>
+        <text x="330" y="54" fill="var(--hot)">Sparse’s list</text>
+        <text x="548" y="54" fill="var(--leaf)">Graph’s list</text>
+      </g>
+      <g font-size="11" text-anchor="middle" opacity=".75" fill="currentColor">
+        <text x="112" y="70">ordered by meaning</text>
+        <text x="330" y="70">ordered by words</text>
+        <text x="548" y="70">ordered by connections</text>
+      </g>
+
+      <g font-size="13.5" font-family="ui-monospace,monospace" fill="currentColor">
+        <text x="40" y="106">1st   B</text>
+        <text x="40" y="134">2nd   A</text>
+        <text x="40" y="162">3rd   C</text>
+
+        <text x="258" y="106">1st   C</text>
+        <text x="258" y="134">2nd   B</text>
+        <text x="258" y="162" opacity=".45">—  A and D never appear</text>
+
+        <text x="476" y="106" opacity=".45">nothing for this</text>
+        <text x="476" y="128" opacity=".45">query</text>
+      </g>
+      <text x="330" y="236" font-size="12" text-anchor="middle" fill="currentColor" opacity=".8">“1st” always means first <tspan font-style="italic">in that column’s own list</tspan> — the three do not agree, which is the point.</text>
+    </svg>
+    <figcaption>
+      A dash in the table below means that method never returned the document at
+      all — so it collects no points from that column.
+    </figcaption>
+  </figure>
+
+  <p>The table simply reads those positions off, and turns each one into points:</p>
 
   <div class="scroll">
     <table>
-      <thead><tr><th>Document</th><th class="n">Dense</th><th class="n">Sparse</th><th class="n">Graph</th><th class="n">Total points</th><th class="n">Final</th></tr></thead>
+      <thead><tr><th>Document</th><th class="n">Dense</th><th class="n">Sparse</th><th class="n">Graph</th><th class="n">Total points</th><th class="n">Final</th></tr><tr><td colspan="6" style="font-size:12.5px;color:var(--tx-3);background:var(--card-2);border-bottom:1px solid var(--line)">position in <i>that method’s own list</i>  ·  <b>—</b> means the method did not return it</td></tr></thead>
       <tbody>
         <tr>
           <td><b>B</b> · the spec</td>
