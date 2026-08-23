@@ -78,6 +78,7 @@ COPY web-os/   ./web-os/
 COPY backend/  ./backend/
 COPY harness/  ./harness/
 COPY package.json ./
+COPY deploy/allinone/link-modules.mjs ./deploy/allinone/link-modules.mjs
 
 # ---- the profile ------------------------------------------------------------
 # Built into the image rather than at boot. Without it the container has no
@@ -95,10 +96,23 @@ COPY package.json ./
 #
 # `|| true` per plugin so one bad manifest does not fail the build; the app is
 # simply absent, and the Marketplace shows it as available to install by hand.
+#
+# link-harness.sh is NOT run here, and cannot be: it copies from a "module farm"
+# (cordis, dsh-tools, zod) that only exists on a machine where pnpm installed
+# the base bundles. The container's profile holds only `link:` references, so
+# that farm is never built — link-harness finds nothing, every plugin fails to
+# resolve `@deepseek-ai/cordis`, and each one mounts to an empty window. That is
+# the "plugins have empty content" symptom exactly.
+#
+# link-modules.mjs solves it without the farm: it symlinks those three modules,
+# from dsh's OWN copy, into a single /srv/node_modules. Every plugin and
+# @magna/os lives under /srv, so Node's upward node_modules walk finds them
+# there. Using dsh's own cordis is load-bearing — a second copy would be a
+# second Service base class, invisible to the one dsh is running.
 RUN cd /srv \
  && dsh plugin --profile web add ./web-os/os \
  && for d in ./plugins/*/; do dsh plugin --profile web add "$d" || true; done \
- && bash harness/scripts/link-harness.sh
+ && node deploy/allinone/link-modules.mjs /srv/node_modules
 COPY deploy/allinone/start.sh ./start.sh
 RUN chmod +x ./start.sh
 
