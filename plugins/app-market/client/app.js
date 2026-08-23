@@ -685,7 +685,10 @@ export function mount(host, root) {
 
     /* Rows by category, ordered so the shelf a person is most likely to act on
        sits first rather than wherever the alphabet put it. */
-    const ORDER = ["Work with the agent", "See what happened", "System", "Other"];
+    /* Every category that actually ships. "Build" and "Connect" were missing,
+       so API Studio, Workflow and Mail scored 99 and sorted after "Other" — a
+       shelf ordering that put the empty catch-all above real apps. */
+    const ORDER = ["Work with the agent", "Build", "Connect", "See what happened", "System", "Other"];
     const byCat = new Map();
     for (const i of shown) {
       if (!byCat.has(i.category)) byCat.set(i.category, []);

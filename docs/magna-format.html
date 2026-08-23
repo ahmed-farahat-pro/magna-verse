@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The .magna format</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#12151a; --panel-2:#171b21; --line:#232a33;
+    --tx:#e6e8ec; --tx-2:#aab1bd; --tx-3:#7b828e;
+    --accent:#4c86ff; --green:#35d08a; --amber:#ffc24b; --red:#ff5a52;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:light){
+    :root{--bg:#f6f7f9;--panel:#fff;--panel-2:#f0f2f5;--line:#e2e6ea;
+      --tx:#1a1d22;--tx-2:#4a515c;--tx-3:#828a96;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding:48px 24px 96px}
+  header{margin-bottom:40px}
+  .kicker{font:600 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+  h1{font-size:34px;line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+  .lede{font-size:17px;color:var(--tx-2);max-width:62ch;margin:0}
+  h2{font-size:22px;margin:52px 0 8px;letter-spacing:-.01em;padding-top:16px;border-top:1px solid var(--line)}
+  h3{font-size:15px;margin:26px 0 6px;color:var(--tx)}
+  p{color:var(--tx-2);max-width:66ch}
+  code{font:13px var(--mono);background:var(--panel-2);padding:.12em .4em;border-radius:5px;color:var(--tx)}
+  a{color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:18px 0}
+  pre{margin:0;font:12.5px/1.6 var(--mono);color:var(--tx);overflow-x:auto;white-space:pre}
+  .muted{color:var(--tx-3)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr}}
+
+  /* the container diagram */
+  .stack{display:flex;flex-direction:column;gap:2px;font:12.5px var(--mono);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+  .stack .row{padding:12px 16px;display:flex;gap:12px;align-items:baseline}
+  .stack .r1{background:color-mix(in srgb,var(--accent) 18%,var(--panel))}
+  .stack .r2{background:color-mix(in srgb,var(--green) 14%,var(--panel))}
+  .stack .r3{background:var(--panel-2)}
+  .stack .tag{font-weight:700;min-width:118px;color:var(--tx)}
+  .stack .desc{color:var(--tx-2)}
+
+  table{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--tx-3);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  td code{font-size:12px}
+  .pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .pill{font:12px var(--mono);background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--tx-2)}
+
+  .note{border-left:3px solid var(--amber);padding:2px 0 2px 16px;margin:16px 0;color:var(--tx-2)}
+  .danger{border-left-color:var(--red)}
+
+  .prompt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+  .copy{font:600 13px/1 sans-serif;cursor:pointer;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 15px}
+  .copy:active{transform:scale(.97)}
+  .copy.ok{background:var(--green)}
+  .promptbox{max-height:420px;overflow:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .promptbox pre{font-size:12px;white-space:pre-wrap;color:var(--tx-2)}
+  .steps{counter-reset:s;list-style:none;padding:0;margin:0}
+  .steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px;color:var(--tx-2)}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:5px;width:26px;height:26px;border-radius:50%;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--tx);font:600 13px/26px var(--mono);text-align:center}
+  footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);color:var(--tx-3);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">MagnaVERSE · app packaging</div>
+  <h1>The <code style="font-size:.8em">.magna</code> format</h1>
+  <p class="lede">A <code>.magna</code> is one file that installs as a desktop app. It is the iOS
+  <code>.ipa</code> / Android <code>.aab</code> of MagnaVERSE: build it once, hand it to anyone, they
+  drop it on the Marketplace and it runs. This page is the structure, and the exact prompt to give any
+  AI so it produces a valid one.</p>
+</header>
+
+<h2>1 · What is inside the file</h2>
+<p>A <code>.magna</code> is a plain-text header line, a JSON manifest, and a ZIP — in that order,
+concatenated into one file.</p>
+
+<div class="stack">
+  <div class="row r1"><span class="tag">MAGNA/1 &lt;len&gt;\n</span><span class="desc">one ASCII line — the format version and the byte length of the JSON that follows</span></div>
+  <div class="row r2"><span class="tag">{ manifest }</span><span class="desc">appId, package, version, permissions, sha256 — readable before the ZIP is opened</span></div>
+  <div class="row r3"><span class="tag">&lt;ZIP payload&gt;</span><span class="desc">the plugin directory: package.json · lib/index.js · client/app.js</span></div>
+</div>
+
+<p style="margin-top:16px">The header exists so the desktop can show what it is about to install <em>before</em>
+the bytes leave your machine. It is a convenience and never the authority: the server re-derives every field
+from <code>package.json</code> inside the ZIP and refuses if they disagree.</p>
+
+<h2>2 · The three files, two halves</h2>
+<p>The ZIP holds an ordinary plugin directory. An app is three files that run in two places.</p>
+
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-top:0">lib/index.js — the host half</h3>
+    <p style="font-size:13.5px;margin:0">Runs in Node, inside the harness. Registers the app and answers
+    commands. Reaches the OS through <code>ctx.magnaOS</code> and nothing else.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">client/app.js — the browser half</h3>
+    <p style="font-size:13.5px;margin:0">Runs in the page, served exactly as written — no build step. Draws the
+    UI, and reaches the host half through <code>host.invoke()</code>.</p>
+  </div>
+</div>
+
+<p>A button click and an agent tool call arrive at the <em>same</em> <code>invoke()</code> with the same
+arguments. One implementation, not two — which is why an app is never half-built for the model.</p>
+
+<div class="card">
+<pre>your button                          the agent
+     │                                   │
+host.invoke("add", {…})        os_invoke {appId, command, args}
+     │                                   │
+     └──────► POST /__os/invoke ◄────────┘
+                    │
+        invoke(command, args, caller)   ← your one handler
+                    │
+              returns a value  ─────►  back to whoever asked</pre>
+</div>
+
+<h2>3 · The manifest</h2>
+<p><strong>package.json</strong> carries the <code>magna</code> block the Marketplace reads before your code runs:</p>
+<div class="card"><pre>{
+  "name": "@you/app-notepad",      // package name — Remove is keyed by this
+  "version": "0.1.0",
+  "type": "module",                // required: the OS loads via import()
+  "main": "lib/index.js",
+  "magna": {
+    "appId": "notepad",            // == registerApp id. Must be unique.
+    "title": "Notepad",
+    "publisher": "You",
+    "category": "Work with the agent",
+    "tagline": "One sentence, in the user's words.",
+    "glyph": "✎",
+    "permissions": { "grant": [], "deny": ["net:egress"] }
+  }
+}</pre></div>
+
+<p><strong>lib/index.js</strong> calls <code>os.registerApp(manifest, invoke)</code> with the manifest the
+desktop reads after your code runs:</p>
+<div class="card"><pre>os.registerApp({
+  id: "notepad", name: "Notepad", publisher: "You", version: "0.1.0",
+  pkg: "@you/app-notepad",
+  icon: "i-doc",                   // MUST be a real symbol (see §5)
+  tile: "g-docs2",                 // MUST be a real class  (see §5)
+  window: { w: 720, h: 560, minW: 380, minH: 320, multi: false },
+  placement: { dock: false, desktop: true, order: 500 },
+  contributes: {
+    tools: [],                     // agent tools — not available to a .magna
+    commands: ["list", "add"],     // every command your UI/agent calls
+    readOnly: ["list"],            // reads — kept out of the activity journal
+  },
+  clientRoot: resolve(HERE, "..", "client"),
+  clientEntry: "app.js",
+}, invoke);</pre></div>
+
+<div class="note danger"><strong>The two defaults that render nothing.</strong> If you omit <code>icon</code>
+it defaults to <code>i-app</code>, and <code>tile</code> to <code>g-default</code> — and
+<em>neither exists</em> in the Console. Your app installs, runs, and shows a blank icon on an unstyled tile,
+with nothing saying why. Always set both, from the lists in §5.</div>
+
+<h2>4 · The rules that decide whether it installs</h2>
+<table>
+  <tr><th>Rule</th><th>Why</th></tr>
+  <tr><td><code>type: "module"</code> in package.json</td><td>the OS loads the host half with a dynamic <code>import()</code>; CommonJS is a syntax error</td></tr>
+  <tr><td>No bare imports in lib/</td><td>an installed app has no <code>node_modules</code> — only <code>node:*</code> builtins and relative paths resolve. <code>ctx.magnaOS</code> arrives by injection, not import</td></tr>
+  <tr><td>A fresh <code>appId</code></td><td>25 ids belong to built-in apps; claim one and yours installs but never appears</td></tr>
+  <tr><td>Real <code>icon</code> and <code>tile</code></td><td>see the box above</td></tr>
+  <tr><td>No <code>node_modules/</code>, lockfiles, <code>.env</code></td><td>a lockfile makes the installer drop other apps; the rest is machine-local or secret</td></tr>
+  <tr><td>Every UI/agent command in <code>contributes.commands</code></td><td>a command not listed is invisible to the agent — the click works, the tool call does not</td></tr>
+</table>
+<p class="muted" style="font-size:13.5px">The build tool checks all of these before it writes the file:
+<code>npm run app:check ./your-app</code>. The server checks them again on upload. You cannot ship
+something that will not install.</p>
+
+<h2>5 · Valid icons and tiles</h2>
+<p>Pick <code>icon</code> from these symbols and <code>tile</code> from these classes — these are the ones
+the Console actually defines.</p>
+<h3>Icons</h3>
+<div class="pills">
+  <span class="pill">i-doc</span><span class="pill">i-chart</span><span class="pill">i-grid</span>
+  <span class="pill">i-code</span><span class="pill">i-spark</span><span class="pill">i-cube</span>
+  <span class="pill">i-bolt</span><span class="pill">i-task</span><span class="pill">i-file</span>
+  <span class="pill">i-search</span><span class="pill">i-clock</span><span class="pill">i-globe</span>
+  <span class="pill">i-layers</span><span class="pill">i-model</span><span class="pill">i-vault</span>
+  <span class="pill">i-brain</span><span class="pill">i-db</span><span class="pill">i-mail</span>
+  <span class="pill muted">…64 total</span>
+</div>
+<h3>Tiles</h3>
+<div class="pills">
+  <span class="pill">g-docs2</span><span class="pill">g-sheets</span><span class="pill">g-code</span>
+  <span class="pill">g-flow</span><span class="pill">g-task</span><span class="pill">g-brain</span>
+  <span class="pill">g-api</span><span class="pill">g-project</span><span class="pill">g-vault</span>
+  <span class="pill">g-monitor</span><span class="pill">g-help</span><span class="pill">g-word</span>
+  <span class="pill muted">…32 total</span>
+</div>
+
+<h2>6 · The prompt to give any AI</h2>
+<p>Paste this into any capable model, then add one line describing the app you want. It is the same
+instruction the <strong>Magna IDE</strong> sends automatically.</p>
+
+<div class="card">
+  <div class="prompt-head">
+    <strong>Authoring prompt</strong>
+    <button class="copy" id="copyBtn">Copy prompt</button>
+  </div>
+  <div class="promptbox"><pre id="prompt">You are generating a MagnaVERSE desktop app: a ".magna" package.
+
+An app is THREE files. Output all three, and nothing else outside the code
+blocks. Use EXACTLY this format, with a "### FILE:" line before each block:
+
+### FILE: package.json
+```json
+{ ...the package manifest... }
+```
+
+### FILE: lib/index.js
+```javascript
+// the host half
+```
+
+### FILE: client/app.js
+```javascript
+// the browser half
+```
+
+RULES — breaking any of these means the app will not install:
+
+1. package.json MUST have:
+   - "type": "module"
+   - "name": a package name like "@you/app-<id>"
+   - "version": e.g. "0.1.0"
+   - a "magna" block: { "appId", "title", "publisher", "category",
+     "tagline", "glyph", "permissions": { "grant": [], "deny": [] } }
+   - appId is lower-case letters/digits/hyphens. It must NOT be one of these
+     reserved ids: agents api approvals autos brain browser chat code conn db
+     docs files gantt ledger mail market memory models settings sheets slides
+     tasks terminal trash workflow magna-ide. Invent a fresh one.
+
+2. lib/index.js is the HOST half. It runs in Node. It MUST:
+   - import only "node:*" builtins or relative paths — NO other imports. There
+     is no node_modules; a bare import like "zod" or "lodash" fails to load.
+   - export: const name (string), const inject = ["magnaOS"], function apply(ctx)
+   - inside apply(ctx): const os = ctx.magnaOS; define
+     async function invoke(command, args, caller) { switch(command){...} }
+     and call os.registerApp(manifest, invoke).
+   - the registerApp manifest MUST set:
+       id (== magna.appId), name, publisher, version, pkg (== package.json name),
+       icon: one of  i-doc i-chart i-grid i-code i-spark i-cube i-bolt i-task
+                     i-file i-search i-clock i-globe i-layers i-model i-vault
+       tile: one of  g-docs2 g-sheets g-code g-flow g-task g-brain g-api
+                     g-project g-vault g-monitor g-help g-word
+       window: { w, h, minW, minH, multi }
+       placement: { dock:false, desktop:true, order:500 }
+       contributes: { tools: [], commands: [...], readOnly: [...] }
+       clientRoot: resolve(HERE, "..", "client"), clientEntry: "app.js"
+     where HERE = dirname(fileURLToPath(import.meta.url)) using node:path/node:url.
+   - DO NOT set icon to "i-app" or tile to "g-default" — neither exists and the
+     app renders blank. Pick from the lists above.
+   - every command your UI or the agent calls must be in contributes.commands;
+     read-only ones also in contributes.readOnly.
+
+3. client/app.js is the BROWSER half. It MUST:
+   - export const manifest = { id: "<appId>", name: "<title>" }
+   - export function mount(host, root, win) { ... return unmount }
+   - reach data ONLY through host.invoke(command, args) — which returns a
+     Promise of your invoke()'s return value. A button and the agent both call
+     the same invoke(), so there is one implementation, not two.
+   - NEVER set root.className (it is the window body). Scope every CSS rule to
+     [data-mv-app="<appId>"], and give every custom property a literal fallback
+     like var(--tx, #E6E8EC), var(--glass-2, rgba(255,255,255,.04)).
+   - return an unmount function that clears any interval or listener you set.
+
+Keep it small and self-contained. Prefer in-memory state unless asked otherwise.
+Make it actually work — the app will be run immediately.</pre></div>
+</div>
+
+<h2>7 · From files to a running app</h2>
+<p>Three routes, same destination.</p>
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-top:0">The Magna IDE</h3>
+    <ol class="steps">
+      <li>Describe the app; the agent writes the three files.</li>
+      <li>Press <strong>Run live</strong> — it installs and runs in the preview.</li>
+      <li>Press <strong>Export .magna</strong> to save the file.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">By hand</h3>
+    <ol class="steps">
+      <li>Save the three files under <code>app-&lt;id&gt;/</code>.</li>
+      <li><code>npm run app:check ./app-&lt;id&gt;</code>, then <code>app:pack</code>.</li>
+      <li>Marketplace → Apps → <strong>Add an app</strong> → drop the file.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="note"><strong>A <code>.magna</code> is trusted code.</strong> There is no review gate: the host
+half runs inside the OS process with the access the OS has, and the declared permissions are a promise to a
+reader, not a fence. Install only what you trust, and on a private deployment only.</div>
+
+<footer>
+  MagnaVERSE · the full developer guide is <code>docs/building-apps.md</code> ·
+  the format's reference implementation is <code>examples/app-hello/</code>.
+</footer>
+
+</div>
+
+<script>
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var text = document.getElementById("prompt").textContent;
+    navigator.clipboard.writeText(text).then(function () {
+      var b = document.getElementById("copyBtn");
+      b.textContent = "Copied ✓"; b.classList.add("ok");
+      setTimeout(function () { b.textContent = "Copy prompt"; b.classList.remove("ok"); }, 1800);
+    });
+  });
+</script>
+</body>
+</html>

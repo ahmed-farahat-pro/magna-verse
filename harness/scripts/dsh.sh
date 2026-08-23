@@ -189,6 +189,12 @@ start_dsh() {
     DSH_BIN=$(ls -1 "$HOME"/.npm/_npx/*/node_modules/.bin/dsh 2>/dev/null | head -1 || true)
   fi
   if [ -n "$DSH_BIN" ] && [ -x "$DSH_BIN" ]; then
+    # Export it so the OS plugin, running INSIDE this dsh, spawns the same
+    # binary when the Marketplace installs an app. Without this it falls back to
+    # bare "dsh" (cordis.patch.yml's default), which is not on PATH here, and
+    # every install fails with "spawn dsh ENOENT" — an upload that unpacks and
+    # never mounts.
+    export MAGNA_DSH_BIN="$DSH_BIN"
     ( cd "$REPO"; exec </dev/null >"$LOG" 2>&1; exec "$DSH_BIN" web --port "$PORT" ) &
   else
     ( cd "$REPO"; exec </dev/null >"$LOG" 2>&1; exec npx "@deepseek-ai/dsh@${MAGNA_DSH_VERSION:-0.1.0-rc.7}" web --port "$PORT" ) &

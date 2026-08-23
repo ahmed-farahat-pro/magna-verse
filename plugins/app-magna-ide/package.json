@@ -1,0 +1,27 @@
+{
+  "name": "@magna/app-magna-ide",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Describe an app; the agent writes it, runs it live, and exports a .magna.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["lib", "client"],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.7"
+  },
+  "magna": {
+    "appId": "magna-ide",
+    "title": "Magna IDE",
+    "publisher": "Magna",
+    "permissions": { "grant": [], "deny": ["fs:write", "net:egress"] },
+    "category": "Build",
+    "tagline": "Describe the app you want; the agent writes it, you watch it run, and export a .magna to install anywhere.",
+    "glyph": "◈"
+  }
+}
