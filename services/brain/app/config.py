@@ -58,6 +58,18 @@ class Settings(BaseSettings):
     #: deliberately narrow rather than "everything we can parse".
     auto_ingest: bool = Field(default=True, alias="BRAIN_AUTO_INGEST")
 
+    #: The graph as a THIRD retrieval half, not just a picture.
+    #:
+    #: Seeded from what dense and sparse already agree on, then pulling in
+    #: chunks that share entities with them. `graph_weight` is below 1.0 on
+    #: purpose: a shared entity is weaker evidence than a direct match, and
+    #: weighting it equally would let a well-connected entity drag its whole
+    #: neighbourhood above passages that actually answer the question.
+    graph_boost: bool = Field(default=True, alias="BRAIN_GRAPH_BOOST")
+    graph_seeds: int = Field(default=5, alias="BRAIN_GRAPH_SEEDS")
+    graph_limit: int = Field(default=20, alias="BRAIN_GRAPH_LIMIT")
+    graph_weight: float = Field(default=0.5, alias="BRAIN_GRAPH_WEIGHT")
+
     #: Retrieval. `candidates` is how many each half of the hybrid search
     #: returns before fusion; `top_k` is what survives reranking.
     candidates: int = Field(default=40, alias="BRAIN_CANDIDATES")

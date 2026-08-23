@@ -227,6 +227,7 @@ async def query(body: QueryIn):
                 "similarity": h.similarity,
                 "rerank": h.rerank if h.rerank >= 0 else None,
                 "denseRank": h.dense_rank, "sparseRank": h.sparse_rank,
+                "graphRank": h.graph_rank,
                 # The trace the Reasoning tab replays: which half found this,
                 # and at what position, before fusion reordered them.
                 "why": h.why,

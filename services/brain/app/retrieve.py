@@ -1,5 +1,5 @@
 """
-Hybrid retrieval: dense + sparse, fused, then expanded over the graph.
+Hybrid retrieval: dense + sparse + graph, fused on rank position.
 
 The pairing is the point. Dense vectors are excellent at paraphrase and across
 languages and hopeless at identifiers — ask for `PO 4500219871` and an embedding
@@ -35,6 +35,7 @@ class Hit:
     meta: dict | None = None
     dense_rank: int | None = None
     sparse_rank: int | None = None
+    graph_rank: int | None = None
     #: Cosine similarity to the question, 0..1, from the dense half.
     #:
     #: Carried separately from `score` because they answer different questions
@@ -158,6 +159,35 @@ async def search(
 
     out = sorted(merged.values(), key=lambda h: h.score, reverse=True)
 
+    # ---- the graph half ---------------------------------------------------
+    # A third ranked list, fused by the same RRF, seeded from what the first two
+    # already agree on. Deliberately AFTER the first fusion and not before: the
+    # graph is an amplifier of a good result, not a way of finding one, and
+    # seeding it from unranked candidates would drag the whole neighbourhood of
+    # every weak match into the answer.
+    if settings.graph_boost and out:
+        seeds = [h.chunk_id for h in out[:settings.graph_seeds]]
+        for i, r in enumerate(graph_neighbours(seeds, collection_id, wjson,
+                                               settings.graph_limit)):
+            # ONLY chunks the other two halves missed.
+            #
+            # Written first as a setdefault, which also boosted chunks dense or
+            # sparse had already ranked — and measured, that cost 11 MRR points
+            # across the golden set while adding no recall at all. It was
+            # re-ranking good results on "shares an entity", which is far
+            # weaker evidence than the direct match that found them.
+            #
+            # The graph's job is reach, not judgement: bring in the passage the
+            # other two could not see, and leave their ordering alone.
+            if r["chunk_id"] in merged:
+                continue
+            h = _hit(r)
+            h.score = settings.graph_weight / (K + i + 1)
+            h.graph_rank = i + 1
+            h.why.append(f"graph #{i + 1} · {r['shared']} shared")
+            merged[r["chunk_id"]] = h
+        out = sorted(merged.values(), key=lambda h: h.score, reverse=True)
+
     # Rerank BEFORE the top-k cut, not after: cutting first would throw away the
     # passage the reranker exists to promote, which is precisely the case that
     # motivated it.
@@ -173,6 +203,61 @@ def _hit(r: dict) -> Hit:
         chunk_id=r["chunk_id"], document_id=r["document_id"], text=r["text"],
         lang=r["lang"], page=r.get("page"), heading_path=r.get("heading_path"),
         source=r["source"], title=r.get("title"), meta=r.get("meta") or {},
+    )
+
+
+def graph_neighbours(chunk_ids: list[str], collection_id: str | None,
+                     where_json: str, limit: int) -> list[dict]:
+    """
+    Chunks that share an entity with the ones retrieval already found.
+
+    This is the hop the graph was built for and never took. `expand()` walks
+    chunks → entities and returns them for DISPLAY; the hits themselves were
+    never touched, so a graph that cost a model call per chunk to build did
+    nothing for retrieval. The module docstring claimed otherwise.
+
+    The step it was missing is the last one: entities → the OTHER chunks that
+    assert relations about them. That is what answers "which variation order
+    relates to the cladding change that caused the delay" — no single passage
+    contains both halves, and neither vector nor keyword search can bridge them
+    because the two documents share almost no wording.
+
+    Ranked by how many entities a chunk shares with the seed, because one
+    shared entity is a coincidence and three is a subject. The metadata filter
+    is applied here too — a superseded document must not re-enter through the
+    graph after being filtered out of both other halves.
+    """
+    if not chunk_ids:
+        return []
+    return db.q(
+        """
+        WITH seed AS (
+          SELECT DISTINCT e.id
+            FROM rag.relation r
+            JOIN rag.entity e ON e.id IN (r.src, r.dst)
+           WHERE r.chunk_id = ANY(%(ids)s::uuid[])
+        ),
+        neigh AS (
+          SELECT r.chunk_id, count(DISTINCT e.id) AS shared
+            FROM rag.relation r
+            JOIN rag.entity e ON e.id IN (r.src, r.dst)
+           WHERE e.id IN (SELECT id FROM seed)
+             AND r.chunk_id IS NOT NULL
+             AND NOT (r.chunk_id = ANY(%(ids)s::uuid[]))
+           GROUP BY r.chunk_id
+        )
+        SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, c.text,
+               c.lang, c.page, c.heading_path, d.source, d.title, d.meta,
+               n.shared
+          FROM neigh n
+          JOIN rag.chunk c    ON c.id = n.chunk_id
+          JOIN rag.document d ON d.id = c.document_id
+         WHERE (%(coll)s::uuid IS NULL OR c.collection_id = %(coll)s::uuid)
+           AND d.meta @> %(where)s::jsonb
+         ORDER BY n.shared DESC, c.ord
+         LIMIT %(lim)s
+        """,
+        {"ids": chunk_ids, "coll": collection_id, "where": where_json, "lim": limit},
     )
 
 

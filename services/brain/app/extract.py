@@ -132,6 +132,53 @@ def _norm(label: str) -> str:
     return re.sub(r"\s+", " ", label).strip().lower()
 
 
+
+#: Document references that identify a thing regardless of the language around
+#: it — PO 4500219871, GC-8, SP-114, SBC 201, VO-2026-114, RFI-2026-207.
+#:
+#: This exists because embedding distance provably cannot resolve a
+#: cross-lingual alias here. Measured on this corpus, the WORST same-entity
+#: pair sits at 0.4010 cosine ("Al-Yamama Steel Industries" against its Arabic
+#: name) and the BEST different-entity pair at 0.4305 ("Site Engineer" against
+#: "Safety Manager"). A threshold loose enough to merge the first is a hair
+#: from fusing two people's responsibilities in a safety procedure, which is
+#: exactly the silent, unfixable damage the tight 0.12 default guards against.
+#:
+#: A shared rare identifier is different in kind: it is evidence rather than
+#: resemblance. "أمر الشراء PO 4500219871" and "purchase order PO 4500219871"
+#: name one purchase order and there is nothing to weigh up.
+_REF = re.compile(
+    r"\b(?:[A-Z]{2,5}-\d{4}-\d{1,}"                   # VO-2026-114, RFI-2026-207
+    r"|[A-Z]{2,5}[-\s]?\d{1,}(?:[-/]\d+)*"            # PO 4500219871, GC-8, SBC 201
+    r"|\d{6,})\b"                                      # a bare long number
+)
+
+_ARABIC = re.compile(r"[\u0600-\u06FF]")
+
+
+def refs(label: str) -> set[str]:
+    """Normalised document references inside a label."""
+    return {m.group(0).replace(" ", "").upper() for m in _REF.finditer(label or "")}
+
+
+def cross_script(a: str, b: str) -> bool:
+    """
+    True when exactly one of the two labels is written in Arabic.
+
+    The identifier match is only trusted ACROSS scripts, and the reason is a
+    near-miss worth keeping: "Specification SP-114 revision C" and
+    "Specification SP-114 revision B" share SP-114, and merging them would
+    collapse a current specification into a superseded one — erasing the exact
+    distinction the whole metadata layer exists to preserve.
+    
+    Two labels in the same script that share an identifier are usually a
+    revision, a part or an amendment of one another: related, not identical.
+    Two labels in DIFFERENT scripts that share a rare identifier are almost
+    always one thing named twice, which is the problem actually being solved.
+    """
+    return bool(_ARABIC.search(a or "")) != bool(_ARABIC.search(b or ""))
+
+
 async def upsert_graph(collection_id: str, chunk_id: str, found: dict) -> dict:
     """
     Write entities and relations, resolving aliases as it goes.
@@ -156,6 +203,28 @@ async def upsert_graph(collection_id: str, chunk_id: str, found: dict) -> dict:
             db.x("""UPDATE rag.entity SET mentions = mentions + 1, last_seen = now()
                      WHERE id = %(i)s::uuid""", {"i": row["id"]})
             continue
+
+        # Same kind, and a shared document reference. Precise enough to run
+        # before the fuzzy matcher and to be trusted when it fires.
+        mine = refs(e["label"])
+        if mine:
+            for cand in db.q(
+                """SELECT id::text, label FROM rag.entity
+                     WHERE collection_id = %(c)s::uuid AND kind = %(k)s""",
+                {"c": collection_id, "k": e["kind"]},
+            ):
+                if mine & refs(cand["label"]) and cross_script(e["label"], cand["label"]):
+                    ids[e["label"]] = cand["id"]
+                    db.x("""UPDATE rag.entity
+                               SET mentions = mentions + 1, last_seen = now(),
+                                   aliases = (SELECT array_agg(DISTINCT a)
+                                                FROM unnest(aliases || %(n)s::text) a)
+                             WHERE id = %(i)s::uuid""",
+                         {"i": cand["id"], "n": norm})
+                    merged += 1
+                    break
+            if e["label"] in ids:
+                continue
 
         vec = await embed_one(e["label"] + " — " + (e["note"] or ""))
         near = db.q1(

@@ -451,3 +451,45 @@ def test_a_document_that_is_only_a_title_still_indexes():
     got = chunk("# Just A Title\n")
     assert len(got) == 1
     assert "Just A Title" in got[0].text
+
+
+# ── cross-lingual alias resolution ──────────────────────────────────────────
+# Embedding distance provably cannot do this job on this corpus: the worst
+# same-entity pair sits at 0.4010 cosine and the best DIFFERENT pair at 0.4305.
+# A threshold loose enough to merge the first is a hair from fusing "Site
+# Engineer" with "Safety Manager" in a safety procedure. A shared rare
+# identifier is evidence rather than resemblance, and there is nothing to weigh.
+
+from app.extract import cross_script, refs
+
+
+def test_a_shared_reference_is_found_in_both_scripts():
+    assert refs("purchase order PO 4500219871") == {"PO4500219871"}
+    assert refs("أمر الشراء PO 4500219871") == {"PO4500219871"}
+
+
+def test_the_arabic_and_english_names_of_one_thing_merge():
+    for a, b in [("purchase order PO 4500219871", "أمر الشراء PO 4500219871"),
+                 ("Subcontract GC-8 — Facade Package C2", "العقد من الباطن GC-8"),
+                 ("Variation order VO-2026-114", "أمر التغيير VO-2026-114")]:
+        assert refs(a) & refs(b), f"no shared reference: {a} / {b}"
+        assert cross_script(a, b)
+
+
+def test_two_revisions_sharing_an_identifier_must_not_merge():
+    """
+    The near-miss that shaped the rule.
+
+    Both labels carry SP-114, and merging them would collapse a current
+    specification into a superseded one — erasing the distinction the entire
+    metadata layer exists to preserve, silently, at write time.
+    """
+    a, b = "Specification SP-114 revision C", "Specification SP-114 revision B"
+    assert refs(a) & refs(b)              # they DO share the identifier
+    assert not cross_script(a, b)         # and that is exactly why it is not enough
+
+
+def test_unrelated_roles_in_two_scripts_do_not_merge():
+    """Site Engineer and Safety Manager sit at 0.4305 cosine — closer than some
+    genuine pairs. With no shared identifier there is nothing to merge on."""
+    assert not (refs("Site Engineer") & refs("مدير السلامة"))
