@@ -304,7 +304,9 @@ Three rules learned by breaking them:
    not `--surface`. An undefined custom property invalidates the whole declaration — one
    wrong name once erased every border across nine plugins at a stroke.
 
-Full guide: [`docs/plugin-architecture.html`](docs/plugin-architecture.html).
+Full guide: [`docs/building-apps.md`](docs/building-apps.md) — what an app is, the
+manifest field by field, the command bus, the sandbox reality, and how to package
+one as a `.magna` anybody can install.
 
 ---
 

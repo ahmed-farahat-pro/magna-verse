@@ -241,7 +241,13 @@ export function createDesktopHandler(opts) {
       catch (e) { sendJson(res, 400, { ok: false, error: "invalid JSON" }); return; }
       const action = rel.endsWith("install") ? "add" : "remove";
       try {
-        const r = await os.market.mutate(action, body.target);
+        /* `reload` is how the .magna upload says "this app is already running
+           and I have just replaced its files on disk". Without it mountLive
+           short-circuits on the live fiber and reports success for code that
+           never loaded. Only ever set by the upload route; the Install button
+           does not send it, because installing something already installed is
+           a different intention from updating it. */
+        const r = await os.market.mutate(action, body.target, { reload: Boolean(body.reload) });
         os.observe({
           appId: "market", verb: action === "add" ? "install" : "delete",
           target: body.target, summary: (action === "add" ? "installed " : "removed ") + body.target,

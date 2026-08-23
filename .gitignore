@@ -6,6 +6,13 @@ node_modules/
 .idea/
 .vscode/
 
+# Uploaded apps and the staging area they land in first. Both live inside
+# directories that are otherwise tracked, and neither belongs to the repo:
+# plugins/user-* is whatever someone dropped into their own Marketplace.
+plugins/user-*/
+.magna-staging/
+*.magna
+
 # Local harness state and build artefacts
 __pycache__/
 *.py[co]

@@ -1,0 +1,32 @@
+{
+  "name": "@example/app-hello",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The reference .magna app: the smallest thing that is genuinely an app.",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client"
+  ],
+  "magna": {
+    "appId": "hello",
+    "title": "Hello",
+    "publisher": "Example",
+    "permissions": {
+      "grant": [],
+      "deny": [
+        "fs:write",
+        "net:egress"
+      ]
+    },
+    "category": "Work with the agent",
+    "tagline": "A working app in three files \u2014 read it, change three things, pack it.",
+    "glyph": "\u25c6"
+  }
+}

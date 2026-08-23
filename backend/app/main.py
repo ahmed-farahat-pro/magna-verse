@@ -24,7 +24,7 @@ from .deps import MaybeCallerDep, StateDep, build_state, state_of
 from .postgrest import PostgrestError, close_client
 from .proxy import belongs_to_harness, forward_to_harness
 from .proxy import router as proxy_router
-from .routers import auth, collections, data, documents, osinfo
+from .routers import auth, collections, data, documents, market, osinfo
 from .sessions import COOKIE, forwarded_caller
 from .shell import needs_session, serve_from
 
@@ -141,7 +141,17 @@ MOUNT = settings.mount
 # the server root, exactly as the harness serves it.
 app.include_router(proxy_router)
 
-for r in (auth.router, collections.router, documents.router, data.router, osinfo.router):
+# ORDER MATTERS, and it is the only thing making the .magna upload reachable.
+#
+# The `__os/{rest:path}` catch-all registered below FULLY MATCHES
+# `__os/market/upload` and forwards it to dsh, and Starlette takes the first
+# full match. So market.router must be included HERE, before it. The
+# alternative — carving `market/upload` out of belongs_to_harness() — would be
+# a second source of truth about which paths the harness owns, and the two
+# would drift. test_market_upload.py asserts the resolution rather than
+# trusting this comment.
+for r in (auth.router, collections.router, documents.router, data.router,
+          market.router, osinfo.router):
     app.include_router(r, prefix=MOUNT)
 
 

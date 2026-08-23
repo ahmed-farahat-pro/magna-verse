@@ -142,6 +142,36 @@ export function mount(host, root) {
       border:1px solid var(--glass-line, rgba(255,255,255,.11));color:var(--tx-4, #8a8f99)}
 [data-mv-app="market"] .mk-caps span[data-on="true"]{color:var(--private,#3FCF95);border-color:currentColor}
 [data-mv-app="market"] .mk-caps span[data-on="false"]{text-decoration:line-through;opacity:.55}
+
+/* ---- Add an app --------------------------------------------------------
+   A strip, not a sixth tab. The tabs are five KINDS of thing the deployment
+   contains; "upload" is a verb, and a tab for it would be empty whenever
+   nobody was mid-upload. It sits above the hero and survives a search — a
+   control that vanishes when you type is one you cannot find twice. */
+[data-mv-app="market"] .mk-drop{margin:0 0 14px;padding:14px 16px;border-radius:12px;
+  border:1px dashed var(--glass-line-2,rgba(255,255,255,.14));background:var(--glass-2,rgba(255,255,255,.03));
+  display:flex;align-items:center;gap:12px;transition:border-color .15s,background .15s}
+[data-mv-app="market"] .mk-drop[data-drag="1"]{border-color:var(--cyan,#4C86FF);background:var(--glass-3,rgba(255,255,255,.07))}
+[data-mv-app="market"] .mk-drop .g{font-size:19px;line-height:1;opacity:.8}
+[data-mv-app="market"] .mk-drop .t{flex:1;min-width:0}
+[data-mv-app="market"] .mk-drop .t b{display:block;font-size:13px;font-weight:640}
+[data-mv-app="market"] .mk-drop .t span{font-size:11.5px;color:var(--tx-3,#8A8F98)}
+[data-mv-app="market"] .mk-drop button{height:30px;padding:0 13px;border-radius:8px;font:inherit;
+  font-size:12.5px;font-weight:620;cursor:pointer;color:var(--tx,#E6E8EC);
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.12));background:var(--glass-3,rgba(255,255,255,.06))}
+[data-mv-app="market"] .mk-drop button[disabled]{opacity:.55;cursor:default}
+[data-mv-app="market"] .mk-up{margin:0 0 14px;padding:14px 16px;border-radius:12px;
+  border:1px solid var(--glass-line-2,rgba(255,255,255,.12));background:var(--glass-2,rgba(255,255,255,.03))}
+[data-mv-app="market"] .mk-up b{font-size:13px;font-weight:640}
+[data-mv-app="market"] .mk-up .bar{height:4px;border-radius:3px;margin:9px 0 7px;overflow:hidden;
+  background:var(--glass-3,rgba(255,255,255,.07))}
+[data-mv-app="market"] .mk-up .bar i{display:block;height:100%;width:0;border-radius:3px;
+  background:var(--cyan,#4C86FF);transition:width .18s}
+[data-mv-app="market"] .mk-up p{margin:0;font-size:11.5px;color:var(--tx-3,#8A8F98);line-height:1.5}
+[data-mv-app="market"] .mk-up p[data-kind="err"]{color:var(--fail,#FF5A52)}
+[data-mv-app="market"] .mk-up p[data-kind="ok"]{color:var(--private,#35D08A)}
+[data-mv-app="market"] .mk-up .act{margin-top:10px;height:30px;padding:0 13px;border-radius:8px;font:inherit;
+  font-size:12.5px;font-weight:620;cursor:pointer;color:var(--bg,#0B0D10);background:var(--tx,#E6E8EC);border:0}
   `;
   root.appendChild(style);
 
@@ -401,6 +431,199 @@ export function mount(host, root) {
     return c;
   }
 
+  /* ---- Add an app ---------------------------------------------------------
+     Upload a .magna and install it.
+
+     The manifest is read HERE, in the page, from the bundle's plain-text
+     header — before a byte is sent. That is not a nicety. This file already
+     promises "Scopes are shown BEFORE the confirm. You agree to what you read",
+     and there is no review gate behind this upload: by the time a server could
+     tell you what the app declares, its code would already have run. Reading
+     the header costs one slice() and one JSON.parse and keeps the promise
+     intact.
+
+     What is read here is for DISPLAY only. The server re-derives every field
+     from package.json inside the payload and refuses on disagreement — a
+     header the uploader writes is a header the uploader can lie in.
+     -------------------------------------------------------------------- */
+
+  const UPLOAD_URL = "/desktop/__os/market/upload";
+  const MAX_UPLOAD = 16 * 1024 * 1024;
+
+  async function readBundleHeader(file) {
+    /* Sliced by BYTES, not by characters, and this is not a nicety: the header
+       declares a byte length, and a manifest routinely carries a non-ASCII
+       glyph. Decoding first and then slicing by string index runs past the end
+       of the JSON by one position per multi-byte character, straight into the
+       zip — which presents as "unexpected character after JSON" on a bundle
+       that is completely valid. */
+    const buf = new Uint8Array(await file.slice(0, 66 * 1024).arrayBuffer());
+    const nl = buf.indexOf(10);          /* the header line is ASCII, so this is a byte offset */
+    if (nl < 0 || nl > 64) {
+      throw new Error("That is not a .magna file — it has no MAGNA header. Build one with: npm run app:pack <directory>");
+    }
+    const dec = new TextDecoder();
+    const m = /^MAGNA\/(\d+) (\d+)\n$/.exec(dec.decode(buf.subarray(0, nl + 1)));
+    if (!m) throw new Error("That is not a .magna file — it has no MAGNA header. Build one with: npm run app:pack <directory>");
+    if (m[1] !== "1") throw new Error("That bundle is format " + m[1] + "; this deployment reads format 1.");
+    const start = nl + 1;
+    const len = Number(m[2]);
+    if (start + len > buf.length) throw new Error("That bundle is truncated — its header is incomplete.");
+    try { return JSON.parse(dec.decode(buf.subarray(start, start + len))); }
+    catch (e) { throw new Error("That bundle's header is not readable: " + e.message); }
+  }
+
+  function post(file, onProgress) {
+    /* XMLHttpRequest rather than fetch, for one reason: xhr.upload.onprogress
+       is the only way to get real upload progress. fetch does not expose it,
+       and an animated bar that is not measuring anything is the same lie as a
+       green tick over a connector nobody called. */
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", UPLOAD_URL, true);
+      xhr.setRequestHeader("Content-Type", "application/zip");
+      xhr.withCredentials = true;
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onload = () => {
+        let body = null;
+        try { body = JSON.parse(xhr.responseText); } catch { /* handled below */ }
+        if (!body) return reject(new Error("The server answered with something unreadable (HTTP " + xhr.status + ")."));
+        if (!body.ok) return reject(new Error(body.error || "The server refused the bundle."));
+        resolve(body);
+      };
+      xhr.onerror = () => reject(new Error("Could not reach the server. It may be restarting."));
+      xhr.send(file);
+    });
+  }
+
+  async function addApp(file, strip) {
+    if (!/\.magna$/i.test(file.name)) {
+      return void flash(strip, "That is not a .magna file.", "err");
+    }
+    if (file.size > MAX_UPLOAD) {
+      return void flash(strip, "That file is " + (file.size / 1048576).toFixed(1) + " MB; the limit is 16 MB.", "err");
+    }
+
+    let m;
+    try { m = await readBundleHeader(file); }
+    catch (e) { return void flash(strip, e.message, "err"); }
+
+    /* The same sheet Install uses, with the same four rows — an uploaded app
+       and a first-party one should be READ the same way. Two deliberate
+       differences: danger is on, because running unreviewed in-process code is
+       more consequential than removing a first-party app and must not look
+       tamer than it; and the detail says what is actually true. The stock
+       install detail ("links the package into your profile… loads on the next
+       restart") is wrong twice here: it does not, and it runs now. */
+    const ok = await host.confirm({
+      title: "Install " + (m.title || m.appId) + "?",
+      detail: "Nothing has reviewed this app. It runs as part of the OS process, with the " +
+              "access the OS has. The grants below are what its author says it will use — " +
+              "nothing enforces them.",
+      rows: [
+        { k: "File", v: file.name + " · " + (file.size / 1024).toFixed(0) + " KB" },
+        { k: "App id", v: m.appId },
+        { k: "Package", v: (m.package || "?") + " " + (m.version || "") },
+        { k: "Publisher", v: m.publisher || "unstated" },
+        { k: "Grants", v: (m.permissions && m.permissions.grant || []).join(", ") || "nothing", tone: "grant" },
+        { k: "Refuses", v: (m.permissions && m.permissions.deny || []).join(", ") || "nothing", tone: "deny" },
+      ],
+      confirm: "Install and run",
+      danger: true,
+    });
+    if (!ok) return;
+
+    const panel = document.createElement("div");
+    panel.className = "mk-up";
+    panel.innerHTML = '<b></b><div class="bar"><i></i></div><p></p>';
+    panel.querySelector("b").textContent = m.title || m.appId;
+    const bar = panel.querySelector(".bar i");
+    const note = panel.querySelector("p");
+    note.textContent = "Uploading…";
+    strip.replaceWith(panel);
+
+    try {
+      const r = await post(file, (f) => { bar.style.width = Math.round(f * 100) + "%"; });
+      bar.style.width = "100%";
+
+      if (window.MVApps) await window.MVApps.refresh();
+
+      if (!r.installed) {
+        /* Unpacked but not mounted. Not a failure of the upload, and saying so
+           matters: the app IS on disk and the shelf below now lists it as
+           available with an Install button that will work. */
+        note.textContent = r.message;
+        note.setAttribute("data-kind", "err");
+      } else if (window.MVHost && window.MVHost.open && window.MVHost.open(r.appId) === false) {
+        /* Running, and the desktop has nowhere to put it. The server refuses
+           ids that collide with the Console's own, so this should be
+           unreachable — but MVHost.addApp returns false and the Console
+           discards it, so if it ever happens again it happens in total silence.
+           Better a strange message than none. */
+        note.textContent = r.appId + " is installed and running, but the desktop has no icon " +
+                           "for it. It is reachable from the agent, not from the dock.";
+        note.setAttribute("data-kind", "err");
+      } else {
+        note.textContent = r.message;
+        note.setAttribute("data-kind", "ok");
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "act";
+        open.textContent = "Open " + (m.title || r.appId);
+        open.addEventListener("click", () => window.MVHost && window.MVHost.open(r.appId));
+        panel.appendChild(open);
+        host.observe({ verb: "install", target: r.pkg, summary: "installed " + (m.title || r.appId) + " from a .magna" });
+      }
+      setTimeout(render, 2600);
+    } catch (e) {
+      note.textContent = e.message;
+      note.setAttribute("data-kind", "err");
+      const again = document.createElement("button");
+      again.type = "button";
+      again.className = "act";
+      again.textContent = "Try another file";
+      again.addEventListener("click", render);
+      panel.appendChild(again);
+    }
+  }
+
+  function flash(strip, message, kind) {
+    const t = strip.querySelector(".t span");
+    if (!t) return;
+    const was = t.textContent;
+    t.textContent = message;
+    t.style.color = kind === "err" ? "var(--fail,#FF5A52)" : "";
+    setTimeout(() => { t.textContent = was; t.style.color = ""; }, 5200);
+  }
+
+  function dropStrip() {
+    const strip = document.createElement("div");
+    strip.className = "mk-drop";
+    strip.innerHTML =
+      '<span class="g">↥</span>' +
+      '<span class="t"><b>Add an app</b>' +
+      '<span>Drop a .magna file here, or choose one. It runs as part of the OS — install only what you trust.</span></span>' +
+      '<button type="button">Choose a file…</button>' +
+      '<input type="file" accept=".magna" hidden>';
+
+    const input = strip.querySelector("input");
+    strip.querySelector("button").addEventListener("click", () => input.click());
+    input.addEventListener("change", () => { if (input.files[0]) addApp(input.files[0], strip); });
+
+    /* Listen on the whole window so dropping anywhere works, while the target
+       people aim at stays in one place. */
+    const over = (e) => { e.preventDefault(); strip.setAttribute("data-drag", "1"); };
+    const off = () => strip.removeAttribute("data-drag");
+    root.addEventListener("dragover", over);
+    root.addEventListener("dragleave", off);
+    root.addEventListener("drop", (e) => {
+      e.preventDefault(); off();
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) addApp(f, strip);
+    });
+    return strip;
+  }
+
   async function renderApps(grid) {
     /* The shelf is not a grid; drop the class the other tabs use. */
     grid.className = "";
@@ -411,6 +634,8 @@ export function mount(host, root) {
     const pending = items.filter((i) => i.state === "needs-restart").length;
     setCount(running + " running" + (pending ? " · " + pending + " awaiting restart" : "") +
              " · " + items.length + " in this workspace");
+
+    grid.appendChild(dropStrip());
 
     if (!shown.length) { grid.appendChild(empty("No apps match that search.")); return; }
 

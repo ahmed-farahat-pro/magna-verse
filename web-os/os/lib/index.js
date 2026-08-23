@@ -149,22 +149,53 @@ export function apply(ctx, raw = {}) {
      `dsh plugin add` still records the install in the profile dependencies;
      that is now what makes it survive a reboot, not what makes it work. */
 
-  async function mountLive(pkgName, dir) {
-    if (liveFibers.has(pkgName)) return { ok: true, already: true };
+  /* `force` exists because re-installing an app that is already running used to
+     be a silent lie: this returned `already: true` before importing anything,
+     and the caller then reported "Installed and running" while the OLD code
+     kept running. That is the exact moment someone is checking whether their
+     edit took effect, which makes it the worst available place to be wrong.
+
+     Uploading a .magna over a running app is now the common case rather than
+     the rare one, so the reload path is the point.
+
+     Ordering is deliberate: IMPORT FIRST, dispose second. If the new bundle has
+     a syntax error the import throws and the running app is untouched — a bad
+     upload must not be able to take down the app it was trying to replace. */
+  async function mountLive(pkgName, dir, opts = {}) {
+    const force = Boolean(opts.force);
+    if (liveFibers.has(pkgName) && !force) return { ok: true, already: true };
+
     const entry = pathToFileURL(join(dir, "lib", "index.js")).href;
     /* Cache-bust: a re-install after a remove must not get the module the
        loader already resolved, or code changes never take effect. */
     const mod = await import(entry + "?v=" + Date.now());
+
+    if (liveFibers.has(pkgName)) {
+      /* Both halves, in this order. Disposing the fiber runs the ctx.effect
+         teardown inside registerApp, which is what deletes the registry entry —
+         without it the re-registration throws "already registered" and the app
+         disappears until the next restart. */
+      unmountLive(pkgName);
+      const previousId = os.appIdForPackage(pkgName);
+      if (previousId) os.unregisterApp(previousId);
+    }
+
     const fiber = ctx.plugin(mod, {});
     await fiber;                    /* wait for apply() so registerApp has run */
     liveFibers.set(pkgName, fiber);
-    return { ok: true };
+    return { ok: true, reloaded: force };
   }
 
   function unmountLive(pkgName) {
     const fiber = liveFibers.get(pkgName);
     if (!fiber) return false;
     liveFibers.delete(pkgName);
+    /* Drop the two side maps as well. They are set in registerApp and were
+       never cleared here, so a disposed app left `disposers[appId]` pointing at
+       a disposer that had already run and `pkgToApp` naming a package with no
+       fiber — harmless until something reloads, which is now routine. */
+    const appId = os.appIdForPackage(pkgName);
+    if (appId) { os.disposers.delete(appId); os.pkgToApp.delete(pkgName); }
     try { (fiber.dispose || fiber.stop || (() => {})).call(fiber); return true; }
     catch (e) { console.error("[magna-os] could not unmount " + pkgName + ":", e.message); return false; }
   }
@@ -174,7 +205,7 @@ export function apply(ctx, raw = {}) {
      one implementation. */
   os.market = {
     list: () => catalogue(config.consoleRoot, os.apps(), profileDir(ctx, config)),
-    mutate: async (action, target) => {
+    mutate: async (action, target, opts = {}) => {
       const items = await catalogue(config.consoleRoot, os.apps(), profileDir(ctx, config));
 
       /* Resolve the target ONCE, here, and hand both forms downstream.
@@ -215,10 +246,16 @@ export function apply(ctx, raw = {}) {
         const item = items.filter((i) => i.dir === r.target || i.pkg === r.target)[0];
         if (item) {
           try {
-            await mountLive(item.pkg, item.dir);
+            const m = await mountLive(item.pkg, item.dir, { force: Boolean(opts.reload) });
             r.live = true;
             r.restartRequired = false;
-            r.message = "Installed and running. Open it now.";
+            /* A remount cannot re-mount windows that are already open — the
+               browser half was imported into a page this process cannot reach.
+               Saying "Open it now" to someone who already has it open is how a
+               working update reads as a broken one. */
+            r.message = m.reloaded
+              ? "Updated and reloaded. Close and reopen its window to see the new interface."
+              : "Installed and running. Open it now.";
           } catch (e) {
             /* Say what actually happened rather than claiming success. The
                profile edit stands, so a restart still fixes it. */

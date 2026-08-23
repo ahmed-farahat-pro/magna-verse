@@ -199,6 +199,41 @@ async def agent_plane(path: str, request: Request):
     )
 
 
+async def call_harness(request: Request, rel: str, caller, payload: dict) -> dict:
+    """Call one harness route from THIS process, server to server.
+
+    Used by the .magna upload, which is two operations the user thinks of as
+    one: unpack the bytes (here, because Python has zipfile) and mount the app
+    (there, because that is where the fibers live). Doing the second hop from
+    the browser would leave an unpacked directory with no install whenever a tab
+    closed, and would give one user action two places to fail.
+
+    Goes through ``_to_harness`` for the same reason every other hop does: dsh
+    refuses a cross-origin caller with a bare 403, and a 403 here would read as
+    an authentication problem rather than a header one.
+    """
+    st = request.app.state.magna
+    base = st.settings.harness_url.rstrip("/")
+    url = f"{base}{st.settings.mount}/{rel}"
+    client: httpx.AsyncClient = request.app.state.harness_client
+
+    headers = _to_harness(request.headers.items(), base)
+    headers.update(identity_headers(caller))
+    headers["content-type"] = "application/json"
+    # The request's own body length belongs to the upload we just consumed.
+    headers.pop("content-length", None)
+
+    r = await client.post(url, json=payload, headers=headers, timeout=180.0)
+    try:
+        body = r.json()
+    except ValueError:
+        body = {"ok": False, "error": (r.text or "")[:400]}
+    if not isinstance(body, dict):
+        body = {"ok": False, "error": "the agent runtime answered with something unexpected"}
+    body.setdefault("ok", r.is_success)
+    return body
+
+
 async def forward_to_harness(request: Request, rel: str, caller) -> Response:
     """Forward one `<mount>/…` request that the harness still owns.
 

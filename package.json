@@ -14,6 +14,10 @@
     "answers the question the caller actually asked."
   ],
   "scripts": {
+    "app:new": "node tools/magna/magna.mjs new",
+    "app:check": "node tools/magna/magna.mjs check",
+    "app:pack": "node tools/magna/magna.mjs pack",
+    "app:reserved": "node tools/magna/gen-reserved.mjs",
     "start": "bash harness/scripts/dsh.sh start && bash harness/scripts/api.sh start && bash harness/scripts/brain.sh start",
     "restart": "bash harness/scripts/dsh.sh restart && bash harness/scripts/api.sh restart && bash harness/scripts/brain.sh restart",
     "stop": "bash harness/scripts/brain.sh stop; bash harness/scripts/api.sh stop; bash harness/scripts/dsh.sh stop",
