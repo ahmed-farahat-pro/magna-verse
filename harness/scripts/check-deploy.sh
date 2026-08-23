@@ -53,8 +53,12 @@ else
   harness=$(python3 -c "import json;print(json.load(open('/tmp/_mv_health')).get('harness'))" 2>/dev/null)
   case "$harness" in
     *127.0.0.1*|*localhost*)
-      note "harness → $harness"
-      note "expected: the agent plane has no host yet, so chat stays dark." ;;
+      # Loopback used to mean "no agent plane". On the all-in-one image it means
+      # the opposite — dsh is in this container, on this loopback, exactly where
+      # it should be. Saying "chat stays dark" here was a check reporting a
+      # correct deployment as broken.
+      ok "harness → $harness (dsh in the same container)"
+      note "whether it ANSWERED is in the deploy log: '[start] dsh is answering'" ;;
     "None"|"") note "harness unset — chat is off, which is correct for this stage." ;;
     *) ok "harness → $harness" ;;
   esac
