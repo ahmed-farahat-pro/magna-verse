@@ -285,3 +285,35 @@ cases:
     q: "what is the minimum password length?"
     where: {project: corporate}
     expect: [12-it-policy.md]
+
+  # More questions the corpus cannot answer. Three was too thin a basis for
+  # tuning a threshold that decides whether the system speaks at all.
+  - id: neg-insurance
+    kind: negative
+    q: "what is the professional indemnity insurance limit?"
+    expect: []
+
+  - id: neg-warranty-period
+    kind: negative
+    q: "how long is the defects liability period?"
+    expect: []
+
+  - id: neg-crane-capacity
+    kind: negative
+    q: "what is the lifting capacity of the tower crane?"
+    expect: []
+
+  - id: neg-arabic-electrical
+    kind: negative
+    q: "ما هي مواصفات الكابلات الكهربائية للمبنى؟"
+    expect: []
+
+  - id: neg-subcontractor-list
+    kind: negative
+    q: "which company won the mechanical services package?"
+    expect: []
+
+  - id: neg-arabic-parking
+    kind: negative
+    q: "كم عدد مواقف السيارات في المشروع؟"
+    expect: []

@@ -206,6 +206,51 @@ def _hit(r: dict) -> Hit:
     )
 
 
+def answerability(hits: list[Hit]) -> dict:
+    """
+    How much the corpus looks like it actually answers the question.
+
+    The most serious gap this service had: asked about concrete against a corpus
+    containing none, it returned a contract clause and nothing anywhere said
+    the result was weak. For a compliance tool that is worse than silence.
+
+    Measured across the golden set, the signal is NOT how similar the best match
+    is — answerable and unanswerable questions overlap badly on that (worst real
+    answer 0.389, best non-answer 0.456). It is the MARGIN: the spread between
+    the best and worst passage in the list. When the corpus holds an answer, one
+    passage separates from the pack. When it does not, everything is uniformly
+    mediocre, because every hit is just the nearest neighbour of nothing in
+    particular.
+
+    Deliberately advisory and never a gate. The measured trade at the default
+    threshold is 6 of 9 unanswerable questions flagged, at a cost of 2 false
+    warnings in 37 real answers — good enough to show a caveat, nowhere near
+    good enough to refuse to answer. Suppressing 2 correct answers to catch 6
+    bad ones is not a trade anyone asked for.
+
+    Fitted on 46 cases over twelve documents. Re-fit it on real documents before
+    trusting the number; the shape should hold, the constant will not.
+    """
+    sims = [h.similarity for h in hits if h.similarity is not None]
+    if len(sims) < 2:
+        return {"confidence": None, "weak": False,
+                "why": "not enough hits to judge"}
+
+    margin = sims[0] - sims[-1]
+    mean3 = sum(sims[:3]) / len(sims[:3])
+    score = round(0.9 * margin + 0.1 * mean3, 4)
+    weak = score < settings.answerable_min
+    return {
+        "confidence": score,
+        "weak": weak,
+        "margin": round(margin, 4),
+        "topSimilarity": round(sims[0], 4),
+        "why": ("nothing here stands out from the rest — the corpus may not "
+                "answer this" if weak else "one passage separates clearly from "
+                "the others"),
+    }
+
+
 def graph_neighbours(chunk_ids: list[str], collection_id: str | None,
                      where_json: str, limit: int) -> list[dict]:
     """

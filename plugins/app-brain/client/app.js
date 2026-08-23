@@ -90,6 +90,9 @@ const CSS = `
 [data-mv-app="brain"] .bn-hit .stat{border:1px solid var(--warn,#e8b339);color:var(--warn,#e8b339);
   border-radius:99px;padding:0 7px;font-size:9.5px;letter-spacing:.06em}
 [data-mv-app="brain"] .bn-hit.stale{border-color:rgba(232,179,57,.42)}
+[data-mv-app="brain"] .bn-weak{border:1px solid var(--warn,#e8b339);
+  background:rgba(232,179,57,.10);color:var(--warn,#e8b339);border-radius:9px;
+  padding:10px 13px;margin-bottom:11px;font-size:12px;line-height:1.55}
 [data-mv-app="brain"] .bn-body{flex:1;overflow-y:auto;padding:14px;min-height:0}
 
 [data-mv-app="brain"] .bn-hit{border:1px solid var(--glass-line,rgba(255,255,255,.11));
@@ -325,7 +328,18 @@ export function mount(host, root) {
         'which looks exactly like a document with nothing relevant in it.</div>';
       return;
     }
-    askBody.innerHTML = hits.map((h) => {
+    /* Shown above the results, not instead of them. The signal is advisory —
+       it catches roughly two thirds of unanswerable questions and warns falsely
+       on a real answer about one time in twenty — so hiding results behind it
+       would suppress correct answers to prevent wrong ones. */
+    const ans = r.answerable || {};
+    const banner = ans.weak
+      ? '<div class="bn-weak">Nothing here stands out from the rest — this corpus may '
+        + 'not answer that. The passages below are the closest matches, which is not '
+        + 'the same as being right.</div>'
+      : "";
+
+    askBody.innerHTML = banner + hits.map((h) => {
       const rtl = h.lang === "ar";
       const st = (h.meta || {}).status;
       const stale = st && st !== "current";

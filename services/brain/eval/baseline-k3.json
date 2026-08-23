@@ -6,11 +6,11 @@
     "collection": "eval"
   },
   "summary": {
-    "n": 40,
+    "n": 46,
     "hit_rate": 0.973,
     "recall": 0.9099,
     "mrr": 0.9595,
-    "ok": 0.925,
+    "ok": 0.9348,
     "by_kind": {
       "lexical": {
         "n": 7,
@@ -62,7 +62,7 @@
         "ok": 1.0
       },
       "negative": {
-        "n": 3,
+        "n": 9,
         "hit_rate": null,
         "recall": null,
         "mrr": null,
@@ -71,9 +71,9 @@
     },
     "separation": {
       "median_positive": 0.613903,
-      "median_negative": 0.427469,
+      "median_negative": 0.430834,
       "worst_positive": 0.388883,
-      "best_negative": 0.456124
+      "best_negative": 0.506852
     },
     "answer_intact": {
       "checked": 6,
@@ -98,7 +98,7 @@
         "08-site-instruction-041.md"
       ],
       "forbidden_returned": [],
-      "top_score": 0.032787,
+      "top_score": 0.032522,
       "top_similarity": 0.438612,
       "hit": true,
       "rank": 1,
@@ -219,7 +219,7 @@
         "01-subcontract-gc8.md"
       ],
       "forbidden_returned": [],
-      "top_score": 0.032787,
+      "top_score": 0.032522,
       "top_similarity": 0.398968,
       "hit": true,
       "rank": 1,
@@ -1291,6 +1291,150 @@
       "found_by": {
         "both": 0,
         "dense": 3,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-insurance",
+      "kind": "negative",
+      "q": "what is the professional indemnity insurance limit?",
+      "returned": [
+        "12-it-policy.md",
+        "03-spec-sp114-revC.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.390958,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-warranty-period",
+      "kind": "negative",
+      "q": "how long is the defects liability period?",
+      "returned": [
+        "01-subcontract-gc8.md",
+        "05-variation-vo114.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.506852,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-crane-capacity",
+      "kind": "negative",
+      "q": "what is the lifting capacity of the tower crane?",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "10-hse-procedure-ar.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.430834,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-arabic-electrical",
+      "kind": "negative",
+      "q": "ما هي مواصفات الكابلات الكهربائية للمبنى؟",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "08-site-instruction-041.md",
+        "01-subcontract-gc8.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.480601,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-subcontractor-list",
+      "kind": "negative",
+      "q": "which company won the mechanical services package?",
+      "returned": [
+        "01-subcontract-gc8.md",
+        "11-progress-report.md",
+        "02-subcontract-gc8-ar.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.432519,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
+        "sparse": 0,
+        "rescued_by_sparse": 0,
+        "rescued_by_dense": 0
+      }
+    },
+    {
+      "id": "neg-arabic-parking",
+      "kind": "negative",
+      "q": "كم عدد مواقف السيارات في المشروع؟",
+      "returned": [
+        "03-spec-sp114-revC.md",
+        "08-site-instruction-041.md",
+        "07-rfi-207.md"
+      ],
+      "forbidden_returned": [],
+      "top_score": 0.016393,
+      "top_similarity": 0.403722,
+      "hit": null,
+      "recall": null,
+      "mrr": null,
+      "ok": true,
+      "found_by": {
+        "both": 0,
+        "dense": 0,
         "sparse": 0,
         "rescued_by_sparse": 0,
         "rescued_by_dense": 0

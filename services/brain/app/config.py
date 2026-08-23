@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     graph_limit: int = Field(default=20, alias="BRAIN_GRAPH_LIMIT")
     graph_weight: float = Field(default=0.5, alias="BRAIN_GRAPH_WEIGHT")
 
+    #: Below this, a result set is flagged as possibly unanswerable. Fitted on
+    #: the golden set: 6 of 9 unanswerable questions caught, 2 false warnings in
+    #: 37 real answers. Advisory only — see retrieve.answerability.
+    answerable_min: float = Field(default=0.08, alias="BRAIN_ANSWERABLE_MIN")
+
     #: Retrieval. `candidates` is how many each half of the hybrid search
     #: returns before fusion; `top_k` is what survives reranking.
     candidates: int = Field(default=40, alias="BRAIN_CANDIDATES")

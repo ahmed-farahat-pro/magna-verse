@@ -239,3 +239,96 @@ CREATE UNIQUE INDEX IF NOT EXISTS job_one_per_source
 -- ─────────────────────────────────────────────────────────────────────────────
 ALTER TABLE rag.document ADD COLUMN IF NOT EXISTS meta jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS document_meta ON rag.document USING gin (meta);
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Row-level security.
+--
+-- The `app` schema enforces tenancy through PostgREST and the caller's JWT.
+-- This service cannot: it holds a direct DATABASE_URL and no caller identity,
+-- because it was built loopback-only and single-workspace. That is fine until
+-- there are two workspaces, and retrofitting isolation after the data is mixed
+-- is far harder than carrying it from the start.
+--
+-- So the column and the policies go in now, before there is anything to
+-- untangle. `workspace_id IS NULL` means "shared", which is every row that
+-- exists today — so this is not a breaking change, it is a door that is now
+-- there to be closed.
+--
+-- Everything hangs off the collection. A chunk belongs to a document belongs to
+-- a collection, and putting the tenant on each table would be four places for
+-- them to disagree.
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE rag.collection ADD COLUMN IF NOT EXISTS workspace_id uuid;
+CREATE INDEX IF NOT EXISTS collection_workspace ON rag.collection (workspace_id);
+
+ALTER TABLE rag.collection ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.document   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.chunk      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.entity     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.relation   ENABLE ROW LEVEL SECURITY;
+
+-- A visible collection is one that is shared, or one belonging to the workspace
+-- named in the session. `true` as the second argument to current_setting means
+-- "return NULL rather than raising when unset" — an unset GUC is the ordinary
+-- single-workspace case, not an error.
+CREATE OR REPLACE FUNCTION rag.visible(ws uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  -- COALESCE because the comparison yields NULL when no workspace is set, and
+  -- a policy returning NULL hides the row — the right outcome by accident.
+  -- Saying FALSE out loud costs nothing and means the next person reading this
+  -- does not have to know that rule to predict what happens.
+  SELECT ws IS NULL
+      OR COALESCE(ws::text = current_setting('magna.workspace_id', true), false)
+$$;
+
+DROP POLICY IF EXISTS collection_tenant ON rag.collection;
+CREATE POLICY collection_tenant ON rag.collection
+  USING (rag.visible(workspace_id)) WITH CHECK (rag.visible(workspace_id));
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['document','chunk','entity','relation'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I_tenant ON rag.%I', t, t);
+    EXECUTE format($f$
+      CREATE POLICY %I_tenant ON rag.%I USING (
+        EXISTS (SELECT 1 FROM rag.collection c
+                 WHERE c.id = %I.collection_id AND rag.visible(c.workspace_id))
+      ) WITH CHECK (
+        EXISTS (SELECT 1 FROM rag.collection c
+                 WHERE c.id = %I.collection_id AND rag.visible(c.workspace_id))
+      )$f$, t, t, t, t);
+  END LOOP;
+END $$;
+
+-- The three that were missed on the first pass, and `action` is the one that
+-- matters most: it is the log of everything a person did on the desktop, which
+-- is more revealing than any single document they indexed. It carries no
+-- collection, so it gets its own tenant column.
+ALTER TABLE rag.action ADD COLUMN IF NOT EXISTS workspace_id uuid;
+CREATE INDEX IF NOT EXISTS action_workspace ON rag.action (workspace_id);
+ALTER TABLE rag.action  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.summary ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.job     ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS action_tenant ON rag.action;
+CREATE POLICY action_tenant ON rag.action
+  USING (rag.visible(workspace_id)) WITH CHECK (rag.visible(workspace_id));
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['summary','job'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I_tenant ON rag.%I', t, t);
+    EXECUTE format($f$
+      CREATE POLICY %I_tenant ON rag.%I USING (
+        collection_id IS NULL OR EXISTS (
+          SELECT 1 FROM rag.collection c
+           WHERE c.id = %I.collection_id AND rag.visible(c.workspace_id))
+      ) WITH CHECK (
+        collection_id IS NULL OR EXISTS (
+          SELECT 1 FROM rag.collection c
+           WHERE c.id = %I.collection_id AND rag.visible(c.workspace_id))
+      )$f$, t, t, t, t);
+  END LOOP;
+END $$;

@@ -146,7 +146,11 @@ export async function apply(ctx) {
       render: (_a, v) => [{
         type: "text",
         text: v.ok
-          ? ((v.hits || []).map((h, i) =>
+          ? ((v.answerable && v.answerable.weak
+              ? "NOTE: no passage stands out from the rest, so these may not answer "
+                + "the question. Say so rather than assembling an answer from them.\n\n"
+              : "")
+             + (v.hits || []).map((h, i) =>
               "[" + (i + 1) + "] " + (h.title || h.source) +
               (h.heading ? " › " + h.heading : "") +
               /* A superseded passage reads as authoritative unless it is
@@ -163,7 +167,7 @@ export async function apply(ctx) {
         const r = await svc.post("/query",
           { q: args.q, k: args.k || 8, graph: false, where: args.where || null },
           { timeoutMs: 60000 });
-        return { ok: true, hits: r.hits, error: "" };
+        return { ok: true, hits: r.hits, answerable: r.answerable || null, error: "" };
       } catch (e) {
         return { ok: false, hits: [], error: e.message };
       }

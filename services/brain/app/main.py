@@ -235,6 +235,9 @@ async def query(body: QueryIn):
             for h in hits
         ],
     }
+    # Advisory, always present, never suppressing a result.
+    out["answerable"] = retrieve.answerability(hits)
+
     if body.graph and hits:
         out["graph"] = retrieve.expand([h.chunk_id for h in hits], hops=body.hops)
     return out
