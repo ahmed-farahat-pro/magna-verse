@@ -474,3 +474,74 @@ def test_the_event_socket_is_guarded_too(client: TestClient):
         with client.websocket_connect("/api/events.mux"):
             pass
     assert caught.value.code == 1008
+
+
+# ---- the failure that looks like a wrong password --------------------------
+# Signup succeeds and sign-in does not, because GoTrue owns `auth` and answers
+# happily while every table this app owns is unreachable. Each of these pins one
+# arm of telling that apart WITHOUT an account, which is the whole point: the
+# person debugging it cannot sign in, so a probe that needs a session is no use.
+
+
+@respx.mock
+def test_preflight_names_an_unexposed_schema(client: TestClient):
+    """PGRST106 is refused before RLS is consulted, so it is distinguishable
+    from "no rows for you" — which is what makes an anonymous probe work."""
+    respx.get(url__startswith=f"{SUPABASE}/rest/v1/profiles").mock(
+        return_value=httpx.Response(406, json={
+            "code": "PGRST106",
+            "message": "The schema must be one of the following: public, graphql_public",
+        })
+    )
+    body = client.get("/healthz/database").json()
+    assert body["ok"] is False
+    assert body["problem"] == "schema-not-exposed"
+    assert "Exposed schemas" in body["detail"]
+
+
+@respx.mock
+def test_preflight_tells_unmigrated_apart_from_unexposed(client: TestClient):
+    """Two different fixes — run the migrations, or flip a dashboard setting —
+    so collapsing them into one message sends someone to the wrong place."""
+    respx.get(url__startswith=f"{SUPABASE}/rest/v1/profiles").mock(
+        return_value=httpx.Response(404, json={"code": "42P01",
+                                               "message": 'relation "app.profiles" does not exist'})
+    )
+    body = client.get("/healthz/database").json()
+    assert body["problem"] == "not-migrated"
+    assert "migrations" in body["detail"]
+
+
+@respx.mock
+def test_preflight_reads_an_empty_list_as_healthy(client: TestClient):
+    """The one that would be easy to get backwards. An anonymous read of a
+    correctly configured deployment returns 200 and NO rows, because RLS
+    removed them. Treating empty as broken would condemn a working install."""
+    respx.get(url__startswith=f"{SUPABASE}/rest/v1/profiles").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    assert client.get("/healthz/database").json()["ok"] is True
+
+
+@respx.mock
+def test_an_unconfirmed_account_is_told_so(client: TestClient):
+    """The deliberate exception to the single refusal message: this person has
+    the right password and no way to learn why it is not working."""
+    respx.post(url__startswith=f"{SUPABASE}/auth/v1/token").mock(
+        return_value=httpx.Response(400, json={"error_code": "email_not_confirmed",
+                                               "msg": "Email not confirmed"})
+    )
+    r = client.post("/desktop/auth/login", json={"email": "a@b.c", "password": "right-one"})
+    assert r.status_code == 401
+    assert "not been confirmed" in r.json()["error"]
+
+
+@respx.mock
+def test_a_wrong_password_still_reveals_nothing(client: TestClient):
+    """The exception above must not have widened into a general leak."""
+    respx.post(url__startswith=f"{SUPABASE}/auth/v1/token").mock(
+        return_value=httpx.Response(400, json={"error_code": "invalid_credentials",
+                                               "msg": "Invalid login credentials"})
+    )
+    r = client.post("/desktop/auth/login", json={"email": "a@b.c", "password": "nope"})
+    assert r.json()["error"] == "That email and password do not match."

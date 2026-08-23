@@ -71,6 +71,60 @@ class Identity:
         except ValueError:
             return r.status_code, {}
 
+    async def preflight(self) -> dict[str, Any]:
+        """Can this deployment actually sign anyone in? Asked without an account.
+
+        There is a failure that looks exactly like a wrong password and is not:
+        the migrations create ``app.profiles`` and ``app.memberships``, every
+        identity read sends ``Accept-Profile: app``, and Supabase's PostgREST
+        serves ONLY the schemas listed under Settings → API → Exposed schemas —
+        which by default does not include ``app``. When it is missing, GoTrue
+        still accepts the password (it owns ``auth``, a schema we never touch),
+        the reads that follow fail, and the person arrives at a desktop with no
+        workspace. Signup works, sign-in does not, and nothing says why.
+
+        The distinction is visible WITHOUT credentials, which is what makes this
+        worth having: an anonymous read of an exposed schema is a 200 with an
+        empty list, because row-level security removes the rows rather than
+        refusing the request. A schema that is not exposed refuses it — PGRST106
+        — before RLS is ever consulted. So 200-with-nothing and 404/406 mean two
+        very different things, and only one of them is a configuration error.
+        """
+        client = await get_client()
+        try:
+            r = await client.get(
+                f"{self.url}/rest/v1/profiles?select=id&limit=1",
+                headers={"apikey": self.anon_key, "Accept-Profile": "app"},
+                timeout=8,
+            )
+        except httpx.HTTPError as e:
+            return {"ok": False, "problem": "unreachable",
+                    "detail": f"Supabase did not answer: {e}"}
+
+        if r.is_success:
+            return {"ok": True, "problem": None, "detail": "app schema reachable"}
+
+        body = r.json() if r.content else {}
+        code = body.get("code") if isinstance(body, dict) else None
+        msg = body.get("message") if isinstance(body, dict) else str(body)
+
+        if code == "PGRST106" or "schema must be one of" in str(msg).lower():
+            return {
+                "ok": False, "problem": "schema-not-exposed",
+                "detail": "The 'app' schema is not exposed to the API. Supabase "
+                          "dashboard → Project Settings → API → Exposed schemas: "
+                          "add 'app' (and 'rag'), then save. No redeploy needed.",
+            }
+        if r.status_code == 404 or code == "42P01":
+            return {
+                "ok": False, "problem": "not-migrated",
+                "detail": "app.profiles does not exist — the migrations in "
+                          "backend/supabase/migrations have not been applied to "
+                          "this project. Run them in the SQL editor, in filename "
+                          "order, starting with 20260820100000_schemas.sql.",
+            }
+        return {"ok": False, "problem": f"http-{r.status_code}", "detail": str(msg)}
+
     async def _read(self, path: str, access_token: str, what: str, attempt: int = 0) -> Any:
         """A read for the identity screen, with one very specific retry.
 

@@ -118,10 +118,44 @@ async def login(body: Credentials, st: StateDep):
         return _unconfigured("login")
     status, payload = await st.identity.login(body.email, body.password)
     if status >= 400 or not payload.get("access_token"):
-        # Deliberately one message for "no such account" and "wrong password":
-        # telling them apart tells an attacker which addresses are registered.
+        code = str(payload.get("error_code") or payload.get("error") or "")
+        msg = str(payload.get("msg") or payload.get("error_description") or "")
+
+        # The operator is not the attacker, and until now both were told the
+        # same nothing. The browser still gets one message for "no such
+        # account" and "wrong password" — telling those apart tells an attacker
+        # which addresses are registered — but the LOG now carries the real
+        # reason, without the address and never the password. A configuration
+        # error that is indistinguishable from a typo costs hours.
+        print(f"[magna-api] login refused by GoTrue: {status} {code} {msg}")
+
+        # One exception to the single message, made deliberately.
+        #
+        # An unconfirmed account is not a guess that failed — it is a person
+        # who signed up, is holding the right password, and can do nothing
+        # about it while being told their password is wrong. Naming it does
+        # concede that the address is registered. Staying silent concedes that
+        # the account is unusable, permanently, which is the worse of the two.
+        if "not_confirmed" in code or "not confirmed" in msg.lower():
+            return JSONResponse(
+                {"error": "This account has not been confirmed yet. Check your "
+                          "email for the confirmation link, or ask an "
+                          "administrator to turn off email confirmation."},
+                status_code=401,
+            )
         return JSONResponse({"error": "That email and password do not match."}, status_code=401)
     sid, result = await st.identity.start(payload)
+
+    # The password was right and there is still nothing to sign in TO. This is
+    # the failure that reads as a broken app rather than a misconfigured one:
+    # the desktop needs a workspace, the trigger that creates one runs in the
+    # `app` schema, and if that schema was never migrated or is not exposed to
+    # the API, every read behind this point quietly returns an empty list.
+    if not result.get("workspaces"):
+        print("[magna-api] signed in with NO workspaces — GET /healthz/database "
+              "for the reason (likely: 'app' not in Supabase → Settings → API → "
+              "Exposed schemas, or migrations not applied).")
+
     response = JSONResponse(result)
     _set_cookie(response, sid, st.settings.session_ttl_seconds, st.settings.secure_cookie)
     return response

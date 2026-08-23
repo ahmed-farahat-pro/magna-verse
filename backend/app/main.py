@@ -189,6 +189,21 @@ async def healthz(st: StateDep):
     }
 
 
+@app.get("/healthz/database", include_in_schema=False)
+async def healthz_database(st: StateDep):
+    """Whether sign-in can work — separate from /healthz, and deliberately so.
+
+    The platform polls /healthz every few seconds to decide whether to keep the
+    container; putting a Supabase round-trip in that path makes an unrelated
+    outage look like a dead app and takes the deployment down with it. This is
+    the same question asked on demand, by a person who is debugging.
+    """
+    if st.identity is None:
+        return {"ok": False, "problem": "no-identity",
+                "detail": "SUPABASE_URL / SUPABASE_ANON_KEY are not set."}
+    return await st.identity.preflight()
+
+
 # ---- the desktop's own files ----------------------------------------------
 # Declared last so the API routes above win. Ordering matters: a catch-all
 # registered first would swallow /desktop/__os/apps and serve a 404 page.

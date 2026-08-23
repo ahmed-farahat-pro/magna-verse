@@ -60,6 +60,22 @@ else
   esac
 fi
 
+# ── 2b · can anyone actually sign in ────────────────────────────────────────
+# Asked anonymously, because the interesting failure does not need an account:
+# GoTrue owns `auth` and will accept a password even when every table this app
+# owns is unreachable. That is the shape of "signup works, sign-in doesn't".
+db=$(curl -s --max-time 20 "$BASE/healthz/database" || echo '{}')
+prob=$(printf '%s' "$db" | python3 -c "import json,sys;print(json.load(sys.stdin).get('problem') or '')" 2>/dev/null)
+det=$(printf '%s' "$db" | python3 -c "import json,sys;print(json.load(sys.stdin).get('detail') or '')" 2>/dev/null)
+case "$prob" in
+  "")               ok "the app schema is reachable — sign-in can complete" ;;
+  schema-not-exposed) bad "the 'app' schema is not exposed" "$det" ;;
+  not-migrated)     bad "the app schema is not migrated" "$det" ;;
+  no-identity)      bad "no identity configured" "$det" ;;
+  unreachable)      bad "Supabase unreachable from the container" "$det" ;;
+  *)                bad "database preflight: $prob" "$det" ;;
+esac
+
 # ── 3 · the sign-in page ────────────────────────────────────────────────────
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -L "$BASE/desktop/console/" || echo 000)
 case "$code" in
