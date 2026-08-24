@@ -1,0 +1,858 @@
+<title>MagnaVERSE Data Architecture</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#F4F5F2; --surface:#FFFFFF; --surface-2:#EBEDE8; --raise:#FCFCFB;
+    --ink:#15181A; --muted:#59636D; --faint:#8A929B; --line:#DCE0DA;
+    --accent:#33449A; --accent-soft:#E7EAF7;
+    --present:#2E7D57; --partial:#B0770F; --missing:#B23A32;
+    --present-bg:#E5F2EB; --partial-bg:#F6EDDA; --missing-bg:#F6E3E1;
+    --shadow:0 1px 2px rgba(20,24,28,.05),0 8px 24px rgba(20,24,28,.06);
+    --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#121417; --surface:#1A1D22; --surface-2:#22262D; --raise:#20242A;
+      --ink:#E9ECEF; --muted:#9BA5B0; --faint:#6C7681; --line:#2B303A;
+      --accent:#8DA0FF; --accent-soft:#242A44;
+      --present:#5FC08C; --partial:#E0AC55; --missing:#E7736A;
+      --present-bg:#173026; --partial-bg:#33290F; --missing-bg:#331d1b;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#121417; --surface:#1A1D22; --surface-2:#22262D; --raise:#20242A;
+    --ink:#E9ECEF; --muted:#9BA5B0; --faint:#6C7681; --line:#2B303A;
+    --accent:#8DA0FF; --accent-soft:#242A44;
+    --present:#5FC08C; --partial:#E0AC55; --missing:#E7736A;
+    --present-bg:#173026; --partial-bg:#33290F; --missing-bg:#331d1b;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  }
+
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:16px; line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px; margin:0 auto; padding:0 24px}
+  .col{max-width:72ch; margin-left:auto; margin-right:auto}
+
+  header.top{border-bottom:1px solid var(--line); background:var(--surface)}
+  .mast{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; padding:22px 0 20px}
+  .mast .ey{font-family:var(--mono); font-size:11.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--accent)}
+  .mast .meta{margin-left:auto; font-family:var(--mono); font-size:11.5px; color:var(--faint)}
+  h1{font-family:var(--serif); font-weight:600; font-size:clamp(30px,5vw,46px); line-height:1.08; letter-spacing:-.01em; margin:.35em 0 .2em; text-wrap:balance}
+  .lede{font-size:19px; color:var(--muted); max-width:64ch; margin:0 0 6px}
+
+  main{padding:48px 0 80px}
+  section{margin:0 0 60px}
+  h2{font-family:var(--serif); font-weight:600; font-size:26px; letter-spacing:-.01em; margin:0 0 6px; text-wrap:balance; scroll-margin-top:20px}
+  h2 .n{font-family:var(--mono); font-size:14px; color:var(--accent); margin-right:12px; font-weight:400}
+  h3{font-family:var(--sans); font-weight:650; font-size:16.5px; margin:30px 0 8px; letter-spacing:-.005em}
+  .kicker{font-family:var(--mono); font-size:11.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--faint); margin:0 0 22px}
+  p{margin:0 0 16px}
+  a{color:var(--accent); text-underline-offset:2px}
+  strong{font-weight:650}
+  em{color:var(--ink)}
+  code{font-family:var(--mono); font-size:.88em; background:var(--surface-2); padding:.1em .38em; border-radius:4px}
+
+  .chip{display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11px; font-weight:600;
+    letter-spacing:.03em; text-transform:uppercase; padding:3px 9px; border-radius:100px; white-space:nowrap; border:1px solid transparent}
+  .chip::before{content:""; width:7px; height:7px; border-radius:50%}
+  .chip.present{color:var(--present); background:var(--present-bg)} .chip.present::before{background:var(--present)}
+  .chip.partial{color:var(--partial); background:var(--partial-bg)} .chip.partial::before{background:var(--partial)}
+  .chip.missing{color:var(--missing); background:var(--missing-bg)} .chip.missing::before{background:var(--missing)}
+
+  .note{border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--raise);
+    border-radius:8px; padding:16px 18px; margin:22px 0; font-size:15px}
+  .note.warn{border-left-color:var(--missing)}
+  .note.pick{border-left-color:var(--present)}
+  .note .h{font-weight:650; margin:0 0 4px; display:flex; align-items:center; gap:8px}
+  .note p:last-child{margin-bottom:0}
+
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin:24px 0}
+  .card{border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:18px 18px 16px; box-shadow:var(--shadow)}
+  .card h4{font-family:var(--sans); font-size:15px; font-weight:650; margin:0 0 6px}
+  .card p{font-size:13.5px; color:var(--muted); margin:0}
+  .card .chip{margin-bottom:10px}
+
+  .split2{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:24px 0}
+  @media (max-width:640px){ .split2{grid-template-columns:1fr} }
+  .opt{border:1px solid var(--line); border-radius:10px; padding:18px; background:var(--surface); box-shadow:var(--shadow)}
+  .opt.win{border-color:var(--present); box-shadow:0 0 0 1px var(--present) inset, var(--shadow)}
+  .opt h4{margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px}
+  .opt .tag{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em; padding:2px 7px; border-radius:5px}
+  .opt.win .tag{color:var(--present); background:var(--present-bg)}
+  .opt.lose .tag{color:var(--muted); background:var(--surface-2)}
+  .opt ul{margin:10px 0 0; padding-left:18px; font-size:13.5px; color:var(--muted)} .opt li{margin:4px 0}
+
+  figure{margin:30px 0; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:24px 20px 14px; box-shadow:var(--shadow); overflow-x:auto}
+  figure svg{display:block; margin:0 auto; max-width:100%; height:auto; color:var(--ink)}
+  figcaption{font-size:13px; color:var(--muted); margin-top:14px; text-align:center; max-width:64ch; margin-left:auto; margin-right:auto}
+  figcaption b{color:var(--ink); font-weight:650}
+
+  .tbl-wrap{overflow-x:auto; margin:22px 0; border:1px solid var(--line); border-radius:10px}
+  table{border-collapse:collapse; width:100%; font-size:14px; min-width:560px}
+  th,td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); font-weight:600; background:var(--surface-2)}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--surface-2)}
+  td.gain{color:var(--muted); font-size:13px}
+  .td-sub{color:var(--faint); font-size:12px; font-family:var(--mono)}
+
+  pre{font-family:var(--mono); font-size:12.5px; line-height:1.6; background:var(--surface); color:var(--ink);
+    border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:16px 18px; overflow-x:auto; margin:20px 0}
+  pre .k{color:var(--accent); font-weight:600}
+  pre .c{color:var(--faint); font-style:italic}
+  pre .t{color:var(--present)}
+
+  .phase{border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:18px 20px; margin:14px 0; box-shadow:var(--shadow)}
+  .phase .head{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px}
+  .phase .tag{font-family:var(--mono); font-size:11px; font-weight:700; color:#fff; background:var(--accent); padding:3px 10px; border-radius:6px; letter-spacing:.04em}
+  .phase h3{margin:0; font-size:16.5px}
+  .phase .when{margin-left:auto; font-family:var(--mono); font-size:11.5px; color:var(--faint)}
+  .phase p{font-size:14px; margin:0 0 8px}
+  .phase ul{margin:6px 0 0; padding-left:20px; font-size:14px; color:var(--muted)}
+  .phase li{margin:3px 0}
+
+  ul.clean{list-style:none; padding:0; margin:16px 0}
+  ul.clean li{position:relative; padding-left:26px; margin:9px 0; font-size:15px}
+  ul.clean li::before{content:""; position:absolute; left:6px; top:9px; width:7px; height:7px; border-radius:2px; background:var(--accent); transform:rotate(45deg)}
+
+  hr{border:none; border-top:1px solid var(--line); margin:52px 0}
+
+  .toc{font-family:var(--mono); font-size:12.5px; color:var(--muted); border:1px solid var(--line); border-radius:10px; padding:16px 20px; background:var(--raise); margin:28px 0 0}
+  .toc ol{margin:8px 0 0; padding-left:22px; columns:2; column-gap:26px} .toc li{margin:4px 0; break-inside:avoid} .toc a{color:var(--ink); text-decoration:none} .toc a:hover{color:var(--accent)}
+  @media (max-width:560px){ .toc ol{columns:1} }
+
+  .themebtn{position:fixed; right:16px; bottom:16px; z-index:10; font-family:var(--mono); font-size:11px; letter-spacing:.05em;
+    background:var(--surface); color:var(--muted); border:1px solid var(--line); border-radius:100px; padding:8px 14px; cursor:pointer; box-shadow:var(--shadow)}
+  .themebtn:hover{color:var(--ink)}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+  @media (max-width:640px){ body{font-size:15px} .mast .meta{width:100%; margin-left:0} }
+</style>
+
+<button class="themebtn" id="themeBtn" aria-label="Toggle light or dark theme">◐ theme</button>
+
+<header class="top">
+  <div class="wrap">
+    <div class="mast">
+      <span class="ey">Architecture Plan · Data Layer</span>
+      <span class="meta">project icqckivksusfvjelqvqc · rev 2</span>
+    </div>
+    <div class="col" style="max-width:none">
+      <h1>One Database, Many Walls</h1>
+      <p class="lede">MagnaVERSE needs a data layer that keeps a person's private notes, their company's shared knowledge, the public corpus, and a different company's data provably apart — while letting a file, a mail, or an action flow into the brain, be searched, and be moved between those walls when someone chooses. This is how that database is shaped, how knowledge gets in, and how it stays segregated.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="col">
+
+  <div class="toc" aria-label="Contents">
+    Contents
+    <ol>
+      <li><a href="#summary">What is wrong today</a></li>
+      <li><a href="#split">The two-schema split</a></li>
+      <li><a href="#onedb">One database or two?</a></li>
+      <li><a href="#segregation">The segregation model</a></li>
+      <li><a href="#gaps">Gap analysis</a></li>
+      <li><a href="#keys">Credentials</a></li>
+      <li><a href="#graph">The knowledge graph</a></li>
+      <li><a href="#ingest">Ingestion: how a source becomes knowledge</a></li>
+      <li><a href="#move">Moving knowledge between walls</a></li>
+      <li><a href="#search">Retrieval across walls</a></li>
+      <li><a href="#roadmap">The plan, in phases</a></li>
+      <li><a href="#ddl">The new tables</a></li>
+    </ol>
+  </div>
+
+  <section id="summary" style="margin-top:52px">
+    <p class="kicker">01 — Executive summary</p>
+    <h2><span class="n">§1</span>What is wrong today</h2>
+    <p>The schema was designed well and then bypassed. The multi-tenant knowledge base exists — row-level security, a workspace on every table — and it is <strong>empty</strong>, because the brain writes to a second, older set of tables with no tenant at all. The things a person expects to keep — API keys, desktop, chat, mail — live outside the database, on a disk the next deploy wipes. And there is no model yet for the segregation you actually need: <em>personal</em>, <em>company</em>, <em>public</em>, and <em>another company</em>, provably apart.</p>
+
+    <div class="cards">
+      <div class="card"><span class="chip missing">Root cause</span><h4>Two rival <code>rag</code> schemas</h4><p>The brain writes <code>rag.document</code> (singular, global). The migrations built <code>rag.documents</code> (plural, per-workspace, RLS) — at zero rows.</p></div>
+      <div class="card"><span class="chip missing">Security</span><h4>Keys shared &amp; disposable</h4><p>Provider keys are stored by name only — no user, no workspace — in one per-machine file every redeploy deletes.</p></div>
+      <div class="card"><span class="chip missing">The gap you named</span><h4>No segregation model</h4><p>There is one flat "workspace." Personal vs company vs public vs another-company isn't expressible yet.</p></div>
+      <div class="card"><span class="chip partial">Half a graph</span><h4>Hierarchy is stubbed</h4><p><code>community_id</code> is a column with no table and no parent link; entities don't connect to each other in the tenant schema.</p></div>
+    </div>
+
+    <div class="note pick">
+      <p class="h">The decisions this revision makes</p>
+      <p><strong>One database</strong>, not two — because segregation is enforced by row-level security, and that only works inside one database (§3). <strong>Spaces with a residency</strong> — personal / company / public — grouped under orgs, so four kinds of wall come from one predicate (§4). <strong>Knowledge is scope-local</strong>, so moving it between walls re-embeds it (§9).</p>
+    </div>
+  </section>
+  </div>
+
+  <!-- FIG 1 — the split -->
+  <figure>
+    <svg viewBox="0 0 860 400" role="img" aria-label="Two parallel rag schemas: the brain writes to singular global tables, while the per-workspace plural tables built by migrations sit empty.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="arRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--missing)"/></marker>
+      </defs>
+      <rect x="24" y="150" width="150" height="60" rx="9" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="99" y="176" text-anchor="middle" font-family="var(--sans)" font-size="14" font-weight="700" fill="currentColor">Brain service</text>
+      <text x="99" y="194" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--muted)">Python · DATABASE_URL</text>
+      <rect x="300" y="40" width="256" height="150" rx="10" fill="none" stroke="var(--missing)" stroke-width="1.5"/>
+      <text x="316" y="30" font-family="var(--mono)" font-size="11" fill="var(--missing)" font-weight="700">SINGULAR · what the brain uses</text>
+      <g font-family="var(--mono)" font-size="11.5" fill="currentColor">
+        <text x="320" y="66">rag.document</text><text x="320" y="90">rag.chunk</text><text x="320" y="114">rag.entity</text><text x="320" y="138">rag.relation</text><text x="320" y="162">rag.summary · rag.job</text>
+      </g>
+      <text x="440" y="182" font-family="var(--mono)" font-size="10" fill="var(--missing)">workspace_id: NULL → shared by everyone</text>
+      <rect x="300" y="228" width="256" height="150" rx="10" fill="none" stroke="var(--present)" stroke-width="1.5"/>
+      <text x="316" y="218" font-family="var(--mono)" font-size="11" fill="var(--present)" font-weight="700">PLURAL · what the migrations built</text>
+      <g font-family="var(--mono)" font-size="11.5" fill="currentColor">
+        <text x="320" y="254">rag.documents</text><text x="320" y="278">rag.chunks</text><text x="320" y="302">rag.entities · entity_mentions</text><text x="320" y="326">rag.doc_links</text><text x="320" y="350">rag.jobs</text>
+      </g>
+      <text x="440" y="370" font-family="var(--mono)" font-size="10" fill="var(--present)">workspace_id + RLS · per-workspace</text>
+      <line x1="176" y1="172" x2="296" y2="112" stroke="var(--missing)" stroke-width="2" marker-end="url(#arRed)"/>
+      <text x="210" y="128" font-family="var(--mono)" font-size="10" fill="var(--missing)" transform="rotate(-26 210 128)">writes to</text>
+      <line x1="176" y1="190" x2="296" y2="300" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 4" opacity=".55" marker-end="url(#ar)"/>
+      <text x="196" y="258" font-family="var(--mono)" font-size="10" fill="var(--muted)" transform="rotate(35 196 258)">never touches</text>
+      <rect x="640" y="95" width="196" height="42" rx="8" fill="var(--missing-bg)"/>
+      <text x="738" y="112" text-anchor="middle" font-family="var(--sans)" font-size="12" font-weight="700" fill="var(--missing)">real rows, no tenant</text>
+      <text x="738" y="128" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--missing)">one corpus for all users</text>
+      <line x1="556" y1="115" x2="636" y2="115" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+      <rect x="640" y="282" width="196" height="42" rx="8" fill="var(--present-bg)"/>
+      <text x="738" y="299" text-anchor="middle" font-family="var(--sans)" font-size="12" font-weight="700" fill="var(--present)">0 rows</text>
+      <text x="738" y="315" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--present)">correct design, unused</text>
+      <line x1="556" y1="303" x2="636" y2="303" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+    </svg>
+    <figcaption><b>The root problem.</b> One Postgres <code>rag</code> namespace holds two disconnected table sets. The brain writes to the singular set, where <code>workspace_id</code> is never set. The tenant-scoped plural set is never written to.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="split">
+    <p class="kicker">02 — The root problem</p>
+    <h2><span class="n">§2</span>The two-schema split</h2>
+    <p>When the brain boots it runs its own <code>schema.sql</code>, creating <code>rag.document</code>, <code>rag.chunk</code>, <code>rag.entity</code>, <code>rag.relation</code> — singular, each with a <code>workspace_id</code> the code never sets. Separately, the migrations built <code>rag.documents</code>, <code>rag.chunks</code>, <code>rag.entities</code>, <code>rag.entity_mentions</code>, <code>rag.doc_links</code> — plural, per-workspace, RLS on every table. Nothing writes to it.</p>
+    <p>So "the knowledge base isn't per-user" and "the graph is incomplete" are one problem: <strong>the brain runs on the wrong schema.</strong> Everything below assumes we retire the singular set and route the brain onto the tenant-scoped one — then finish it.</p>
+  </section>
+
+  <section id="onedb">
+    <p class="kicker">03 — The database-count decision</p>
+    <h2><span class="n">§3</span>One database or two?</h2>
+    <p>The instinct is reasonable: put the chunks and their vectors in a database of their own — a second Postgres, or a dedicated vector store — so the heavy embedding workload lives apart from the transactional data. For this product, it is the wrong call, and the reason is the very thing you asked for next: <strong>segregation.</strong></p>
+    <p>Segregation is enforced by row-level security, and RLS only reaches rows in the same database. The moment vectors live in a second store, that store cannot see <code>app.my_spaces()</code> — so you either drop the wall on the vector data, or rebuild tenancy a second time in application code. Two implementations of "who may read this" is two chances to hand Company&nbsp;A a chunk belonging to Company&nbsp;B.</p>
+
+    <div class="split2">
+      <div class="opt win">
+        <h4><span class="tag">Recommended</span> One Postgres, two schemas</h4>
+        <p style="font-size:13.5px; color:var(--muted); margin:6px 0 0">Vectors in <code>rag</code>, app data in <code>app</code>, one RLS wall over both.</p>
+        <ul>
+          <li>One tenancy model — the same RLS guards a chunk and a document.</li>
+          <li>Foreign keys make a cross-tenant chunk <em>unrepresentable</em>.</li>
+          <li>Ingest a document + its chunks + entities in one transaction.</li>
+          <li>pgvector's HNSW is already installed and scales far past this stage.</li>
+        </ul>
+      </div>
+      <div class="opt lose">
+        <h4><span class="tag">Rejected — for now</span> Separate vector database</h4>
+        <p style="font-size:13.5px; color:var(--muted); margin:6px 0 0">A dedicated store (2nd Postgres / Qdrant / Pinecone).</p>
+        <ul>
+          <li>RLS can't reach it — tenancy reimplemented in app code.</li>
+          <li>No foreign keys across databases — orphaned vectors possible.</li>
+          <li>No atomic ingest — a crash leaves chunks without a document.</li>
+          <li>Solves a scale problem this product does not have yet.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note">
+      <p class="h">When to revisit</p>
+      <p>Split the vector workload off only when it earns it — tens of millions of vectors, or embedding load that must be isolated from transactional queries. Then move the whole <code>rag</code> schema to a read-replica or its own Postgres, <em>keeping the same tenancy keys</em>. It is a later, reversible operation — not a founding decision, and not something to pay for while the tables are empty.</p>
+    </div>
+
+    <h3>"But we use Alembic &amp; SQLAlchemy — doesn't that force two?"</h3>
+    <p>No. The tools are orthogonal to the count — both support one database with two schemas without strain. The disagreement is really about a different question, and it helps to separate three things people all call "two databases":</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>What "two databases" can mean</th><th>Tenancy wall</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td><b>Two schemas, one instance</b><br><span class="td-sub">app + rag, same Postgres</span></td><td>RLS + foreign keys</td><td><span class="chip present">This is "one database"</span> — recommended</td></tr>
+          <tr><td><b>Two Postgres instances</b><br><span class="td-sub">app DB + vector DB</span></td><td>application code only</td><td><span class="chip missing">Breaks the wall</span> — see the figure</td></tr>
+          <tr><td><b>Two SQLAlchemy binds / Alembic envs</b><br><span class="td-sub">a code pattern, not a topology</span></td><td>whichever the DB uses</td><td><span class="chip partial">Independent of the count</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The question <em>behind</em> the question is <strong>how tenancy is enforced</strong>, and it decides the count on its own:</p>
+    <ul class="clean">
+      <li><b>If the wall is RLS</b> — as Supabase does today, deriving the tenant from the caller's JWT — then it must be <em>one</em> database, because a row-level policy cannot span two instances.</li>
+      <li><b>If the wall is application code</b> — a privileged connection that adds <code>WHERE space_id = …</code> to every query — then two instances become <em>possible</em>, at the price of every query being one forgotten filter away from leaking Company&nbsp;B's data to Company&nbsp;A.</li>
+    </ul>
+    <div class="note warn">
+      <p class="h">The subtlety that usually starts this argument</p>
+      <p>To get RLS <em>through</em> SQLAlchemy you must connect as a non-superuser role and set the claims each transaction — <code>SET LOCAL role authenticated; SET LOCAL request.jwt.claims = …</code>. Connect as the database owner and <strong>RLS is silently bypassed.</strong> A brain that already runs on a privileged <code>DATABASE_URL</code> (which it does today) sees no wall — so splitting feels free. It isn't; it just moves the wall out of the database and into code you have to get right on every query, forever.</p>
+    </div>
+    <p><b>Concretely, one database with Alembic + SQLAlchemy is routine:</b> declare tables with <code>schema="rag"</code> / <code>schema="app"</code> (cross-schema foreign keys work), use <code>pgvector.sqlalchemy.Vector</code> for the embedding column, run one Alembic env with <code>include_schemas=True</code>, and manage the RLS policies as <code>op.execute(...)</code> steps. No second engine, no multidb template, no split.</p>
+    <div class="note pick">
+      <p class="h">Two questions that settle it with your colleague</p>
+      <p>1 · Do you mean two <em>schemas</em> or two <em>instances</em>? &nbsp; 2 · Is tenancy enforced by RLS or by application code? &nbsp; If the answers are "schemas" and "RLS" — which is what the product already relies on — the recommendation is one instance, two schemas, one Alembic environment, with SQLAlchemy setting the role and claims per request.</p>
+    </div>
+  </section>
+  </div>
+
+  <!-- FIG 2 — one db vs two -->
+  <figure>
+    <svg viewBox="0 0 860 320" role="img" aria-label="One database keeps app data and vectors behind a single row-level-security wall. Two databases split the vectors out, so the second store cannot see the tenancy rules and the wall has a gap.">
+      <defs><marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <text x="20" y="24" font-family="var(--mono)" font-size="11" font-weight="700" fill="var(--present)">ONE DATABASE — recommended</text>
+      <rect x="20" y="40" width="380" height="230" rx="12" fill="var(--present-bg)" stroke="var(--present)" stroke-width="1.5"/>
+      <text x="40" y="66" font-family="var(--mono)" font-size="10.5" fill="var(--present)" font-weight="700">RLS wall · app.my_spaces()</text>
+      <rect x="48" y="86" width="150" height="70" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="123" y="116" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="currentColor">app schema</text>
+      <text x="123" y="134" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="var(--muted)">docs · mail · keys</text>
+      <rect x="222" y="86" width="150" height="70" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="297" y="112" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="currentColor">rag schema</text>
+      <text x="297" y="130" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="var(--muted)">chunks · pgvector</text>
+      <text x="297" y="146" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="var(--muted)">entities · edges</text>
+      <line x1="198" y1="121" x2="220" y2="121" stroke="currentColor" stroke-width="1.3" marker-start="url(#arB)" marker-end="url(#arB)"/>
+      <text x="210" y="180" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="var(--present)">foreign keys · one transaction</text>
+      <text x="210" y="240" text-anchor="middle" font-family="var(--sans)" font-size="12.5" font-weight="700" fill="var(--present)">every row behind the same wall</text>
+
+      <text x="450" y="24" font-family="var(--mono)" font-size="11" font-weight="700" fill="var(--missing)">TWO DATABASES — rejected</text>
+      <rect x="450" y="40" width="180" height="230" rx="12" fill="var(--surface)" stroke="var(--missing)" stroke-width="1.5"/>
+      <text x="468" y="66" font-family="var(--mono)" font-size="10" fill="var(--missing)" font-weight="700">RLS wall</text>
+      <rect x="470" y="90" width="140" height="66" rx="9" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="540" y="118" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="currentColor">app DB</text>
+      <text x="540" y="136" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="var(--muted)">tenancy here</text>
+      <rect x="680" y="90" width="160" height="66" rx="9" fill="var(--surface)" stroke="var(--missing)" stroke-dasharray="5 4"/>
+      <text x="760" y="114" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="var(--missing)">vector DB</text>
+      <text x="760" y="132" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="var(--missing)">no RLS · no FK</text>
+      <line x1="610" y1="123" x2="678" y2="123" stroke="var(--missing)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arB)"/>
+      <text x="644" y="112" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--missing)">app-code trust</text>
+      <text x="760" y="182" text-anchor="middle" font-family="var(--sans)" font-size="11.5" font-weight="700" fill="var(--missing)">the gap where</text>
+      <text x="760" y="199" text-anchor="middle" font-family="var(--sans)" font-size="11.5" font-weight="700" fill="var(--missing)">tenants leak</text>
+    </svg>
+    <figcaption><b>Why one database.</b> With one instance, the same RLS predicate and foreign keys cover both app data and vectors. Split the vectors into a second store and it can't see the tenancy rules — the wall gets a gap that only application code guards, which is exactly where cross-company leaks happen.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="segregation">
+    <p class="kicker">04 — The core model you asked for</p>
+    <h2><span class="n">§4</span>The segregation model</h2>
+    <p>Four kinds of wall — personal, company, public, and another company — should not be four mechanisms. They are one: a <strong>space</strong> (a partition of knowledge) that carries a <strong>residency</strong>, and belongs to a person or to an <strong>org</strong> (a company). Everything you can name — a document, a chunk, an entity, a mail, an action — carries a <code>space_id</code>, and one predicate decides what you may see.</p>
+    <ul class="clean">
+      <li><b>Personal</b> — a space with residency <code>personal</code>, owned by one user. Your mail, your actions, your private files. No one else, not even your company.</li>
+      <li><b>Company</b> — residency <code>company</code>, owned by an org. Every member of that org reads it; a non-member never does.</li>
+      <li><b>Public</b> — residency <code>public</code>. Readable by everyone signed in; writable only by its curators.</li>
+      <li><b>Another company</b> — simply a different org's spaces. No membership → invisible. Isolation is the absence of a grant, not a filter you can forget.</li>
+    </ul>
+    <p>The read rule becomes one function, <code>app.my_spaces()</code>: your personal spaces, plus the company spaces of every org you belong to, plus the public spaces. Every table's RLS policy is <code>space_id = any(app.my_spaces())</code> — the same shape already proven on <code>app.documents</code>. Add a residency and an org, and the four walls fall out of it.</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Residency</th><th>Owned by</th><th>Who can read</th><th>Who can write</th><th>Default embed model</th></tr></thead>
+        <tbody>
+          <tr><td><span class="chip present">personal</span></td><td>one user</td><td>the owner only</td><td>the owner</td><td class="gain">local (on-machine) — never leaves</td></tr>
+          <tr><td><span class="chip partial">company</span></td><td>an org</td><td>org members</td><td>org members (by role)</td><td class="gain">local or approved cloud</td></tr>
+          <tr><td><span class="chip present">public</span></td><td>an org / the platform</td><td>everyone signed in</td><td>curators only</td><td class="gain">cloud permitted</td></tr>
+          <tr><td><span class="td-sub">another org</span></td><td>a different org</td><td class="gain">nobody outside it — no membership, no row</td><td>—</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">
+      <p class="h">Residency is not just a label — it decides where inference runs</p>
+      <p>The product's promise is that private data can stay on your hardware. Residency is what makes that checkable: a <code>personal</code> space embeds and reasons with the local model; a <code>public</code> space may use a cloud model. That is also why moving a document across walls re-embeds it (§9) — the model that may touch it changed.</p>
+    </div>
+  </section>
+  </div>
+
+  <!-- FIG 3 — segregation -->
+  <figure>
+    <svg viewBox="0 0 860 400" role="img" aria-label="A user in Company A can read their personal space, Company A's company space, and the public space, but not Company B's spaces.">
+      <defs><marker id="arS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--present)"/></marker>
+        <marker id="arNo" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="9" markerHeight="9"><circle cx="6" cy="6" r="5" fill="none" stroke="var(--missing)" stroke-width="1.5"/><line x1="2.5" y1="9.5" x2="9.5" y2="2.5" stroke="var(--missing)" stroke-width="1.5"/></marker></defs>
+
+      <!-- user -->
+      <circle cx="70" cy="200" r="30" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="70" y="196" text-anchor="middle" font-family="var(--sans)" font-size="12" font-weight="700" fill="var(--ink)">You</text>
+      <text x="70" y="212" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--muted)">∈ Org A</text>
+
+      <!-- personal -->
+      <rect x="250" y="24" width="230" height="66" rx="10" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="266" y="50" font-family="var(--sans)" font-size="13" font-weight="700" fill="var(--ink)">Your personal space</text>
+      <text x="266" y="70" font-family="var(--mono)" font-size="10" fill="var(--present)">residency: personal · mail · actions · private files</text>
+
+      <!-- company A -->
+      <rect x="250" y="110" width="230" height="66" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="266" y="136" font-family="var(--sans)" font-size="13" font-weight="700" fill="currentColor">Company A · shared</text>
+      <text x="266" y="156" font-family="var(--mono)" font-size="10" fill="var(--muted)">residency: company · org A members</text>
+
+      <!-- public -->
+      <rect x="250" y="196" width="230" height="66" rx="10" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="266" y="222" font-family="var(--sans)" font-size="13" font-weight="700" fill="var(--ink)">Public knowledge</text>
+      <text x="266" y="242" font-family="var(--mono)" font-size="10" fill="var(--present)">residency: public · everyone reads</text>
+
+      <!-- company B -->
+      <rect x="250" y="300" width="230" height="76" rx="10" fill="var(--missing-bg)" stroke="var(--missing)" stroke-dasharray="5 4"/>
+      <text x="266" y="328" font-family="var(--sans)" font-size="13" font-weight="700" fill="var(--missing)">Company B · shared</text>
+      <text x="266" y="348" font-family="var(--mono)" font-size="10" fill="var(--missing)">different org · you are not a member</text>
+      <text x="266" y="365" font-family="var(--mono)" font-size="10" fill="var(--missing)">no membership → no row ever returned</text>
+
+      <!-- edges -->
+      <line x1="100" y1="188" x2="248" y2="60"  stroke="var(--present)" stroke-width="1.6" marker-end="url(#arS)"/>
+      <line x1="102" y1="196" x2="248" y2="143" stroke="var(--present)" stroke-width="1.6" marker-end="url(#arS)"/>
+      <line x1="102" y1="208" x2="248" y2="229" stroke="var(--present)" stroke-width="1.6" marker-end="url(#arS)"/>
+      <line x1="100" y1="216" x2="246" y2="330" stroke="var(--missing)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arNo)"/>
+
+      <!-- predicate -->
+      <rect x="560" y="150" width="280" height="100" rx="10" fill="var(--surface)" stroke="var(--accent)"/>
+      <text x="576" y="178" font-family="var(--mono)" font-size="11" fill="var(--accent)" font-weight="700">app.my_spaces()  →</text>
+      <text x="576" y="200" font-family="var(--mono)" font-size="10.5" fill="currentColor">personal(owned)</text>
+      <text x="576" y="218" font-family="var(--mono)" font-size="10.5" fill="currentColor">∪ company(my orgs)</text>
+      <text x="576" y="236" font-family="var(--mono)" font-size="10.5" fill="currentColor">∪ public</text>
+      <line x1="482" y1="150" x2="558" y2="180" stroke="currentColor" stroke-width="1.2" opacity=".5" marker-end="url(#arS)"/>
+    </svg>
+    <figcaption><b>Four walls from one predicate.</b> A member of Org&nbsp;A reads their personal space, Org&nbsp;A's company space, and the public corpus. Org&nbsp;B's spaces return no rows — not because a filter excluded them, but because there is no membership granting them. Every table enforces <code>space_id = any(app.my_spaces())</code>.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="gaps">
+    <p class="kicker">05 — Part by part</p>
+    <h2><span class="n">§5</span>Gap analysis</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Concern</th><th>Today</th><th>Status</th><th>What it needs</th></tr></thead>
+        <tbody>
+          <tr><td><b>Documents &amp; app data</b><br><span class="td-sub">docs, notes, sheets, tasks</span></td><td><code>app.documents</code>, <code>app.tasks</code> — per-workspace, in use</td><td><span class="chip present">Working</span></td><td class="gain">Gain a <code>space_id</code> when workspace → space.</td></tr>
+          <tr><td><b>Segregation</b><br>personal/company/public</td><td>one flat workspace</td><td><span class="chip missing">Missing</span></td><td class="gain"><code>app.orgs</code> + residency on spaces; <code>my_spaces()</code>.</td></tr>
+          <tr><td><b>File uploads</b><br>into a chosen wall</td><td><code>app.attachments</code> + bucket, per-workspace</td><td><span class="chip partial">Ready, unwired</span></td><td class="gain">Upload UI picks space + collection; queues a job.</td></tr>
+          <tr><td><b>Knowledge base</b></td><td>brain's singular <code>rag.*</code>, no tenant</td><td><span class="chip missing">Wrong schema</span></td><td class="gain">Route brain onto plural, space-scoped <code>rag.*</code>.</td></tr>
+          <tr><td><b>Entity graph</b></td><td>brain has <code>rag.relation</code> (global) only</td><td><span class="chip missing">Missing in tenant</span></td><td class="gain"><code>rag.edges</code>: entity ↔ entity, per-space.</td></tr>
+          <tr><td><b>Communities</b><br>topic hierarchy</td><td><code>community_id</code> — no table, always NULL</td><td><span class="chip missing">Stub</span></td><td class="gain"><code>rag.communities</code> with <code>parent_id</code> + summaries.</td></tr>
+          <tr><td><b>Mail</b></td><td>connector data on ephemeral disk</td><td><span class="chip missing">Not in DB</span></td><td class="gain"><code>app.mail_messages</code> in the personal space; ingestable.</td></tr>
+          <tr><td><b>Actions</b><br>the activity stream</td><td><code>~/.dsh/magna/activity.json</code>, ephemeral</td><td><span class="chip missing">Not in DB</span></td><td class="gain"><code>app.actions</code> per space; feeds daily summaries.</td></tr>
+          <tr><td><b>API keys</b></td><td>shared file, keyed by name</td><td><span class="chip missing">Shared &amp; wiped</span></td><td class="gain">Per-space encrypted rows (§6).</td></tr>
+          <tr><td><b>Desktop &amp; chat</b></td><td>localStorage / ephemeral SQLite</td><td><span class="chip partial">Tables idle</span></td><td class="gain">Use <code>user_settings</code>; add <code>conversations</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="keys">
+    <p class="kicker">06 — Credentials</p>
+    <h2><span class="n">§6</span>Shared and disposable keys</h2>
+    <p>A provider key is written in two global places: the secret to the harness credential store under a bare name like <code>DEEPSEEK_API_KEY</code>, the provider config to one settings document shared by the whole deployment. Both live under the container's <code>~/.dsh</code>, rebuilt on every deploy. So the key is <strong>shared</strong> (nothing scopes it to a space) and <strong>disposable</strong> (nothing persists it). Per-space encrypted rows in Postgres fix both.</p>
+  </section>
+  </div>
+
+  <!-- FIG 4 — credentials -->
+  <figure>
+    <svg viewBox="0 0 860 320" role="img" aria-label="Before: three users share one credential file a redeploy erases. After: each space holds its own encrypted key rows with row-level security that persist across deploys.">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <text x="20" y="24" font-family="var(--mono)" font-size="11" font-weight="700" fill="var(--missing)">TODAY</text>
+      <text x="470" y="24" font-family="var(--mono)" font-size="11" font-weight="700" fill="var(--present)">TARGET</text>
+      <line x1="415" y1="40" x2="415" y2="300" stroke="var(--line)" stroke-width="1"/>
+      <g font-family="var(--sans)" font-size="12" fill="currentColor" text-anchor="middle">
+        <circle cx="55" cy="90" r="18" fill="var(--surface-2)" stroke="currentColor"/><text x="55" y="94">A</text>
+        <circle cx="55" cy="150" r="18" fill="var(--surface-2)" stroke="currentColor"/><text x="55" y="154">B</text>
+        <circle cx="55" cy="210" r="18" fill="var(--surface-2)" stroke="currentColor"/><text x="55" y="214">C</text>
+      </g>
+      <rect x="170" y="118" width="150" height="66" rx="9" fill="var(--missing-bg)" stroke="var(--missing)"/>
+      <text x="245" y="146" text-anchor="middle" font-family="var(--mono)" font-size="12" font-weight="700" fill="var(--missing)">.credentials.yaml</text>
+      <text x="245" y="165" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--missing)">one file · no owner</text>
+      <line x1="75" y1="92" x2="168" y2="132" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <line x1="75" y1="150" x2="168" y2="151" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <line x1="75" y1="208" x2="168" y2="170" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <text x="245" y="228" text-anchor="middle" font-family="var(--sans)" font-size="12" fill="var(--missing)">↻ redeploy → erased</text>
+      <text x="245" y="248" text-anchor="middle" font-family="var(--sans)" font-size="12" fill="var(--missing)">everyone reads the same key</text>
+      <g font-family="var(--sans)" font-size="12" fill="currentColor" text-anchor="middle">
+        <circle cx="470" cy="90" r="18" fill="var(--surface-2)" stroke="currentColor"/><text x="470" y="94">A</text>
+        <circle cx="470" cy="170" r="18" fill="var(--surface-2)" stroke="currentColor"/><text x="470" y="174">B</text>
+        <circle cx="470" cy="250" r="18" fill="var(--surface-2)" stroke="currentColor"/><text x="470" y="254">C</text>
+      </g>
+      <rect x="600" y="66" width="238" height="48" rx="8" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="614" y="86" font-family="var(--mono)" font-size="11" fill="var(--present)" font-weight="700">space α · provider_keys</text>
+      <text x="614" y="103" font-family="var(--mono)" font-size="10" fill="var(--present)">value: encrypted (vault)</text>
+      <rect x="600" y="146" width="238" height="48" rx="8" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="614" y="166" font-family="var(--mono)" font-size="11" fill="var(--present)" font-weight="700">space β · provider_keys</text>
+      <text x="614" y="183" font-family="var(--mono)" font-size="10" fill="var(--present)">RLS: members only</text>
+      <rect x="600" y="226" width="238" height="48" rx="8" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="614" y="246" font-family="var(--mono)" font-size="11" fill="var(--present)" font-weight="700">space γ · provider_keys</text>
+      <text x="614" y="263" font-family="var(--mono)" font-size="10" fill="var(--present)">persists across deploys</text>
+      <line x1="490" y1="90" x2="598" y2="90" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <line x1="490" y1="170" x2="598" y2="170" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar2)"/>
+      <line x1="490" y1="250" x2="598" y2="250" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar2)"/>
+    </svg>
+    <figcaption><b>Credentials, before and after.</b> One unowned file a deploy deletes becomes per-space key rows — encrypted at rest, read only by members through RLS, untouched by deploys.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="graph">
+    <p class="kicker">07 — The target model</p>
+    <h2><span class="n">§7</span>One parent–child knowledge graph</h2>
+    <p>The shape you asked for — every parent has children, every child links back to parents and across to siblings — is what retrieval wants, and it half-exists. Five connected layers, all inside a single space:</p>
+    <ul class="clean">
+      <li><b>Collection → Document → Chunk</b> — containment. Folders nest via <code>parent_id</code>; a document splits into ordered chunks.</li>
+      <li><b>Chunk → Entity</b> — the mention bridge: many-to-many between chunks and the people/systems/decisions they name.</li>
+      <li><b>Entity ↔ Entity</b> — the graph proper: weighted, typed edges. <em>The missing table.</em></li>
+      <li><b>Community → parent Community</b> — the hierarchy that clusters entities into topics, with embedded summaries.</li>
+      <li><b>Document ↔ Document</b> — <code>doc_links</code>, already present, for sideways "related reading".</li>
+    </ul>
+  </section>
+  </div>
+
+  <!-- FIG 5 — graph -->
+  <figure>
+    <svg viewBox="0 0 860 470" role="img" aria-label="A five-layer knowledge graph within one space: collection tree, documents, chunks, entities with edges, and a community hierarchy.">
+      <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-family="var(--mono)" font-size="10" fill="var(--faint)" text-anchor="end">
+        <text x="150" y="46">containment tree</text><text x="150" y="150">the corpus</text><text x="150" y="258">mention bridge</text><text x="150" y="366">graph + hierarchy</text>
+      </g>
+      <line x1="160" y1="20" x2="160" y2="440" stroke="var(--line)"/>
+      <rect x="180" y="26" width="120" height="38" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="240" y="49" text-anchor="middle" font-family="var(--sans)" font-size="12" font-weight="700" fill="var(--ink)">Space</text>
+      <rect x="340" y="26" width="110" height="38" rx="8" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="395" y="49" text-anchor="middle" font-family="var(--sans)" font-size="12" fill="currentColor">Collection</text>
+      <rect x="470" y="14" width="96" height="26" rx="6" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="518" y="31" text-anchor="middle" font-family="var(--sans)" font-size="11" fill="currentColor">sub-folder</text>
+      <rect x="470" y="50" width="96" height="26" rx="6" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="518" y="67" text-anchor="middle" font-family="var(--sans)" font-size="11" fill="currentColor">sub-folder</text>
+      <line x1="300" y1="45" x2="338" y2="45" stroke="currentColor" stroke-width="1.2" marker-end="url(#ar3)"/>
+      <line x1="450" y1="42" x2="468" y2="30" stroke="currentColor" stroke-width="1.1" marker-end="url(#ar3)"/>
+      <line x1="450" y1="48" x2="468" y2="60" stroke="currentColor" stroke-width="1.1" marker-end="url(#ar3)"/>
+      <text x="395" y="20" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--faint)">parent_id</text>
+      <g font-family="var(--sans)" font-size="11" fill="currentColor" text-anchor="middle">
+        <rect x="340" y="118" width="90" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="385" y="139">Document</text>
+        <rect x="450" y="118" width="90" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="495" y="139">Document</text>
+        <rect x="560" y="118" width="90" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="605" y="139">Document</text>
+      </g>
+      <line x1="395" y1="64" x2="385" y2="116" stroke="currentColor" stroke-width="1.2" marker-end="url(#ar3)"/>
+      <path d="M430 135 Q495 100 558 135" fill="none" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+      <text x="495" y="104" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--accent)">doc_links</text>
+      <g font-family="var(--mono)" font-size="10" fill="currentColor" text-anchor="middle">
+        <rect x="350" y="210" width="70" height="28" rx="6" fill="var(--raise)" stroke="currentColor"/><text x="385" y="228">chunk·1</text>
+        <rect x="426" y="210" width="70" height="28" rx="6" fill="var(--raise)" stroke="currentColor"/><text x="461" y="228">chunk·2</text>
+        <rect x="502" y="210" width="70" height="28" rx="6" fill="var(--raise)" stroke="currentColor"/><text x="537" y="228">chunk·n</text>
+      </g>
+      <line x1="385" y1="152" x2="385" y2="208" stroke="currentColor" stroke-width="1.2" marker-end="url(#ar3)"/>
+      <line x1="495" y1="152" x2="461" y2="208" stroke="currentColor" stroke-width="1.1" marker-end="url(#ar3)"/>
+      <text x="600" y="200" font-family="var(--mono)" font-size="9" fill="var(--faint)">+ embedding vector(1536)</text>
+      <g font-family="var(--sans)" font-size="11" fill="currentColor" text-anchor="middle">
+        <circle cx="360" cy="330" r="22" fill="var(--surface-2)" stroke="currentColor"/><text x="360" y="334">Person</text>
+        <circle cx="470" cy="360" r="22" fill="var(--surface-2)" stroke="currentColor"/><text x="470" y="364">System</text>
+        <circle cx="410" cy="410" r="22" fill="var(--surface-2)" stroke="currentColor"/><text x="410" y="414">Org</text>
+      </g>
+      <line x1="380" y1="240" x2="360" y2="308" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".6" marker-end="url(#ar3)"/>
+      <line x1="461" y1="240" x2="470" y2="336" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".6" marker-end="url(#ar3)"/>
+      <text x="300" y="285" font-family="var(--mono)" font-size="9" fill="var(--faint)">entity_mentions</text>
+      <line x1="381" y1="345" x2="450" y2="352" stroke="var(--accent)" stroke-width="1.8"/>
+      <line x1="452" y1="378" x2="428" y2="393" stroke="var(--accent)" stroke-width="1.8"/>
+      <line x1="378" y1="348" x2="398" y2="390" stroke="var(--accent)" stroke-width="1.8"/>
+      <text x="415" y="336" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--accent)">edges (new)</text>
+      <rect x="620" y="360" width="120" height="34" rx="7" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="680" y="381" text-anchor="middle" font-family="var(--sans)" font-size="11" font-weight="700" fill="var(--ink)">Community</text>
+      <rect x="620" y="306" width="120" height="30" rx="7" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="680" y="325" text-anchor="middle" font-family="var(--sans)" font-size="11" fill="var(--ink)">parent Community</text>
+      <path d="M492 360 Q560 372 618 377" fill="none" stroke="var(--accent)" stroke-width="1.3" marker-end="url(#ar3)"/>
+      <line x1="680" y1="360" x2="680" y2="338" stroke="var(--accent)" stroke-width="1.3" marker-end="url(#ar3)"/>
+      <text x="748" y="325" font-family="var(--mono)" font-size="9" fill="var(--faint)">parent_id</text>
+      <text x="620" y="418" font-family="var(--mono)" font-size="9" fill="var(--faint)">+ summary (embedded)</text>
+    </svg>
+    <figcaption><b>The target graph, inside one space.</b> Containment top-down; mentions bridge chunks to entities; new <b>edges</b> connect entities; <b>communities</b> cluster them into a hierarchy with embedded summaries. Every node carries <code>space_id</code> and lives behind RLS.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="ingest">
+    <p class="kicker">08 — Getting knowledge in</p>
+    <h2><span class="n">§8</span>Ingestion: how a source becomes knowledge</h2>
+    <p>Everything the brain knows enters through one pipeline, whatever the source — a file you dropped, a mail that synced, an action you took, a document you wrote. The source is first placed in a <strong>space</strong> and a <strong>collection</strong>; that placement is the only thing that decides which wall the knowledge ends up behind and which model may embed it.</p>
+    <ul class="clean">
+      <li><b>1 · Land &amp; place.</b> The raw thing is stored — a file's bytes go to the private bucket under <code>&lt;space_id&gt;/…</code>, a mail row to <code>app.mail_messages</code>, an action to <code>app.actions</code> — and tagged with its <code>space_id</code>, <code>collection_id</code>, and the space's residency.</li>
+      <li><b>2 · Queue.</b> A row is inserted into <code>rag.jobs</code> for that space. Nothing blocks the UI; the file shows as <em>queued</em> immediately.</li>
+      <li><b>3 · Claim in scope.</b> The worker claims the oldest job, reads its <code>space_id</code>, and sets <code>rag.job_workspace</code> — so from here on RLS confines it to that one space. It cannot read or write another.</li>
+      <li><b>4 · Parse → chunk → embed.</b> Extract text, split into ordered chunks, and embed each — <strong>with the model the residency allows</strong>: local for personal, cloud permitted for public.</li>
+      <li><b>5 · Extract &amp; resolve the graph.</b> Pull entities from each chunk and resolve them against <em>this space's</em> existing entities (dedupe by name, alias, then embedding). Write edges. Assign or update communities.</li>
+      <li><b>6 · Ready.</b> Mark the document ready; it is now searchable — and only to people who can see its space.</li>
+    </ul>
+    <p>Because step 5 resolves against the space's own entity set, the same person named in your personal mail and in a company document becomes <em>two</em> entities in two spaces — correctly, because the walls are the point. That is also what makes moving knowledge a re-ingest, not a row update (§9).</p>
+  </section>
+  </div>
+
+  <!-- FIG 6 — ingestion -->
+  <figure>
+    <svg viewBox="0 0 860 330" role="img" aria-label="Ingestion pipeline: files, mail, actions and documents are placed into a space, queued as a job, claimed in scope, then parsed, chunked, embedded with the residency's model, and turned into entities, edges and communities.">
+      <defs><marker id="arI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <!-- sources -->
+      <g font-family="var(--sans)" font-size="11" text-anchor="middle" fill="currentColor">
+        <rect x="18" y="40" width="96" height="30" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="66" y="60">File upload</text>
+        <rect x="18" y="86" width="96" height="30" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="66" y="106">Mail sync</text>
+        <rect x="18" y="132" width="96" height="30" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="66" y="152">Action</text>
+        <rect x="18" y="178" width="96" height="30" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="66" y="198">Document</text>
+      </g>
+      <!-- place -->
+      <rect x="160" y="90" width="120" height="58" rx="9" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="220" y="114" text-anchor="middle" font-family="var(--sans)" font-size="12" font-weight="700" fill="var(--ink)">Place in space</text>
+      <text x="220" y="132" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--accent)">space_id · collection · residency</text>
+      <g stroke="currentColor" stroke-width="1.2">
+        <line x1="114" y1="55" x2="158" y2="104" marker-end="url(#arI)"/><line x1="114" y1="101" x2="158" y2="112" marker-end="url(#arI)"/>
+        <line x1="114" y1="147" x2="158" y2="126" marker-end="url(#arI)"/><line x1="114" y1="193" x2="158" y2="134" marker-end="url(#arI)"/>
+      </g>
+      <!-- queue -->
+      <rect x="312" y="98" width="86" height="42" rx="8" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="355" y="120" text-anchor="middle" font-family="var(--sans)" font-size="12" fill="currentColor">rag.jobs</text>
+      <text x="355" y="134" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--muted)">queued</text>
+      <line x1="280" y1="119" x2="310" y2="119" stroke="currentColor" stroke-width="1.2" marker-end="url(#arI)"/>
+      <!-- claim -->
+      <rect x="430" y="90" width="120" height="58" rx="9" fill="var(--surface)" stroke="var(--accent)"/>
+      <text x="490" y="114" text-anchor="middle" font-family="var(--sans)" font-size="12" font-weight="700" fill="currentColor">Claim in scope</text>
+      <text x="490" y="132" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--accent)">set rag.job_workspace</text>
+      <line x1="398" y1="119" x2="428" y2="119" stroke="currentColor" stroke-width="1.2" marker-end="url(#arI)"/>
+      <!-- pipeline -->
+      <g font-family="var(--sans)" font-size="11" text-anchor="middle" fill="currentColor">
+        <rect x="586" y="40" width="118" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="645" y="61">parse → chunk</text>
+        <rect x="586" y="92" width="118" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="645" y="113">embed (by residency)</text>
+        <rect x="586" y="144" width="118" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="645" y="165">entities → edges</text>
+        <rect x="586" y="196" width="118" height="34" rx="7" fill="var(--surface-2)" stroke="currentColor"/><text x="645" y="217">communities</text>
+      </g>
+      <line x1="550" y1="112" x2="584" y2="60" stroke="currentColor" stroke-width="1.1" marker-end="url(#arI)"/>
+      <line x1="550" y1="118" x2="584" y2="109" stroke="currentColor" stroke-width="1.1" marker-end="url(#arI)"/>
+      <line x1="550" y1="126" x2="584" y2="158" stroke="currentColor" stroke-width="1.1" marker-end="url(#arI)"/>
+      <line x1="550" y1="134" x2="584" y2="207" stroke="currentColor" stroke-width="1.1" marker-end="url(#arI)"/>
+      <!-- ready -->
+      <rect x="740" y="92" width="104" height="90" rx="9" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="792" y="128" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="var(--present)">Ready</text>
+      <text x="792" y="146" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--present)">searchable</text>
+      <text x="792" y="160" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--present)">within its space</text>
+      <line x1="704" y1="57" x2="738" y2="110" stroke="var(--present)" stroke-width="1.1" marker-end="url(#arI)"/>
+      <line x1="704" y1="213" x2="738" y2="160" stroke="var(--present)" stroke-width="1.1" marker-end="url(#arI)"/>
+      <rect x="430" y="250" width="274" height="30" rx="7" fill="none" stroke="var(--accent)" stroke-dasharray="4 3"/>
+      <text x="567" y="270" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="var(--accent)">RLS-confined to one space from claim → ready</text>
+    </svg>
+    <figcaption><b>One pipeline, every source.</b> Files, mail, actions and documents are placed in a space, queued, then claimed <em>in scope</em> — after which RLS confines the worker to that single space through parse, embed (using the residency's model), and graph-building. A source's wall is decided once, at placement.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="move">
+    <p class="kicker">09 — Crossing walls, on purpose</p>
+    <h2><span class="n">§9</span>Moving knowledge between segregations</h2>
+    <p>You will want to promote a personal note into the company space, or publish company research to the public one. That is not a row update — it is a re-ingest into the target, and the reason is everything §4 and §8 established:</p>
+    <ul class="clean">
+      <li><b>The model may change.</b> Residency decides the embed model. A personal chunk embedded by the local model, promoted to public, is re-embedded by the model that space allows — otherwise its vector sits in an index built for different numbers.</li>
+      <li><b>The graph is scope-local.</b> The entities and communities the note resolved against were the personal space's. In the company space it must resolve against the company's entities — merging with the "Acme" the company already knows, not carrying its own.</li>
+      <li><b>Access changes the instant it lands.</b> The moved copy is behind the target's RLS; the original is removed (move) or kept (copy) — an explicit choice, not a side effect.</li>
+    </ul>
+    <p>Mechanically: copy the document row to the target space, enqueue a fresh <code>rag.jobs</code> entry there, let the pipeline re-chunk, re-embed and re-resolve, then delete the source chunks (for a move). The document keeps its identity through a <code>moved_from</code> reference, so provenance survives the crossing.</p>
+  </section>
+  </div>
+
+  <!-- FIG 7 — move -->
+  <figure>
+    <svg viewBox="0 0 860 250" role="img" aria-label="Moving a document from a personal space to a company space: the document is copied, re-embedded with the company model, re-resolved against the company's entities, and the original chunks removed.">
+      <defs><marker id="arM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect x="20" y="70" width="180" height="110" rx="11" fill="var(--present-bg)" stroke="var(--present)"/>
+      <text x="36" y="95" font-family="var(--mono)" font-size="10" fill="var(--present)" font-weight="700">PERSONAL SPACE</text>
+      <rect x="40" y="106" width="140" height="30" rx="6" fill="var(--surface)" stroke="currentColor"/><text x="110" y="126" text-anchor="middle" font-family="var(--sans)" font-size="11" fill="currentColor">Note · local vectors</text>
+      <text x="110" y="160" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--muted)">entities: personal graph</text>
+
+      <rect x="660" y="70" width="180" height="110" rx="11" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="676" y="95" font-family="var(--mono)" font-size="10" fill="currentColor" font-weight="700">COMPANY SPACE</text>
+      <rect x="680" y="106" width="140" height="30" rx="6" fill="var(--surface)" stroke="var(--present)"/><text x="750" y="126" text-anchor="middle" font-family="var(--sans)" font-size="11" fill="currentColor">Note · company vectors</text>
+      <text x="750" y="160" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--muted)">merged into company graph</text>
+
+      <!-- middle pipeline -->
+      <g font-family="var(--sans)" font-size="10.5" text-anchor="middle" fill="currentColor">
+        <rect x="250" y="55" width="120" height="34" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="310" y="76">copy + moved_from</text>
+        <rect x="250" y="103" width="120" height="34" rx="7" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="310" y="124" fill="var(--ink)">re-embed</text>
+        <rect x="250" y="151" width="120" height="34" rx="7" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="310" y="172" fill="var(--ink)">re-resolve graph</text>
+        <rect x="440" y="103" width="130" height="34" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="505" y="124">delete source chunks</text>
+      </g>
+      <line x1="200" y1="125" x2="248" y2="120" stroke="currentColor" stroke-width="1.3" marker-end="url(#arM)"/>
+      <line x1="370" y1="120" x2="438" y2="120" stroke="currentColor" stroke-width="1.3" marker-end="url(#arM)"/>
+      <line x1="570" y1="120" x2="658" y2="120" stroke="var(--present)" stroke-width="1.4" marker-end="url(#arM)"/>
+      <text x="614" y="112" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--present)">lands behind</text>
+      <text x="614" y="146" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--present)">company RLS</text>
+    </svg>
+    <figcaption><b>A move is a re-ingest.</b> Promoting a note to the company space copies the document, re-embeds it with the company's model, re-resolves its entities into the company graph, and removes the personal chunks — while a <code>moved_from</code> link keeps its history. The vector and the graph are rebuilt because both were scope-local.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="search">
+    <p class="kicker">10 — Retrieval</p>
+    <h2><span class="n">§10</span>Search across the walls you can see</h2>
+    <p>Search already fuses a dense (vector) and lexical half with reciprocal-rank fusion, then boosts with graph neighbours. Two things change. First, every query runs over <strong>the union of spaces you can see</strong> — personal ∪ your company ∪ public — and never another org's, enforced by the same RLS, not an application filter. Second, community summaries plug in above the graph boost, so a broad "what are the themes across everything?" is answered from topic summaries instead of scattered chunks.</p>
+  </section>
+  </div>
+
+  <!-- FIG 8 — retrieval -->
+  <figure>
+    <svg viewBox="0 0 860 300" role="img" aria-label="Retrieval over the union of visible spaces: a query fans into dense and lexical search, fused by reciprocal rank fusion, boosted by graph neighbours, optionally answered from community summaries, reranked, and returned with citations.">
+      <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-family="var(--sans)" font-size="12" text-anchor="middle" fill="currentColor">
+        <rect x="18" y="122" width="96" height="56" rx="9" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="66" y="146" font-weight="700" fill="var(--ink)">Query</text><text x="66" y="163" font-family="var(--mono)" font-size="8.5" fill="var(--accent)">in my_spaces()</text>
+        <rect x="170" y="70" width="130" height="40" rx="8" fill="var(--surface-2)" stroke="currentColor"/><text x="235" y="95">Dense · pgvector</text>
+        <rect x="170" y="190" width="130" height="40" rx="8" fill="var(--surface-2)" stroke="currentColor"/><text x="235" y="215">Lexical · tsvector</text>
+        <rect x="350" y="128" width="96" height="44" rx="8" fill="var(--surface-2)" stroke="currentColor"/><text x="398" y="150">RRF</text><text x="398" y="165" font-family="var(--mono)" font-size="9" fill="var(--muted)">fuse ranks</text>
+        <rect x="496" y="128" width="110" height="44" rx="8" fill="var(--surface-2)" stroke="currentColor"/><text x="551" y="150">Graph boost</text><text x="551" y="165" font-family="var(--mono)" font-size="9" fill="var(--muted)">shared entities</text>
+        <rect x="496" y="34" width="110" height="42" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="551" y="55" fill="var(--ink)">Community</text><text x="551" y="69" font-family="var(--mono)" font-size="9" fill="var(--accent)">summaries · NEW</text>
+        <rect x="656" y="128" width="86" height="44" rx="8" fill="var(--surface-2)" stroke="currentColor"/><text x="699" y="155">Rerank</text>
+        <rect x="770" y="128" width="76" height="44" rx="9" fill="var(--present-bg)" stroke="var(--present)"/><text x="808" y="150" fill="var(--present)" font-weight="700">Answer</text><text x="808" y="165" font-family="var(--mono)" font-size="8.5" fill="var(--present)">+ cites</text>
+      </g>
+      <line x1="114" y1="140" x2="168" y2="98" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="114" y1="160" x2="168" y2="204" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="300" y1="92" x2="348" y2="138" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="300" y1="208" x2="348" y2="162" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="446" y1="150" x2="494" y2="150" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="606" y1="150" x2="654" y2="150" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="742" y1="150" x2="768" y2="150" stroke="currentColor" stroke-width="1.3" marker-end="url(#ar4)"/>
+      <line x1="551" y1="76" x2="551" y2="126" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar4)"/>
+    </svg>
+    <figcaption><b>Retrieval, scope-bounded.</b> The dense + lexical + RRF + graph pipeline stays, but runs only over the spaces the caller can see, and gains a community-summary path for whole-corpus questions. The wall is RLS, not a WHERE clause the code might forget.</figcaption>
+  </figure>
+
+  <div class="col">
+  <section id="roadmap">
+    <p class="kicker">11 — Sequencing</p>
+    <h2><span class="n">§11</span>The plan, in phases</h2>
+    <p>Ordered by leverage. Each phase is shippable alone; each is additive and reversible.</p>
+
+    <div class="phase">
+      <div class="head"><span class="tag">Phase 1</span><h3>Spaces &amp; segregation</h3><span class="when">the foundation</span></div>
+      <p>Turn the flat workspace into a space that carries a residency and belongs to an org, so the four walls exist before anything fills them.</p>
+      <ul>
+        <li>Add <code>app.orgs</code> + <code>app.org_members</code>; add <code>residency</code> and <code>org_id</code> to workspaces (now "spaces").</li>
+        <li>Generalise <code>app.my_workspaces()</code> → <code>app.my_spaces()</code>: personal ∪ my orgs' company spaces ∪ public. Existing policies keep working.</li>
+        <li>Seed each user a personal space; each org a company space; one platform public space.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="head"><span class="tag">Phase 2</span><h3>Per-space, persistent credentials</h3><span class="when">security · quick win</span></div>
+      <p>Move provider keys into encrypted, space-scoped rows so a redeploy can't erase them and one space can't read another's.</p>
+      <ul>
+        <li><code>app.provider_keys</code> with the secret in Vault/<code>pgsodium</code>; RLS by space.</li>
+        <li>The harness resolves a key per space/session from the DB, not the global file.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="head"><span class="tag">Phase 3</span><h3>Route the brain onto the tenant schema</h3><span class="when">unifies §2</span></div>
+      <p>Retire the singular tables; the brain claims a job's space and writes the plural, RLS-guarded <code>rag.*</code>.</p>
+      <ul>
+        <li>Brain sets <code>rag.job_workspace</code> per job; maps its writes onto <code>rag.documents/chunks/entities/entity_mentions</code>.</li>
+        <li>Embed model chosen by the space's residency.</li>
+        <li>One deliberate backfill of the current global corpus into an owning space.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="head"><span class="tag">Phase 4</span><h3>Complete the graph</h3><span class="when">parent/child model</span></div>
+      <p>Add the two tables the hierarchy needs and start filling <code>community_id</code>.</p>
+      <ul>
+        <li><code>rag.edges</code> (entity ↔ entity) and <code>rag.communities</code> (with <code>parent_id</code> + summary); consider <code>ltree</code> for subtree queries.</li>
+        <li>Wire community summaries into retrieval.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="head"><span class="tag">Phase 5</span><h3>Personal sources &amp; the move flow</h3><span class="when">the daily surface</span></div>
+      <p>Bring mail, actions, files and chat into their spaces, and ship crossing the walls.</p>
+      <ul>
+        <li><code>app.mail_messages</code>, <code>app.actions</code>, <code>app.conversations</code>/<code>messages</code> — all space-scoped; wire attachment writes to the bucket.</li>
+        <li>The move/promote flow (§9): copy → re-ingest in target → optional delete of source.</li>
+        <li>Point the Console's desktop settings at <code>user_settings</code> instead of localStorage.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="ddl">
+    <p class="kicker">12 — Concrete shapes</p>
+    <h2><span class="n">§12</span>The new tables, sketched</h2>
+    <p>Illustrative DDL, following the conventions already in the schema: a tenancy key on every row, composite foreign keys that keep a reference inside its tenant, and RLS through <code>app.my_spaces()</code>.</p>
+
+    <h3>Orgs &amp; spaces — the segregation (Phase 1)</h3>
+    <pre><span class="k">create table</span> app.orgs (
+  id    uuid <span class="k">primary key default</span> gen_random_uuid(),
+  name  <span class="t">text</span> <span class="k">not null</span>,
+  created_at timestamptz <span class="k">not null default</span> now()
+);
+<span class="k">create table</span> app.org_members (
+  org_id  uuid <span class="k">references</span> app.orgs(id) <span class="k">on delete cascade</span>,
+  user_id uuid <span class="k">references</span> auth.users(id) <span class="k">on delete cascade</span>,
+  role    <span class="t">text</span> <span class="k">not null default</span> 'member',
+  <span class="k">primary key</span> (org_id, user_id)
+);
+<span class="c">-- a "space" is today's workspace, given a residency and an optional owner.</span>
+<span class="k">alter table</span> app.workspaces
+  <span class="k">add column</span> residency <span class="t">text</span> <span class="k">not null default</span> 'personal'
+    <span class="k">check</span> (residency <span class="k">in</span> ('personal','company','public')),
+  <span class="k">add column</span> org_id uuid <span class="k">references</span> app.orgs(id) <span class="k">on delete cascade</span>;
+
+<span class="c">-- the one predicate every wall is built on.</span>
+<span class="k">create function</span> app.my_spaces() <span class="k">returns</span> uuid[] <span class="k">language</span> sql <span class="k">stable security definer</span> <span class="k">as</span> $$
+  <span class="k">select</span> array(
+    <span class="k">select</span> id <span class="k">from</span> app.workspaces w <span class="k">where</span>
+      (w.residency='personal' <span class="k">and</span> w.owner_id = auth.uid())
+      <span class="k">or</span> (w.residency='company'  <span class="k">and</span> w.org_id <span class="k">in</span> (<span class="k">select</span> org_id <span class="k">from</span> app.org_members <span class="k">where</span> user_id=auth.uid()))
+      <span class="k">or</span>  w.residency='public'
+  );
+$$;</pre>
+
+    <h3>Per-space provider keys (Phase 2)</h3>
+    <pre><span class="k">create table</span> app.provider_keys (
+  space_id    uuid <span class="k">not null references</span> app.workspaces(id) <span class="k">on delete cascade</span>,
+  provider    <span class="t">text</span> <span class="k">not null</span>,           <span class="c">-- 'deepseek-official', 'openai'…</span>
+  env_ref     <span class="t">text</span> <span class="k">not null</span>,           <span class="c">-- 'DEEPSEEK_API_KEY'</span>
+  secret_id   uuid <span class="k">not null</span>,           <span class="c">-- → vault.secrets (encrypted value)</span>
+  created_by  uuid <span class="k">references</span> auth.users(id) <span class="k">on delete set null</span>,
+  <span class="k">primary key</span> (space_id, provider)
+);  <span class="c">-- RLS: space_id = any(app.my_spaces()); the raw value never leaves Vault.</span></pre>
+
+    <h3>Entity edges &amp; communities — the graph (Phase 4)</h3>
+    <pre><span class="k">create table</span> rag.edges (
+  space_id  uuid <span class="k">not null</span>, src_id uuid <span class="k">not null</span>, dst_id uuid <span class="k">not null</span>,
+  rel <span class="t">text</span> <span class="k">not null</span>, weight real <span class="k">default</span> 1.0, confidence real, chunk_id uuid,
+  <span class="k">primary key</span> (space_id, src_id, dst_id, rel),
+  <span class="k">foreign key</span> (src_id, space_id) <span class="k">references</span> rag.entities(id, workspace_id) <span class="k">on delete cascade</span>,
+  <span class="k">foreign key</span> (dst_id, space_id) <span class="k">references</span> rag.entities(id, workspace_id) <span class="k">on delete cascade</span>
+);
+<span class="k">create table</span> rag.communities (
+  id uuid <span class="k">primary key default</span> gen_random_uuid(), space_id uuid <span class="k">not null</span>,
+  parent_id uuid,                    <span class="c">-- ← the parent/child tree</span>
+  level int <span class="k">default</span> 0, title <span class="t">text</span>, summary <span class="t">text</span>, embedding vector(1536),
+  <span class="k">unique</span> (id, space_id),
+  <span class="k">foreign key</span> (parent_id, space_id) <span class="k">references</span> rag.communities(id, space_id) <span class="k">on delete cascade</span>
+);  <span class="c">-- entity_mentions.community_id already exists — this is the table it points at.</span></pre>
+
+    <h3>Personal sources — mail &amp; actions (Phase 5)</h3>
+    <pre><span class="k">create table</span> app.mail_messages (
+  id uuid <span class="k">primary key default</span> gen_random_uuid(), space_id uuid <span class="k">not null</span>,
+  external_id <span class="t">text</span>, from_addr <span class="t">text</span>, subject <span class="t">text</span>, body <span class="t">text</span>,
+  received_at timestamptz, ingested_at timestamptz,  <span class="c">-- ingested → searchable</span>
+  <span class="k">unique</span> (space_id, external_id)
+);
+<span class="k">create table</span> app.actions (              <span class="c">-- the activity stream, per space</span>
+  id bigint <span class="k">generated always as identity</span>, space_id uuid <span class="k">not null</span>,
+  at timestamptz <span class="k">default</span> now(), actor <span class="t">text</span>, app_id <span class="t">text</span>,
+  verb <span class="t">text</span>, target <span class="t">text</span>, summary <span class="t">text</span>
+);  <span class="c">-- both space-scoped with RLS; both feed the brain's daily summaries.</span></pre>
+
+    <div class="note pick">
+      <p class="h">Everything here is additive and reversible</p>
+      <p>New tables, new columns with defaults, and routing a service onto tables that are already empty. Nothing drops a populated table. The one irreversible act — the Phase&nbsp;3 backfill of the current global corpus into a space — is a deliberate, one-time run after a snapshot, never a migration side-effect.</p>
+    </div>
+  </section>
+
+  <hr>
+  <p style="font-family:var(--mono); font-size:12px; color:var(--faint); text-align:center">
+    MagnaVERSE data-layer plan · rev 2 · grounded in the live schema of project <code>icqckivksusfvjelqvqc</code> and the brain / migration source.
+  </p>
+  </div>
+</main>
+
+<script>
+  (function(){
+    var btn=document.getElementById("themeBtn"); var root=document.documentElement;
+    function cur(){ return root.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"); }
+    btn.addEventListener("click",function(){
+      var next = cur()==="dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      btn.textContent = (next==="dark"?"☾":"☀") + " theme";
+    });
+  })();
+</script>
