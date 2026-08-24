@@ -1,0 +1,18 @@
+# Config for the WORKER service only (magna-ai-worker).
+#
+# Point the service at this file explicitly:
+#   Service Settings -> "Config as Code" file path: /ai/railway-worker.toml
+#
+# It is identical to railway.toml EXCEPT there is no healthcheckPath:
+# the worker is a polling loop (scripts/worker.py) and serves no HTTP,
+# so any path probe returns 503 and the replica is never marked healthy.
+# Its "health" is simply the process staying up; crashes are handled by
+# the restart policy below.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
